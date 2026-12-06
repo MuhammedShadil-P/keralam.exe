@@ -3,6 +3,7 @@ import { FIRST_MISSION } from '../../data/missions';
 import { KAVALA_TITLE_MAP } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
 import { isEventActive } from '../../systems/eventManager';
+import { derivePhoneMessages } from '../../systems/phoneMessages';
 import { getSocialStandingLabel } from '../../systems/reputation';
 import type { TimeOfDay, WeatherMode } from '../../types/game';
 
@@ -81,6 +82,21 @@ export function HudOverlay() {
   const isBusActive = isEventActive(state.eventManager, 'ksrtc_bus');
   const isPowerCutActive = isEventActive(state.eventManager, 'power_cut');
   const isWet = state.playerWetSeconds > 0;
+  const phoneMsgCount = derivePhoneMessages({
+    dayNumber: state.dayNumber,
+    timeOfDay: state.timeOfDay,
+    weather: state.weather,
+    missionStage: state.missionStage,
+    damageControlStage: state.damageControlStage,
+    hasDroppedParcel: state.droppedParcelPosition !== null,
+    hasDroppedSnack: state.droppedSnackPosition !== null,
+    outstandingCredit: state.wallet.outstandingCredit,
+    unpaidTeaCount: state.unpaidTeaCount,
+    footballGoalsScored: state.footballGoalsScored,
+    gossip: state.gossip,
+    morningHeadlines: state.morningHeadlines,
+    activeEvents: state.eventManager.activeEvents,
+  }).length;
 
   return (
     <div
@@ -426,7 +442,7 @@ export function HudOverlay() {
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 }}>
             <button
               type="button"
-              onClick={() => openPhone('wallet')}
+              onClick={() => openPhone('menu')}
               style={{
                 background: 'var(--panel-bg)',
                 border: '1px solid rgba(245, 185, 66, 0.5)',
@@ -435,9 +451,26 @@ export function HudOverlay() {
                 padding: '6px 10px',
                 fontSize: 12,
                 fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
               }}
             >
-              📱 Phone [P]
+              <span>📱 Phone [P]</span>
+              {phoneMsgCount > 0 && (
+                <span
+                  style={{
+                    background: '#c9332b',
+                    color: '#fff',
+                    borderRadius: 999,
+                    padding: '0 5px',
+                    fontSize: 10,
+                    fontWeight: 800,
+                  }}
+                >
+                  {phoneMsgCount}
+                </span>
+              )}
             </button>
             <button
               type="button"

@@ -80,6 +80,28 @@ export interface PattupettiWallet {
 
 export type ShopId = 'chaya_kada' | 'market_stall';
 
+export type PhoneAppId =
+  | 'menu'
+  | 'map'
+  | 'messages'
+  | 'contacts'
+  | 'gossip'
+  | 'wallet'
+  | 'reputation'
+  | 'events'
+  | 'inventory';
+
+export interface PhoneMessage {
+  readonly id: string;
+  readonly senderName: string;
+  readonly senderRole: string;
+  readonly categoryLabel: 'MISSION' | 'KADAM' | 'CLUB' | 'RUMOR' | 'EVENT';
+  readonly subject: string;
+  readonly body: string;
+  readonly hint: string;
+  readonly timeLabel: string;
+}
+
 export interface ShopItemDef {
   readonly id: InventoryItemId;
   readonly shopId: ShopId;

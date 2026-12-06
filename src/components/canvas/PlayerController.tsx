@@ -227,7 +227,7 @@ export function PlayerController() {
         if (stateRef.current.isPhoneOpen) {
           actionsRef.current.closePhone();
         } else {
-          actionsRef.current.openPhone('wallet');
+          actionsRef.current.openPhone('menu');
         }
         return;
       }

@@ -1,455 +1,1629 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { INVENTORY_CATEGORY_LABELS } from '../../data/items';
+import { NPCS } from '../../data/npcs';
+import { EAVESDROP_CONVERSATIONS } from '../../data/rumors';
+import { KAVALA_TITLES } from '../../data/titles';
+import {
+  BUS_STOP_POS,
+  DELIVERY_DOOR_POS,
+  FESTIVAL_GROUND_POS,
+  FOOTBALL_GROUND_POS,
+  KAVALA_LOUDSPEAKER_POS,
+  MARKET_CENTER_POS,
+  MENON_HOUSE_POS,
+  TEA_SHOP_POS,
+  VAYANASHALA_POS,
+  resolveTownZone,
+} from '../../data/worldData';
 import { useGameStore } from '../../state/gameStore';
-import type { InventoryCategory } from '../../types/game';
+import { isEventActive } from '../../systems/eventManager';
+import { LIVE_NPC_POSITIONS } from '../../systems/npcPositions';
+import { derivePhoneMessages } from '../../systems/phoneMessages';
+import { LIVE_PLAYER_POS } from '../../systems/playerPosition';
+import { getSocialStandingLabel } from '../../systems/reputation';
+import type { InventoryCategory, PhoneAppId } from '../../types/game';
+
+interface AppMenuTile {
+  readonly keyNum: string;
+  readonly id: Exclude<PhoneAppId, 'menu'>;
+  readonly title: string;
+  readonly icon: string;
+}
+
+const APP_TILES: readonly AppMenuTile[] = [
+  { keyNum: '1', id: 'map', title: 'Map', icon: '🗺' },
+  { keyNum: '2', id: 'messages', title: 'Messages', icon: '✉' },
+  { keyNum: '3', id: 'contacts', title: 'Contacts', icon: '☎' },
+  { keyNum: '4', id: 'gossip', title: 'Gossip', icon: '💬' },
+  { keyNum: '5', id: 'wallet', title: 'Wallet', icon: '₹' },
+  { keyNum: '6', id: 'reputation', title: 'Rep/Title', icon: '★' },
+  { keyNum: '7', id: 'events', title: 'Events', icon: '⚡' },
+  { keyNum: '8', id: 'inventory', title: 'Bag/Items', icon: '🎒' },
+];
+
+const APP_HEADERS: Readonly<Record<PhoneAppId, string>> = {
+  menu: 'KAVALA MENU',
+  map: '1. TOWN MAP',
+  messages: '2. MESSAGES',
+  contacts: '3. CONTACTS',
+  gossip: '4. GOSSIP LOG',
+  wallet: '5. PATTUPETTI',
+  reputation: '6. REP & TITLES',
+  events: '7. LIVE EVENTS',
+  inventory: '8. BAG & ITEMS',
+};
+
+const MAP_LANDMARKS: readonly {
+  readonly id: string;
+  readonly label: string;
+  readonly short: string;
+  readonly pos: readonly [number, number, number];
+}[] = [
+  { id: 'kavala', label: 'Kavala Junction', short: 'KVL', pos: [0, 0, 0] },
+  { id: 'tea', label: "Chandran's Tea Shop", short: 'TEA', pos: TEA_SHOP_POS },
+  { id: 'bus', label: 'KSRTC Bus Stop', short: 'BUS', pos: BUS_STOP_POS },
+  { id: 'vayanashala', label: 'Vayanashala Reading Room', short: 'VYN', pos: VAYANASHALA_POS },
+  { id: 'festival', label: 'Utsava Festival Ground', short: 'FST', pos: FESTIVAL_GROUND_POS },
+  { id: 'market', label: 'Chanthapadi Market', short: 'MKT', pos: MARKET_CENTER_POS },
+  { id: 'football', label: 'Panchayat Football Ground', short: 'FTB', pos: FOOTBALL_GROUND_POS },
+  { id: 'menon', label: 'Menon House (Delivery)', short: 'MNN', pos: MENON_HOUSE_POS },
+  { id: 'canal', label: 'Canal & Main Bridge', short: 'CNL', pos: [-34, 0, 0] },
+];
 
 type CategoryFilter = 'all' | InventoryCategory;
 
 const FILTER_OPTIONS: readonly { readonly id: CategoryFilter; readonly label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'parcel', label: 'Parcels' },
-  { id: 'snack', label: 'Tea & Snacks' },
-  { id: 'collectible', label: 'Collectibles' },
+  { id: 'snack', label: 'Tea/Snack' },
+  { id: 'collectible', label: 'Collect' },
   { id: 'mission', label: 'Mission' },
   { id: 'festival', label: 'Festival' },
-  { id: 'cosmetic', label: 'Cosmetics' },
+  { id: 'cosmetic', label: 'Cosmetic' },
 ];
 
 export function PhoneModal() {
-  const { state, closePhone, setPhoneTab, repayCredit, useInventoryItem } = useGameStore();
-  const [filter, setFilter] = useState<CategoryFilter>('all');
+  const {
+    state,
+    closePhone,
+    setPhoneTab,
+    repayCredit,
+    useInventoryItem,
+    setActiveTitle,
+    setShowTitleAbovePlayer,
+  } = useGameStore();
 
-  if (!state.isPhoneOpen || state.isPaused || state.activeMiniGame !== null) {
+  const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
+  const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
+  const [contactPingReply, setContactPingReply] = useState<string | null>(null);
+  const [selectedMapPinId, setSelectedMapPinId] = useState<string>('kavala');
+  const [inventoryFilter, setInventoryFilter] = useState<CategoryFilter>('all');
+  const [pressedKey, setPressedKey] = useState<string | null>(null);
+
+  const isPhoneVisible = state.isPhoneOpen && !state.isPaused && state.activeMiniGame === null;
+  const activeTab = state.activePhoneTab;
+
+  const messages = useMemo(
+    () =>
+      derivePhoneMessages({
+        dayNumber: state.dayNumber,
+        timeOfDay: state.timeOfDay,
+        weather: state.weather,
+        missionStage: state.missionStage,
+        damageControlStage: state.damageControlStage,
+        hasDroppedParcel: state.droppedParcelPosition !== null,
+        hasDroppedSnack: state.droppedSnackPosition !== null,
+        outstandingCredit: state.wallet.outstandingCredit,
+        unpaidTeaCount: state.unpaidTeaCount,
+        footballGoalsScored: state.footballGoalsScored,
+        gossip: state.gossip,
+        morningHeadlines: state.morningHeadlines,
+        activeEvents: state.eventManager.activeEvents,
+      }),
+    [
+      state.dayNumber,
+      state.timeOfDay,
+      state.weather,
+      state.missionStage,
+      state.damageControlStage,
+      state.droppedParcelPosition,
+      state.droppedSnackPosition,
+      state.wallet.outstandingCredit,
+      state.unpaidTeaCount,
+      state.footballGoalsScored,
+      state.gossip,
+      state.morningHeadlines,
+      state.eventManager.activeEvents,
+    ],
+  );
+
+  const openApp = useCallback(
+    (appId: PhoneAppId) => {
+      setSelectedMessageId(null);
+      setSelectedContactId(null);
+      setContactPingReply(null);
+      setPhoneTab(appId);
+    },
+    [setPhoneTab],
+  );
+
+  const handleBackKey = useCallback(() => {
+    if (activeTab === 'messages' && selectedMessageId !== null) {
+      setSelectedMessageId(null);
+      return;
+    }
+    if (activeTab === 'contacts' && selectedContactId !== null) {
+      setSelectedContactId(null);
+      setContactPingReply(null);
+      return;
+    }
+    if (activeTab !== 'menu') {
+      openApp('menu');
+      return;
+    }
+    closePhone();
+  }, [activeTab, selectedMessageId, selectedContactId, openApp, closePhone]);
+
+  const flashKey = useCallback((k: string) => {
+    setPressedKey(k);
+    window.setTimeout(() => setPressedKey((cur) => (cur === k ? null : cur)), 140);
+  }, []);
+
+  // Keypad keyboard shortcuts when retro phone is open
+  useEffect(() => {
+    if (!isPhoneVisible) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const code = e.code;
+      const digitMap: Readonly<Record<string, PhoneAppId>> = {
+        Digit1: 'map',
+        Numpad1: 'map',
+        Digit2: 'messages',
+        Numpad2: 'messages',
+        Digit3: 'contacts',
+        Numpad3: 'contacts',
+        Digit4: 'gossip',
+        Numpad4: 'gossip',
+        Digit5: 'wallet',
+        Numpad5: 'wallet',
+        Digit6: 'reputation',
+        Numpad6: 'reputation',
+        Digit7: 'events',
+        Numpad7: 'events',
+        Digit8: 'inventory',
+        Numpad8: 'inventory',
+      };
+
+      const targetApp = digitMap[code];
+      if (targetApp) {
+        e.preventDefault();
+        flashKey(code.replace('Digit', '').replace('Numpad', ''));
+        openApp(targetApp);
+        return;
+      }
+
+      if (code === 'Digit0' || code === 'Numpad0') {
+        e.preventDefault();
+        flashKey('0');
+        openApp('menu');
+        return;
+      }
+
+      if (code === 'Backspace') {
+        e.preventDefault();
+        flashKey('back');
+        handleBackKey();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isPhoneVisible, openApp, handleBackKey, flashKey]);
+
+  if (!isPhoneVisible) {
     return null;
   }
 
   const { wallet } = state;
+  const isPowerCut = isEventActive(state.eventManager, 'power_cut');
+  const isBusActive = isEventActive(state.eventManager, 'ksrtc_bus');
+  const busRemaining = Math.ceil(state.eventManager.activeEvents.ksrtc_bus ?? 0);
+  const powerRemaining = Math.ceil(state.eventManager.activeEvents.power_cut ?? 0);
+  const timeWord =
+    state.timeOfDay === 'day' ? 'Morning' : state.timeOfDay === 'evening' ? 'Evening' : 'Night';
+
+  const selectedMessage = messages.find((m) => m.id === selectedMessageId) ?? null;
+  const selectedContact = NPCS.find((n) => n.id === selectedContactId) ?? null;
+  const selectedLandmark =
+    MAP_LANDMARKS.find((l) => l.id === selectedMapPinId) ?? MAP_LANDMARKS[0]!;
+  const selectedLandmarkDist = Math.round(
+    Math.hypot(
+      selectedLandmark.pos[0] - LIVE_PLAYER_POS.x,
+      selectedLandmark.pos[2] - LIVE_PLAYER_POS.z,
+    ),
+  );
+
+  // Determine objective waypoint pin for Map app
+  const objectiveWaypoint: { readonly label: string; readonly pos: readonly [number, number, number] } | null =
+    state.damageControlStage === 'investigate_speaker'
+      ? { label: 'Loudspeaker Pole [E]', pos: KAVALA_LOUDSPEAKER_POS }
+      : state.missionStage === 'deliver_parcel'
+        ? state.droppedParcelPosition
+          ? { label: 'Dropped Parcel [E]', pos: state.droppedParcelPosition }
+          : { label: 'Menon House Gate [E]', pos: DELIVERY_DOOR_POS }
+        : state.missionStage === 'collect_parcel'
+          ? { label: 'Chaya Kada Parcel [E]', pos: [10.8, 0, -6.4] }
+          : null;
+
   const filteredItems =
-    filter === 'all'
+    inventoryFilter === 'all'
       ? state.inventory
-      : state.inventory.filter((item) => item.category === filter);
+      : state.inventory.filter((item) => item.category === inventoryFilter);
+
+  const lcdDark = '#152210';
+  const lcdMid = '#2c4220';
+  const lcdBgLight = '#b1cb80';
+
+  const triggerContactPing = (npcId: string, npcName: string) => {
+    const livePos = LIVE_NPC_POSITIONS.get(npcId);
+    const zone = livePos ? resolveTownZone(livePos.x, livePos.z) : 'Kavala Town';
+    if (npcId === 'npc_chandran' && wallet.outstandingCredit > 0) {
+      setContactPingReply(
+        `Chandrettan: "Still pouring chaya! Remember your ₹${wallet.outstandingCredit} Kadam tab when you swing by ${zone}."`,
+      );
+      return;
+    }
+    if (isPowerCut) {
+      setContactPingReply(
+        `${npcName}: "Line's down in ${zone}! Using phone torch—meet near the tea shop lamp!"`,
+      );
+      return;
+    }
+    if (state.weather === 'heavy_rain') {
+      setContactPingReply(
+        `${npcName}: "Pouring cats & dogs around ${zone}! Watch the mossy patches!"`,
+      );
+      return;
+    }
+    setContactPingReply(`${npcName}: "All quiet right now near ${zone}. Catch you around Kavala!"`);
+  };
 
   return (
     <div
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(6, 10, 8, 0.72)',
-        backdropFilter: 'blur(6px)',
+        background: 'rgba(5, 9, 7, 0.72)',
+        backdropFilter: 'blur(5px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 16,
-        zIndex: 32,
+        padding: 12,
+        zIndex: 34,
       }}
     >
+      {/* Outer Rubberized Slate-Navy Candybar Bumper (Original Fictional Kavala 3310 Design) */}
       <div
         role="dialog"
-        aria-label="Kavala Phone Pattupetti and Inventory"
+        aria-label="Kavala Retro Keypad Phone"
+        className="phone-handset-in"
         style={{
           width: '100%',
-          maxWidth: 460,
-          maxHeight: '88vh',
-          background: 'linear-gradient(180deg, #13221a 0%, #0d1511 100%)',
-          border: '2px solid rgba(245, 185, 66, 0.55)',
-          borderRadius: 24,
-          padding: 18,
-          boxShadow: '0 26px 64px rgba(0,0,0,0.72)',
+          maxWidth: 416,
+          maxHeight: '95vh',
+          background: 'linear-gradient(155deg, #2b3852 0%, #192234 55%, #111724 100%)',
+          borderRadius: 42,
+          padding: 10,
+          boxShadow:
+            '0 28px 70px rgba(0,0,0,0.82), inset 0 2px 3px rgba(255,255,255,0.2), inset 0 -4px 8px rgba(0,0,0,0.6)',
+          border: '2px solid #3a4a6b',
+          position: 'relative',
           display: 'flex',
           flexDirection: 'column',
-          gap: 12,
-          overflow: 'hidden',
         }}
       >
-        {/* Phone Top Status Bar */}
+        {/* Subtle White Lower Bumper Edge Accents (inspired by reference handset) */}
         <div
           style={{
+            position: 'absolute',
+            left: 5,
+            bottom: 58,
+            width: 4,
+            height: 76,
+            borderRadius: 4,
+            background: 'rgba(235, 240, 248, 0.7)',
+            pointerEvents: 'none',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            right: 5,
+            bottom: 58,
+            width: 4,
+            height: 76,
+            borderRadius: 4,
+            background: 'rgba(235, 240, 248, 0.7)',
+            pointerEvents: 'none',
+          }}
+        />
+
+        {/* Matte Cool-Silver Inner Faceplate */}
+        <div
+          style={{
+            background: 'linear-gradient(180deg, #e5e8ed 0%, #cfd5dd 62%, #bfc6d0 100%)',
+            borderRadius: 34,
+            padding: '10px 14px 12px',
+            boxShadow: 'inset 0 2px 4px rgba(255,255,255,0.85), inset 0 -2px 5px rgba(0,0,0,0.2)',
             display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingBottom: 8,
-            borderBottom: '1px solid rgba(255,255,255,0.1)',
+            flexDirection: 'column',
+            gap: 8,
           }}
         >
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--accent-gold)' }}>
-              📱 Kavala Phone • പട്ടുപെട്ടി
+          {/* 3-Slot Earpiece Grille & Original Fictional Brand */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+            <div style={{ display: 'flex', gap: 5 }}>
+              {[0, 1, 2].map((slot) => (
+                <span
+                  key={slot}
+                  style={{
+                    width: 11,
+                    height: 3.5,
+                    borderRadius: 2,
+                    background: '#384152',
+                    boxShadow: 'inset 0 1px 1px rgba(0,0,0,0.8)',
+                  }}
+                />
+              ))}
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              Day {state.dayNumber} • {state.currentZoneName}
+            <div
+              className="mono"
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                letterSpacing: '0.24em',
+                color: '#3c4657',
+                textShadow: '0 1px 0 rgba(255,255,255,0.75)',
+              }}
+            >
+              KAVALA 3310
             </div>
           </div>
-          <button
-            type="button"
-            onClick={closePhone}
-            style={{
-              background: 'rgba(255,255,255,0.08)',
-              border: '1px solid rgba(255,255,255,0.2)',
-              color: 'var(--text-main)',
-              borderRadius: 8,
-              padding: '5px 10px',
-              fontSize: 12,
-              fontWeight: 600,
-            }}
-          >
-            Close [Esc]
-          </button>
-        </div>
 
-        {/* Phone App Switcher Tabs */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <button
-            type="button"
-            onClick={() => setPhoneTab('wallet')}
+          {/* Recessed Beveled Screen Frame + Dark Inner Gasket */}
+          <div
             style={{
-              padding: '9px 10px',
-              borderRadius: 10,
-              border:
-                state.activePhoneTab === 'wallet'
-                  ? '1px solid var(--accent-gold)'
-                  : '1px solid rgba(255,255,255,0.14)',
-              background:
-                state.activePhoneTab === 'wallet'
-                  ? 'rgba(245, 185, 66, 0.2)'
-                  : 'rgba(255,255,255,0.04)',
-              color: 'var(--text-main)',
-              fontSize: 13,
-              fontWeight: 700,
+              background: '#959da9',
+              padding: 4,
+              borderRadius: 14,
+              boxShadow: 'inset 0 2px 5px rgba(0,0,0,0.45), 0 1px 0 rgba(255,255,255,0.8)',
             }}
           >
-            💳 Pattupetti Wallet
-          </button>
-          <button
-            type="button"
-            onClick={() => setPhoneTab('inventory')}
-            style={{
-              padding: '9px 10px',
-              borderRadius: 10,
-              border:
-                state.activePhoneTab === 'inventory'
-                  ? '1px solid var(--accent-gold)'
-                  : '1px solid rgba(255,255,255,0.14)',
-              background:
-                state.activePhoneTab === 'inventory'
-                  ? 'rgba(245, 185, 66, 0.2)'
-                  : 'rgba(255,255,255,0.04)',
-              color: 'var(--text-main)',
-              fontSize: 13,
-              fontWeight: 700,
-            }}
-          >
-            🎒 Inventory ({state.inventory.length})
-          </button>
-        </div>
-
-        {state.activePhoneTab === 'wallet' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
-            {/* Pattupetti 4-Metric Ledger */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <div
+              style={{
+                background: '#222b26',
+                padding: 3,
+                borderRadius: 11,
+              }}
+            >
+              {/* Backlit Olive-Lime Monochrome Dot-Matrix LCD */}
               <div
                 style={{
-                  background: 'rgba(245, 185, 66, 0.14)',
-                  border: '1px solid rgba(245, 185, 66, 0.35)',
-                  borderRadius: 12,
-                  padding: '10px 12px',
+                  backgroundImage:
+                    'linear-gradient(180deg, #a7c375 0%, #92b15f 100%), repeating-linear-gradient(0deg, rgba(21,34,16,0.03) 0px, rgba(21,34,16,0.03) 1px, transparent 1px, transparent 3px)',
+                  borderRadius: 8,
+                  padding: '6px 8px 5px',
+                  color: lcdDark,
+                  boxShadow: 'inset 0 2px 8px rgba(21, 34, 16, 0.25)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
                 }}
               >
-                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Current Money</div>
-                <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: '#ffd56b' }}>
-                  ₹{wallet.currentMoney}
-                </div>
-              </div>
-              <div
-                style={{
-                  background:
-                    wallet.outstandingCredit > 0
-                      ? 'rgba(255, 124, 92, 0.16)'
-                      : 'rgba(72, 199, 116, 0.12)',
-                  border:
-                    wallet.outstandingCredit > 0
-                      ? '1px solid rgba(255, 124, 92, 0.45)'
-                      : '1px solid rgba(72, 199, 116, 0.35)',
-                  borderRadius: 12,
-                  padding: '10px 12px',
-                }}
-              >
-                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Outstanding Kadam</div>
+                {/* LCD Top Status Bar (Signal + App Title + Battery) */}
                 <div
                   className="mono"
                   style={{
-                    fontSize: 20,
-                    fontWeight: 800,
-                    color: wallet.outstandingCredit > 0 ? '#ff8b6e' : '#73e59a',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    borderBottom: `2px solid ${lcdDark}`,
+                    paddingBottom: 4,
+                    fontSize: 10,
+                    fontWeight: 700,
                   }}
                 >
-                  ₹{wallet.outstandingCredit}
-                </div>
-              </div>
-              <div
-                style={{
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  borderRadius: 12,
-                  padding: '8px 12px',
-                }}
-              >
-                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Money Earned</div>
-                <div className="mono" style={{ fontSize: 15, fontWeight: 700, color: '#7ee8a6' }}>
-                  +₹{wallet.moneyEarned}
-                </div>
-              </div>
-              <div
-                style={{
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  borderRadius: 12,
-                  padding: '8px 12px',
-                }}
-              >
-                <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Money Spent</div>
-                <div className="mono" style={{ fontSize: 15, fontWeight: 700, color: '#f4c67a' }}>
-                  -₹{wallet.moneySpent}
-                </div>
-              </div>
-            </div>
-
-            {/* Kadam Credit Repayment Section */}
-            <div
-              style={{
-                background: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(255,255,255,0.12)',
-                borderRadius: 12,
-                padding: 12,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-              }}
-            >
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)' }}>
-                📒 Kadam Credit Book (Chandran&apos;s Chaya Kada)
-              </div>
-              {wallet.outstandingCredit > 0 ? (
-                <>
-                  <div style={{ fontSize: 12, color: '#ffd5b8', lineHeight: 1.4 }}>
-                    You owe <strong>₹{wallet.outstandingCredit}</strong> in unpaid Kadam credit.
-                    Unpaid balances raise town Gossip during morning wraps &amp; periodic tea-shop
-                    audits!
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 1.5 }} title="Signal">
+                    {[4, 6, 8, 10].map((h, i) => (
+                      <span
+                        key={i}
+                        style={{
+                          width: 2.5,
+                          height: h,
+                          background: isPowerCut && i > 0 ? 'rgba(21,34,16,0.22)' : lcdDark,
+                        }}
+                      />
+                    ))}
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    <button
-                      type="button"
-                      disabled={wallet.currentMoney < wallet.outstandingCredit}
-                      onClick={() => repayCredit('all')}
+                  <span style={{ letterSpacing: '0.04em' }}>{APP_HEADERS[activeTab]}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <span>D{state.dayNumber}</span>
+                    <span
                       style={{
-                        flex: 1,
-                        background:
-                          wallet.currentMoney >= wallet.outstandingCredit
-                            ? 'var(--accent-green)'
-                            : 'rgba(255,255,255,0.08)',
-                        color:
-                          wallet.currentMoney >= wallet.outstandingCredit
-                            ? '#0d1812'
-                            : 'var(--text-muted)',
-                        border: 'none',
-                        borderRadius: 8,
-                        padding: '8px 12px',
-                        fontSize: 12,
-                        fontWeight: 700,
+                        border: `1.5px solid ${lcdDark}`,
+                        padding: '1px 2px',
+                        fontSize: 8,
+                        lineHeight: 1,
                       }}
                     >
-                      💸 Pay Full Kadam (₹{wallet.outstandingCredit})
-                    </button>
-                    {wallet.outstandingCredit > 10 && (
-                      <button
-                        type="button"
-                        disabled={wallet.currentMoney < 10}
-                        onClick={() => repayCredit(10)}
-                        style={{
-                          background:
-                            wallet.currentMoney >= 10
-                              ? 'rgba(245, 185, 66, 0.22)'
-                              : 'rgba(255,255,255,0.08)',
-                          color: wallet.currentMoney >= 10 ? '#ffd56b' : 'var(--text-muted)',
-                          border: '1px solid rgba(245, 185, 66, 0.45)',
-                          borderRadius: 8,
-                          padding: '8px 12px',
-                          fontSize: 12,
-                          fontWeight: 700,
-                        }}
-                      >
-                        Pay ₹10
-                      </button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div style={{ fontSize: 12, color: '#9ee6b8' }}>
-                  No outstanding Kadam credit! Your name is spotless on Chandrettan&apos;s slate.
-                </div>
-              )}
-            </div>
-
-            {/* Wallet Ledger History */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
-                Recent Pattupetti Transactions
-              </div>
-              {wallet.history.map((tx) => {
-                const sign = tx.kind === 'earned' ? '+' : tx.kind === 'credit_taken' ? '+Kadam ' : '-';
-                const color =
-                  tx.kind === 'earned'
-                    ? '#7ee8a6'
-                    : tx.kind === 'credit_taken'
-                      ? '#ff9d78'
-                      : tx.kind === 'credit_repaid'
-                        ? '#7ad3ff'
-                        : '#f5c77e';
-                return (
-                  <div
-                    key={tx.id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      borderRadius: 8,
-                      padding: '6px 10px',
-                      fontSize: 12,
-                    }}
-                  >
-                    <div>
-                      <div style={{ color: 'var(--text-main)', fontWeight: 600 }}>{tx.label}</div>
-                      <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>{tx.timeLabel}</div>
-                    </div>
-                    <span className="mono" style={{ color, fontWeight: 700 }}>
-                      {sign}₹{tx.amount}
+                      ■■■
                     </span>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto' }}>
-            {/* Category Filter Pills */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {FILTER_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setFilter(opt.id)}
+                </div>
+
+                {/* Scrollable LCD Screen Body */}
+                <div
+                  key={`${activeTab}-${selectedMessageId ?? ''}-${selectedContactId ?? ''}`}
+                  className="lcd-screen-in lcd-scroll"
                   style={{
-                    padding: '4px 9px',
-                    borderRadius: 999,
-                    border:
-                      filter === opt.id
-                        ? '1px solid var(--accent-gold)'
-                        : '1px solid rgba(255,255,255,0.14)',
-                    background:
-                      filter === opt.id ? 'rgba(245, 185, 66, 0.2)' : 'rgba(255,255,255,0.04)',
-                    color: 'var(--text-main)',
-                    fontSize: 11,
-                    fontWeight: 600,
+                    height: 286,
+                    overflowY: 'auto',
+                    paddingRight: 2,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
                   }}
                 >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+                  {/* HOME MENU */}
+                  {activeTab === 'menu' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          fontSize: 11,
+                          fontWeight: 700,
+                          background: 'rgba(21, 34, 16, 0.1)',
+                          padding: '4px 7px',
+                          borderRadius: 4,
+                        }}
+                      >
+                        <span>
+                          {timeWord} • ₹{wallet.currentMoney}
+                          {wallet.outstandingCredit > 0 ? ` (Kdm ₹${wallet.outstandingCredit})` : ''}
+                        </span>
+                        <span>{messages.length} SMS</span>
+                      </div>
 
-            {filteredItems.length === 0 ? (
-              <div
-                style={{
-                  background: 'rgba(255,255,255,0.04)',
-                  borderRadius: 12,
-                  padding: 18,
-                  textAlign: 'center',
-                  fontSize: 13,
-                  color: 'var(--text-muted)',
-                }}
-              >
-                No items in this category yet. Visit Chandran&apos;s Tea Shop, Chanthapadi Market,
-                or accept errands to fill your bag!
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+                        {APP_TILES.map((tile) => {
+                          let sub = '';
+                          if (tile.id === 'messages') sub = `${messages.length} msg`;
+                          else if (tile.id === 'contacts') sub = `${NPCS.length} locals`;
+                          else if (tile.id === 'gossip') sub = `${state.gossip}%`;
+                          else if (tile.id === 'wallet') sub = `₹${wallet.currentMoney}`;
+                          else if (tile.id === 'reputation') sub = `R${state.reputation} F${state.fame}`;
+                          else if (tile.id === 'events')
+                            sub = isPowerCut || isBusActive ? 'LIVE!' : 'Active';
+                          else if (tile.id === 'inventory') sub = `${state.inventory.length} item`;
+                          else sub = 'Radar';
+
+                          return (
+                            <button
+                              key={tile.id}
+                              type="button"
+                              onClick={() => openApp(tile.id)}
+                              style={{
+                                background: lcdBgLight,
+                                border: `1.5px solid ${lcdDark}`,
+                                borderRadius: 6,
+                                padding: '7px 8px',
+                                color: lcdDark,
+                                textAlign: 'left',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                              }}
+                            >
+                              <div>
+                                <div style={{ fontSize: 12, fontWeight: 800 }}>
+                                  {tile.icon} {tile.keyNum}.{tile.title}
+                                </div>
+                                <div style={{ fontSize: 10, color: lcdMid, fontWeight: 700 }}>
+                                  {sub}
+                                </div>
+                              </div>
+                              <span style={{ fontSize: 11, fontWeight: 800 }}>▸</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* APP 1: TOWN MAP */}
+                  {activeTab === 'map' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <svg
+                        viewBox="-56 -54 112 108"
+                        style={{
+                          width: '100%',
+                          height: 175,
+                          background: lcdBgLight,
+                          border: `1.5px solid ${lcdDark}`,
+                          borderRadius: 6,
+                        }}
+                      >
+                        {/* Canal Water Strip on West */}
+                        <rect x={-39} y={-54} width={10} height={108} fill="rgba(21,34,16,0.2)" />
+                        {/* Main Cross Roads */}
+                        <line x1={-54} y1={0} x2={54} y2={0} stroke={lcdDark} strokeWidth={2.6} />
+                        <line x1={0} y1={-52} x2={0} y2={52} stroke={lcdDark} strokeWidth={2.6} />
+                        <line x1={23} y1={-40} x2={23} y2={34} stroke={lcdMid} strokeWidth={1.6} />
+                        <line x1={-20} y1={-25} x2={36} y2={-25} stroke={lcdMid} strokeWidth={1.5} />
+
+                        {/* 9 Town Landmarks */}
+                        {MAP_LANDMARKS.map((lm) => {
+                          const isSelected = lm.id === selectedMapPinId;
+                          return (
+                            <g
+                              key={lm.id}
+                              style={{ cursor: 'pointer' }}
+                              onClick={() => setSelectedMapPinId(lm.id)}
+                            >
+                              <rect
+                                x={lm.pos[0] - 4.2}
+                                y={lm.pos[2] - 4.2}
+                                width={8.4}
+                                height={8.4}
+                                rx={1.5}
+                                fill={isSelected ? lcdDark : lcdBgLight}
+                                stroke={lcdDark}
+                                strokeWidth={1.4}
+                              />
+                              <text
+                                x={lm.pos[0]}
+                                y={lm.pos[2] - 5.6}
+                                textAnchor="middle"
+                                fontSize={4.8}
+                                fontWeight="bold"
+                                fill={lcdDark}
+                              >
+                                {lm.short}
+                              </text>
+                            </g>
+                          );
+                        })}
+
+                        {/* Active Objective Beacon */}
+                        {objectiveWaypoint && (
+                          <g>
+                            <circle
+                              cx={objectiveWaypoint.pos[0]}
+                              cy={objectiveWaypoint.pos[2]}
+                              r={5.8}
+                              fill="none"
+                              stroke={lcdDark}
+                              strokeWidth={1.5}
+                              strokeDasharray="2 1.5"
+                            />
+                          </g>
+                        )}
+
+                        {/* Live NPC Dots */}
+                        {NPCS.map((npc) => {
+                          const p = LIVE_NPC_POSITIONS.get(npc.id);
+                          if (!p) return null;
+                          return (
+                            <circle
+                              key={npc.id}
+                              cx={p.x}
+                              cy={p.z}
+                              r={1.7}
+                              fill={lcdMid}
+                            />
+                          );
+                        })}
+
+                        {/* Live Player Dot */}
+                        <circle
+                          cx={LIVE_PLAYER_POS.x}
+                          cy={LIVE_PLAYER_POS.z}
+                          r={3.5}
+                          fill={lcdDark}
+                          stroke="#e6f2c7"
+                          strokeWidth={1.3}
+                        />
+                      </svg>
+
+                      <div
+                        style={{
+                          background: 'rgba(21, 34, 16, 0.12)',
+                          borderRadius: 5,
+                          padding: '5px 7px',
+                          fontSize: 11,
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        <div style={{ fontWeight: 800 }}>
+                          Pin: {selectedLandmark.label} ({selectedLandmarkDist}m away)
+                        </div>
+                        <div style={{ fontSize: 10, color: lcdMid }}>
+                          You ({Math.round(LIVE_PLAYER_POS.x)}, {Math.round(LIVE_PLAYER_POS.z)}) •{' '}
+                          {state.currentZoneName}
+                        </div>
+                        {objectiveWaypoint && (
+                          <div style={{ fontSize: 10, fontWeight: 700, marginTop: 2 }}>
+                            ◎ Target: {objectiveWaypoint.label}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* APP 2: MISSION & EVENT MESSAGES */}
+                  {activeTab === 'messages' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      {selectedMessage ? (
+                        <div
+                          style={{
+                            background: lcdBgLight,
+                            border: `1.5px solid ${lcdDark}`,
+                            borderRadius: 6,
+                            padding: 8,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 6,
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              borderBottom: `1px solid ${lcdMid}`,
+                              paddingBottom: 4,
+                            }}
+                          >
+                            <span style={{ fontSize: 12, fontWeight: 800 }}>
+                              From: {selectedMessage.senderName}
+                            </span>
+                            <span style={{ fontSize: 10, fontWeight: 700 }}>
+                              {selectedMessage.timeLabel}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 11, fontWeight: 700 }}>
+                            {selectedMessage.subject}
+                          </div>
+                          <p style={{ fontSize: 11.5, lineHeight: 1.4, margin: 0 }}>
+                            &ldquo;{selectedMessage.body}&rdquo;
+                          </p>
+                          <div
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              background: 'rgba(21,34,16,0.12)',
+                              padding: '4px 6px',
+                              borderRadius: 4,
+                            }}
+                          >
+                            Tip: {selectedMessage.hint}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMessageId(null)}
+                            style={{
+                              background: lcdDark,
+                              color: lcdBgLight,
+                              border: 'none',
+                              borderRadius: 4,
+                              padding: '5px 8px',
+                              fontSize: 11,
+                              fontWeight: 700,
+                            }}
+                          >
+                            ← Back to Inbox
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div style={{ fontSize: 10, fontWeight: 700, color: lcdMid }}>
+                            Live SMS synced to missions, credit &amp; events:
+                          </div>
+                          {messages.map((msg) => (
+                            <button
+                              key={msg.id}
+                              type="button"
+                              onClick={() => setSelectedMessageId(msg.id)}
+                              style={{
+                                background: lcdBgLight,
+                                border: `1.5px solid ${lcdDark}`,
+                                borderRadius: 6,
+                                padding: '6px 8px',
+                                textAlign: 'left',
+                                color: lcdDark,
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 2,
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  fontSize: 11,
+                                  fontWeight: 800,
+                                }}
+                              >
+                                <span>
+                                  [{msg.categoryLabel}] {msg.senderName}
+                                </span>
+                                <span style={{ fontSize: 10 }}>{msg.timeLabel}</span>
+                              </div>
+                              <div style={{ fontSize: 11, fontWeight: 600 }}>{msg.subject}</div>
+                            </button>
+                          ))}
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {/* APP 3: CONTACTS */}
+                  {activeTab === 'contacts' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      {selectedContact ? (
+                        <div
+                          style={{
+                            background: lcdBgLight,
+                            border: `1.5px solid ${lcdDark}`,
+                            borderRadius: 6,
+                            padding: 8,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 5,
+                          }}
+                        >
+                          <div style={{ fontSize: 13, fontWeight: 800 }}>
+                            ☎ {selectedContact.name}
+                          </div>
+                          <div style={{ fontSize: 11, fontWeight: 700, color: lcdMid }}>
+                            {selectedContact.roleTitle}
+                          </div>
+                          <div style={{ fontSize: 11 }}>
+                            <strong>Base:</strong> {selectedContact.homeLocationName}
+                          </div>
+                          {(() => {
+                            const p = LIVE_NPC_POSITIONS.get(selectedContact.id);
+                            if (!p) return null;
+                            const dist = Math.round(
+                              Math.hypot(p.x - LIVE_PLAYER_POS.x, p.z - LIVE_PLAYER_POS.z),
+                            );
+                            return (
+                              <div style={{ fontSize: 11 }}>
+                                <strong>Now:</strong> {resolveTownZone(p.x, p.z)} ({dist}m away)
+                              </div>
+                            );
+                          })()}
+                          <p style={{ fontSize: 11, lineHeight: 1.35, margin: 0 }}>
+                            {selectedContact.personality}
+                          </p>
+                          <div style={{ display: 'flex', gap: 5, marginTop: 2 }}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                triggerContactPing(selectedContact.id, selectedContact.name)
+                              }
+                              style={{
+                                flex: 1,
+                                background: lcdDark,
+                                color: lcdBgLight,
+                                border: 'none',
+                                borderRadius: 4,
+                                padding: '5px 8px',
+                                fontSize: 11,
+                                fontWeight: 700,
+                              }}
+                            >
+                              📞 Call / Check In
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedContactId(null);
+                                setContactPingReply(null);
+                              }}
+                              style={{
+                                background: 'rgba(21,34,16,0.16)',
+                                color: lcdDark,
+                                border: `1px solid ${lcdDark}`,
+                                borderRadius: 4,
+                                padding: '5px 8px',
+                                fontSize: 11,
+                                fontWeight: 700,
+                              }}
+                            >
+                              Back
+                            </button>
+                          </div>
+                          {contactPingReply && (
+                            <div
+                              style={{
+                                background: 'rgba(21,34,16,0.14)',
+                                borderRadius: 4,
+                                padding: '5px 7px',
+                                fontSize: 11,
+                                fontWeight: 600,
+                              }}
+                            >
+                              {contactPingReply}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        NPCS.map((npc) => {
+                          const p = LIVE_NPC_POSITIONS.get(npc.id);
+                          const dist = p
+                            ? Math.round(
+                                Math.hypot(p.x - LIVE_PLAYER_POS.x, p.z - LIVE_PLAYER_POS.z),
+                              )
+                            : null;
+                          return (
+                            <button
+                              key={npc.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedContactId(npc.id);
+                                setContactPingReply(null);
+                              }}
+                              style={{
+                                background: lcdBgLight,
+                                border: `1.5px solid ${lcdDark}`,
+                                borderRadius: 5,
+                                padding: '5px 7px',
+                                textAlign: 'left',
+                                color: lcdDark,
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                              }}
+                            >
+                              <div>
+                                <div style={{ fontSize: 11.5, fontWeight: 800 }}>{npc.name}</div>
+                                <div style={{ fontSize: 10, color: lcdMid }}>{npc.roleTitle}</div>
+                              </div>
+                              <span style={{ fontSize: 10, fontWeight: 700 }}>
+                                {dist !== null ? `${dist}m` : 'Town'} ▸
+                              </span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+
+                  {/* APP 4: GOSSIP UPDATES */}
+                  {activeTab === 'gossip' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div
+                        style={{
+                          background: lcdBgLight,
+                          border: `1.5px solid ${lcdDark}`,
+                          borderRadius: 6,
+                          padding: 7,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            fontSize: 11,
+                            fontWeight: 800,
+                          }}
+                        >
+                          <span>Town Gossip Level</span>
+                          <span>{state.gossip}%</span>
+                        </div>
+                        <div
+                          style={{
+                            height: 6,
+                            border: `1px solid ${lcdDark}`,
+                            marginTop: 3,
+                            background: 'rgba(21,34,16,0.12)',
+                          }}
+                        >
+                          <div
+                            style={{
+                              height: '100%',
+                              width: `${state.gossip}%`,
+                              background: lcdDark,
+                            }}
+                          />
+                        </div>
+                        <div style={{ fontSize: 10, color: lcdMid, marginTop: 3 }}>
+                          {state.gossip >= 35
+                            ? 'HOT GOSSIP ALERT — Blackboard & NPCs reacting!'
+                            : 'Calm tea-shop chatter.'}
+                        </div>
+                      </div>
+
+                      <div style={{ fontSize: 10.5, fontWeight: 800 }}>
+                        Morning Blackboard (Verified Events):
+                      </div>
+                      {state.morningHeadlines.map((h) => (
+                        <div
+                          key={h.id}
+                          style={{
+                            background: lcdBgLight,
+                            border: `1px solid ${lcdDark}`,
+                            borderRadius: 5,
+                            padding: '5px 7px',
+                            fontSize: 10.5,
+                          }}
+                        >
+                          <div style={{ fontWeight: 700 }}>{h.englishHeadline}</div>
+                          <div style={{ fontSize: 9.5, color: lcdMid }}>Source: {h.sourceEvent}</div>
+                        </div>
+                      ))}
+
+                      <div style={{ fontSize: 10.5, fontWeight: 800 }}>
+                        Eavesdrop Clues ({state.discoveredClueIds.length}/
+                        {EAVESDROP_CONVERSATIONS.length}):
+                      </div>
+                      {state.discoveredClueIds.length === 0 ? (
+                        <div style={{ fontSize: 10.5, color: lcdMid }}>
+                          No clues yet — sit on Chandran&apos;s Tea Bench and hold [H]!
+                        </div>
+                      ) : (
+                        EAVESDROP_CONVERSATIONS.filter((c) =>
+                          state.discoveredClueIds.includes(c.clueId),
+                        ).map((c) => (
+                          <div
+                            key={c.clueId}
+                            style={{
+                              background: lcdBgLight,
+                              border: `1px solid ${lcdDark}`,
+                              borderRadius: 5,
+                              padding: '5px 7px',
+                              fontSize: 10.5,
+                            }}
+                          >
+                            <div style={{ fontWeight: 800 }}>• {c.clueTitle}</div>
+                            <div style={{ fontSize: 10 }}>{c.clueDetail}</div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {/* APP 5: PATTUPETTI WALLET & KADAM CREDIT */}
+                  {activeTab === 'wallet' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+                        <div
+                          style={{
+                            background: lcdBgLight,
+                            border: `1.5px solid ${lcdDark}`,
+                            borderRadius: 5,
+                            padding: '5px 7px',
+                          }}
+                        >
+                          <div style={{ fontSize: 9.5, color: lcdMid }}>Current Money</div>
+                          <div className="mono" style={{ fontSize: 16, fontWeight: 800 }}>
+                            ₹{wallet.currentMoney}
+                          </div>
+                        </div>
+                        <div
+                          style={{
+                            background:
+                              wallet.outstandingCredit > 0 ? lcdDark : lcdBgLight,
+                            color: wallet.outstandingCredit > 0 ? lcdBgLight : lcdDark,
+                            border: `1.5px solid ${lcdDark}`,
+                            borderRadius: 5,
+                            padding: '5px 7px',
+                          }}
+                        >
+                          <div style={{ fontSize: 9.5, opacity: 0.85 }}>Outstanding Kadam</div>
+                          <div className="mono" style={{ fontSize: 16, fontWeight: 800 }}>
+                            ₹{wallet.outstandingCredit}
+                          </div>
+                        </div>
+                        <div
+                          style={{
+                            background: 'rgba(21,34,16,0.1)',
+                            borderRadius: 5,
+                            padding: '4px 7px',
+                          }}
+                        >
+                          <div style={{ fontSize: 9.5, color: lcdMid }}>Money Earned</div>
+                          <div className="mono" style={{ fontSize: 12, fontWeight: 700 }}>
+                            +₹{wallet.moneyEarned}
+                          </div>
+                        </div>
+                        <div
+                          style={{
+                            background: 'rgba(21,34,16,0.1)',
+                            borderRadius: 5,
+                            padding: '4px 7px',
+                          }}
+                        >
+                          <div style={{ fontSize: 9.5, color: lcdMid }}>Money Spent</div>
+                          <div className="mono" style={{ fontSize: 12, fontWeight: 700 }}>
+                            -₹{wallet.moneySpent}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div
+                        style={{
+                          background: lcdBgLight,
+                          border: `1px solid ${lcdDark}`,
+                          borderRadius: 5,
+                          padding: 6,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 5,
+                        }}
+                      >
+                        <div style={{ fontSize: 10.5, fontWeight: 800 }}>
+                          Kadam Repayment (Chaya Kada):
+                        </div>
+                        {wallet.outstandingCredit > 0 ? (
+                          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              disabled={wallet.currentMoney < wallet.outstandingCredit}
+                              onClick={() => repayCredit('all')}
+                              style={{
+                                flex: 1,
+                                background:
+                                  wallet.currentMoney >= wallet.outstandingCredit
+                                    ? lcdDark
+                                    : 'rgba(21,34,16,0.2)',
+                                color: lcdBgLight,
+                                border: 'none',
+                                borderRadius: 4,
+                                padding: '5px 7px',
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                              }}
+                            >
+                              Pay Full Kadam (₹{wallet.outstandingCredit})
+                            </button>
+                            {wallet.outstandingCredit > 10 && (
+                              <button
+                                type="button"
+                                disabled={wallet.currentMoney < 10}
+                                onClick={() => repayCredit(10)}
+                                style={{
+                                  background:
+                                    wallet.currentMoney >= 10 ? lcdDark : 'rgba(21,34,16,0.2)',
+                                  color: lcdBgLight,
+                                  border: 'none',
+                                  borderRadius: 4,
+                                  padding: '5px 8px',
+                                  fontSize: 10.5,
+                                  fontWeight: 700,
+                                }}
+                              >
+                                Pay ₹10
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 10.5 }}>No unpaid Kadam debt!</div>
+                        )}
+                      </div>
+
+                      <div style={{ fontSize: 10, fontWeight: 800 }}>Pattupetti Ledger:</div>
+                      {wallet.history.slice(0, 6).map((tx) => {
+                        const sign =
+                          tx.kind === 'earned'
+                            ? '+'
+                            : tx.kind === 'credit_taken'
+                              ? '+Kdm '
+                              : '-';
+                        return (
+                          <div
+                            key={tx.id}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              fontSize: 10,
+                              borderBottom: '1px dashed rgba(21,34,16,0.25)',
+                              paddingBottom: 2,
+                            }}
+                          >
+                            <span>{tx.label}</span>
+                            <span className="mono" style={{ fontWeight: 800 }}>
+                              {sign}₹{tx.amount}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* APP 6: REPUTATION & TITLES */}
+                  {activeTab === 'reputation' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div
+                        style={{
+                          background: lcdBgLight,
+                          border: `1.5px solid ${lcdDark}`,
+                          borderRadius: 5,
+                          padding: 6,
+                        }}
+                      >
+                        <div style={{ fontSize: 11, fontWeight: 800, marginBottom: 4 }}>
+                          Standing:{' '}
+                          {getSocialStandingLabel({
+                            reputation: state.reputation,
+                            fame: state.fame,
+                            gossip: state.gossip,
+                          })}
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4, fontSize: 10 }}>
+                          <div>
+                            <strong>Respect:</strong> {state.reputation}
+                          </div>
+                          <div>
+                            <strong>Fame:</strong> {state.fame}
+                          </div>
+                          <div>
+                            <strong>Gossip:</strong> {state.gossip}%
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowTitleAbovePlayer(!state.showTitleAbovePlayer)}
+                          style={{
+                            marginTop: 5,
+                            width: '100%',
+                            background: 'rgba(21,34,16,0.14)',
+                            border: `1px solid ${lcdDark}`,
+                            color: lcdDark,
+                            borderRadius: 4,
+                            padding: '4px 6px',
+                            fontSize: 10,
+                            fontWeight: 700,
+                          }}
+                        >
+                          Overhead Title Display: {state.showTitleAbovePlayer ? 'ON' : 'OFF'}
+                        </button>
+                      </div>
+
+                      <div style={{ fontSize: 10.5, fontWeight: 800 }}>
+                        Kavala Titles ({state.unlockedTitleIds.length}/{KAVALA_TITLES.length}):
+                      </div>
+                      {KAVALA_TITLES.map((t) => {
+                        const unlocked = state.unlockedTitleIds.includes(t.id);
+                        const equipped = state.activeTitleId === t.id;
+                        return (
+                          <div
+                            key={t.id}
+                            style={{
+                              background: equipped ? lcdDark : lcdBgLight,
+                              color: equipped ? lcdBgLight : lcdDark,
+                              border: `1px solid ${lcdDark}`,
+                              borderRadius: 5,
+                              padding: '5px 7px',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 6,
+                            }}
+                          >
+                            <div>
+                              <div style={{ fontSize: 11, fontWeight: 800 }}>
+                                {unlocked ? '★' : '🔒'} {t.label}
+                              </div>
+                              <div style={{ fontSize: 9.5, opacity: 0.85 }}>{t.requirementText}</div>
+                            </div>
+                            {unlocked && (
+                              <button
+                                type="button"
+                                onClick={() => setActiveTitle(equipped ? null : t.id)}
+                                style={{
+                                  background: equipped ? lcdBgLight : lcdDark,
+                                  color: equipped ? lcdDark : lcdBgLight,
+                                  border: 'none',
+                                  borderRadius: 4,
+                                  padding: '3px 7px',
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {equipped ? 'Active' : 'Equip'}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* APP 7: REAL EVENT NOTIFICATIONS */}
+                  {activeTab === 'events' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div
+                        style={{
+                          background: isBusActive ? lcdDark : lcdBgLight,
+                          color: isBusActive ? lcdBgLight : lcdDark,
+                          border: `1.5px solid ${lcdDark}`,
+                          borderRadius: 5,
+                          padding: '6px 8px',
+                        }}
+                      >
+                        <div style={{ fontSize: 11, fontWeight: 800 }}>
+                          🚌 KSRTC Fast Passenger
+                        </div>
+                        <div style={{ fontSize: 10.5 }}>
+                          {isBusActive
+                            ? `Rolling through Kavala now (${busRemaining}s remaining)`
+                            : state.eventManager.autoEventsEnabled
+                              ? state.eventManager.cooldowns.ksrtc_bus > 0
+                                ? `Next scheduled check in ~${Math.ceil(state.eventManager.cooldowns.ksrtc_bus)}s`
+                                : 'On active route watch (Scheduled / Random)'
+                              : 'Auto schedule paused (Debug controllable)'}
+                        </div>
+                      </div>
+
+                      <div
+                        style={{
+                          background: isPowerCut ? lcdDark : lcdBgLight,
+                          color: isPowerCut ? lcdBgLight : lcdDark,
+                          border: `1.5px solid ${lcdDark}`,
+                          borderRadius: 5,
+                          padding: '6px 8px',
+                        }}
+                      >
+                        <div style={{ fontSize: 11, fontWeight: 800 }}>
+                          ⚡ KSEB Electricity Grid
+                        </div>
+                        <div style={{ fontSize: 10.5 }}>
+                          {isPowerCut
+                            ? `POWER CUT ACTIVE (${powerRemaining}s) — Tea shop on emergency lamp!`
+                            : state.timeOfDay === 'day'
+                              ? 'Normal daytime supply'
+                              : state.eventManager.cooldowns.power_cut > 0
+                                ? `Grid recovering (${Math.ceil(state.eventManager.cooldowns.power_cut)}s cooldown)`
+                                : 'Grid monitored (Evening/Night outage watch)'}
+                        </div>
+                      </div>
+
+                      <div
+                        style={{
+                          background: lcdBgLight,
+                          border: `1px solid ${lcdDark}`,
+                          borderRadius: 5,
+                          padding: '5px 8px',
+                          fontSize: 10.5,
+                        }}
+                      >
+                        <strong>🌦 Weather &amp; Status:</strong> {state.weather.replace('_', ' ')}
+                        {state.playerWetSeconds > 0
+                          ? ` • Soaked (${Math.ceil(state.playerWetSeconds)}s)`
+                          : ''}
+                        {state.crowAttackActive ? ' • 🐦 CROW SWOOP ACTIVE!' : ''}
+                      </div>
+
+                      <div style={{ fontSize: 10, fontWeight: 800 }}>
+                        Recent World Log (Live State):
+                      </div>
+                      {state.notifications.length === 0 ? (
+                        <div style={{ fontSize: 10, color: lcdMid }}>
+                          No new popups right now. Explore Kavala to trigger events!
+                        </div>
+                      ) : (
+                        state.notifications.map((note) => (
+                          <div
+                            key={note.id}
+                            style={{
+                              background: 'rgba(21,34,16,0.1)',
+                              borderRadius: 4,
+                              padding: '4px 6px',
+                              fontSize: 10.5,
+                            }}
+                          >
+                            • {note.text}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {/* APP 8: CATEGORIZED INVENTORY BAG */}
+                  {activeTab === 'inventory' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
+                        {FILTER_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setInventoryFilter(opt.id)}
+                            style={{
+                              padding: '2px 6px',
+                              borderRadius: 4,
+                              border: `1px solid ${lcdDark}`,
+                              background: inventoryFilter === opt.id ? lcdDark : lcdBgLight,
+                              color: inventoryFilter === opt.id ? lcdBgLight : lcdDark,
+                              fontSize: 9.5,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {filteredItems.length === 0 ? (
+                        <div
+                          style={{
+                            background: 'rgba(21,34,16,0.1)',
+                            borderRadius: 5,
+                            padding: 12,
+                            textAlign: 'center',
+                            fontSize: 11,
+                          }}
+                        >
+                          No items here yet. Visit Chaya Kada or Chanthapadi Market!
+                        </div>
+                      ) : (
+                        filteredItems.map((item) => {
+                          const isEquippedCosmetic =
+                            item.category === 'cosmetic' &&
+                            state.equippedCosmeticIds.includes(item.id);
+                          return (
+                            <div
+                              key={item.id}
+                              style={{
+                                background: lcdBgLight,
+                                border: `1.5px solid ${lcdDark}`,
+                                borderRadius: 5,
+                                padding: 6,
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 3,
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  fontSize: 11,
+                                  fontWeight: 800,
+                                }}
+                              >
+                                <span>
+                                  {item.name} {item.quantity > 1 ? `×${item.quantity}` : ''}
+                                </span>
+                                <span style={{ fontSize: 9.5, color: lcdMid }}>
+                                  {INVENTORY_CATEGORY_LABELS[item.category]}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: 10, lineHeight: 1.3 }}>
+                                {item.description}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => useInventoryItem(item.id)}
+                                style={{
+                                  alignSelf: 'flex-end',
+                                  background: lcdDark,
+                                  color: lcdBgLight,
+                                  border: 'none',
+                                  borderRadius: 4,
+                                  padding: '3px 8px',
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {item.category === 'cosmetic'
+                                  ? isEquippedCosmetic
+                                    ? '✓ Equipped (Unequip)'
+                                    : 'Equip Outfit'
+                                  : item.actionLabel ?? 'Inspect'}
+                              </button>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* LCD Bottom Soft-Key Labels */}
+                <div
+                  className="mono"
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    borderTop: `1.5px solid ${lcdDark}`,
+                    paddingTop: 3,
+                    fontSize: 10,
+                    fontWeight: 800,
+                  }}
+                >
+                  <span>{activeTab === 'menu' ? 'Apps 1–8' : 'Home [0]'}</span>
+                  <span>{activeTab === 'menu' ? 'Close [P]' : 'Back [⌫]'}</span>
+                </div>
               </div>
-            ) : (
-              filteredItems.map((item) => {
-                const isEquippedCosmetic =
-                  item.category === 'cosmetic' && state.equippedCosmeticIds.includes(item.id);
-                return (
-                  <div
-                    key={item.id}
-                    style={{
-                      background: 'rgba(255,255,255,0.04)',
-                      border: isEquippedCosmetic
-                        ? '1px solid rgba(72, 199, 116, 0.65)'
-                        : '1px solid rgba(255,255,255,0.1)',
-                      borderRadius: 12,
-                      padding: 12,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 6,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 8,
-                      }}
-                    >
-                      <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)' }}>
-                        {item.name} {item.quantity > 1 ? `×${item.quantity}` : ''}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 700,
-                          textTransform: 'uppercase',
-                          padding: '2px 8px',
-                          borderRadius: 999,
-                          background: 'rgba(245, 185, 66, 0.16)',
-                          color: '#ffd56b',
-                        }}
-                      >
-                        {INVENTORY_CATEGORY_LABELS[item.category]}
-                      </span>
-                    </div>
-                    <p style={{ fontSize: 12, color: '#cfe0d6', lineHeight: 1.4, margin: 0 }}>
-                      {item.description}
-                    </p>
-                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                      <button
-                        type="button"
-                        onClick={() => useInventoryItem(item.id)}
-                        style={{
-                          background: isEquippedCosmetic
-                            ? 'rgba(72, 199, 116, 0.22)'
-                            : 'rgba(245, 185, 66, 0.2)',
-                          border: isEquippedCosmetic
-                            ? '1px solid rgba(72, 199, 116, 0.55)'
-                            : '1px solid rgba(245, 185, 66, 0.48)',
-                          color: isEquippedCosmetic ? '#b6f7cc' : '#ffe399',
-                          borderRadius: 8,
-                          padding: '5px 12px',
-                          fontSize: 12,
-                          fontWeight: 700,
-                        }}
-                      >
-                        {item.category === 'cosmetic'
-                          ? isEquippedCosmetic
-                            ? '✓ Equipped (Click to Unequip)'
-                            : 'Equip Outfit'
-                          : item.actionLabel ?? 'Inspect Item'}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
+            </div>
           </div>
-        )}
+
+          {/* Physical Soft Keys & Oval Rocker Navigation Row (Reference Handset Style) */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1.25fr 1fr',
+              gap: 8,
+              alignItems: 'center',
+              marginTop: 2,
+            }}
+          >
+            {/* Left Soft Key with Orange Action Dot */}
+            <button
+              type="button"
+              onClick={() => {
+                flashKey('menu');
+                openApp('menu');
+              }}
+              aria-label="Phone Home Menu"
+              style={{
+                height: 28,
+                borderRadius: 999,
+                border: '1px solid #9aa3b0',
+                background:
+                  pressedKey === 'menu'
+                    ? 'linear-gradient(180deg, #b8c0cc 0%, #dce1e8 100%)'
+                    : 'linear-gradient(180deg, #eff2f6 0%, #c8cfd8 100%)',
+                boxShadow: '0 2px 3px rgba(0,0,0,0.22), inset 0 1px 1px #fff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                fontSize: 10,
+                fontWeight: 800,
+                color: '#253042',
+              }}
+            >
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  background: '#ea6c20',
+                }}
+              />
+              <span>MENU</span>
+            </button>
+
+            {/* Center Prominent Oval Rocker / D-Pad */}
+            <button
+              type="button"
+              onClick={() => {
+                const order: PhoneAppId[] = [
+                  'menu',
+                  'map',
+                  'messages',
+                  'contacts',
+                  'gossip',
+                  'wallet',
+                  'reputation',
+                  'events',
+                  'inventory',
+                ];
+                const nextIdx = (order.indexOf(activeTab) + 1) % order.length;
+                openApp(order[nextIdx] ?? 'menu');
+              }}
+              aria-label="Cycle Phone Apps"
+              style={{
+                height: 32,
+                borderRadius: 999,
+                border: '1px solid #8c96a5',
+                background: 'linear-gradient(180deg, #f3f5f8 0%, #c1c8d3 100%)',
+                boxShadow: '0 3px 5px rgba(0,0,0,0.26), inset 0 1px 2px #fff',
+                color: '#1e2738',
+                fontSize: 11,
+                fontWeight: 800,
+              }}
+            >
+              ◀ — NEXT — ▶
+            </button>
+
+            {/* Right Soft Key (Back / Close) */}
+            <button
+              type="button"
+              onClick={() => {
+                flashKey('back');
+                handleBackKey();
+              }}
+              aria-label="Phone Back or Close"
+              style={{
+                height: 28,
+                borderRadius: 999,
+                border: '1px solid #9aa3b0',
+                background:
+                  pressedKey === 'back'
+                    ? 'linear-gradient(180deg, #b8c0cc 0%, #dce1e8 100%)'
+                    : 'linear-gradient(180deg, #eff2f6 0%, #c8cfd8 100%)',
+                boxShadow: '0 2px 3px rgba(0,0,0,0.22), inset 0 1px 1px #fff',
+                fontSize: 10,
+                fontWeight: 800,
+                color: '#253042',
+              }}
+            >
+              {activeTab === 'menu' ? 'EXIT' : 'BACK'}
+            </button>
+          </div>
+
+          {/* Classic 3x4 Tactile Soft-Touch Silicone Keypad */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr 1fr',
+              gap: 6,
+              marginTop: 2,
+            }}
+          >
+            {(
+              [
+                { k: '1', sub: 'MAP', app: 'map' as const },
+                { k: '2', sub: 'SMS', app: 'messages' as const },
+                { k: '3', sub: 'CNT', app: 'contacts' as const },
+                { k: '4', sub: 'GOS', app: 'gossip' as const },
+                { k: '5', sub: 'WAL', app: 'wallet' as const },
+                { k: '6', sub: 'REP', app: 'reputation' as const },
+                { k: '7', sub: 'EVT', app: 'events' as const },
+                { k: '8', sub: 'BAG', app: 'inventory' as const },
+                { k: '9', sub: 'EXIT', app: null },
+                { k: '*', sub: '◀', app: null },
+                { k: '0', sub: 'HOME', app: 'menu' as const },
+                { k: '#', sub: 'OFF', app: null },
+              ] as const
+            ).map((btn) => {
+              const isActive =
+                (btn.app !== null && btn.app === activeTab) || pressedKey === btn.k;
+              return (
+                <button
+                  key={btn.k}
+                  type="button"
+                  onClick={() => {
+                    flashKey(btn.k);
+                    if (btn.app !== null) {
+                      openApp(btn.app);
+                    } else if (btn.k === '*') {
+                      handleBackKey();
+                    } else {
+                      closePhone();
+                    }
+                  }}
+                  style={{
+                    height: 30,
+                    borderRadius: 10,
+                    border: isActive ? '1.5px solid #2b3852' : '1px solid #a2abb8',
+                    background: isActive
+                      ? 'linear-gradient(180deg, #b8c2d0 0%, #dce1e9 100%)'
+                      : 'linear-gradient(180deg, #eff2f5 0%, #cfd5de 100%)',
+                    boxShadow: isActive
+                      ? 'inset 0 2px 3px rgba(0,0,0,0.22)'
+                      : '0 2px 3px rgba(0,0,0,0.2), inset 0 1px 1px rgba(255,255,255,0.9)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 5,
+                    color: '#1e2736',
+                  }}
+                >
+                  <span style={{ fontSize: 13, fontWeight: 800 }}>{btn.k}</span>
+                  <span style={{ fontSize: 8.5, fontWeight: 700, color: '#4a5568' }}>
+                    {btn.sub}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </div>
   );

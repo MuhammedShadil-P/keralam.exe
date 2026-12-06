@@ -68,6 +68,7 @@ import type {
   KavalaTitleId,
   MissionStage,
   PattupettiWallet,
+  PhoneAppId,
   ReputationChangePopup,
   RumorHeadline,
   ShopId,
@@ -134,7 +135,7 @@ export interface CentralGameState {
   readonly equippedCosmeticIds: readonly InventoryItemId[];
   readonly equippedCosmetics: EquippedCosmetics;
   readonly isPhoneOpen: boolean;
-  readonly activePhoneTab: 'wallet' | 'inventory';
+  readonly activePhoneTab: PhoneAppId;
   readonly activeShopId: ShopId | null;
 }
 
@@ -234,7 +235,7 @@ const initialState: CentralGameState = {
   equippedCosmeticIds: [],
   equippedCosmetics: DEFAULT_EQUIPPED_COSMETICS,
   isPhoneOpen: false,
-  activePhoneTab: 'wallet',
+  activePhoneTab: 'menu',
   activeShopId: null,
 };
 
@@ -265,9 +266,9 @@ type GameAction =
   | { type: 'TRIGGER_CROW_ATTACK'; isDebug?: boolean }
   | { type: 'RESOLVE_CROW_ATTACK'; defended: boolean }
   | { type: 'RECOVER_DROPPED_SNACK' }
-  | { type: 'OPEN_PHONE'; tab?: 'wallet' | 'inventory' }
+  | { type: 'OPEN_PHONE'; tab?: PhoneAppId }
   | { type: 'CLOSE_PHONE' }
-  | { type: 'SET_PHONE_TAB'; tab: 'wallet' | 'inventory' }
+  | { type: 'SET_PHONE_TAB'; tab: PhoneAppId }
   | { type: 'OPEN_SHOP'; shopId: ShopId }
   | { type: 'CLOSE_SHOP' }
   | { type: 'BUY_SHOP_ITEM'; itemId: InventoryItemId; useCredit: boolean }
@@ -1602,7 +1603,7 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
         equippedCosmeticIds: [],
         equippedCosmetics: DEFAULT_EQUIPPED_COSMETICS,
         isPhoneOpen: false,
-        activePhoneTab: 'wallet' as const,
+        activePhoneTab: 'menu' as const,
         activeShopId: null,
       };
       return withNotification(
@@ -1660,9 +1661,9 @@ export interface GameStoreContextValue {
   readonly buySnackParcel: () => void;
   readonly triggerCrowAttack: (isDebug?: boolean) => void;
   readonly resolveCrowAttack: (defended: boolean) => void;
-  readonly openPhone: (tab?: 'wallet' | 'inventory') => void;
+  readonly openPhone: (tab?: PhoneAppId) => void;
   readonly closePhone: () => void;
-  readonly setPhoneTab: (tab: 'wallet' | 'inventory') => void;
+  readonly setPhoneTab: (tab: PhoneAppId) => void;
   readonly openShop: (shopId: ShopId) => void;
   readonly closeShop: () => void;
   readonly buyShopItem: (itemId: InventoryItemId, useCredit: boolean) => void;
@@ -1977,12 +1978,12 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
     dispatch({ type: 'RESOLVE_CROW_ATTACK', defended });
   }, []);
   const openPhone = useCallback(
-    (tab?: 'wallet' | 'inventory') => dispatch({ type: 'OPEN_PHONE', tab }),
+    (tab?: PhoneAppId) => dispatch({ type: 'OPEN_PHONE', tab }),
     [],
   );
   const closePhone = useCallback(() => dispatch({ type: 'CLOSE_PHONE' }), []);
   const setPhoneTab = useCallback(
-    (tab: 'wallet' | 'inventory') => dispatch({ type: 'SET_PHONE_TAB', tab }),
+    (tab: PhoneAppId) => dispatch({ type: 'SET_PHONE_TAB', tab }),
     [],
   );
   const openShop = useCallback((shopId: ShopId) => dispatch({ type: 'OPEN_SHOP', shopId }), []);
