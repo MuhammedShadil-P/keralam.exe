@@ -1,0 +1,40 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap');
+
+:root {
+  color-scheme: dark;
+  --bg-dark: #101613;
+  --panel-bg: rgba(16, 25, 20, 0.84);
+  --panel-border: rgba(246, 203, 108, 0.32);
+  --accent-gold: #f5b942;
+  --accent-green: #48c774;
+  --accent-laterite: #c95d37;
+  --text-main: #f6f3e8;
+  --text-muted: #b7c4ba;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-dark);
+  color: var(--text-main);
+  font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+  user-select: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.mono {
+  font-family: 'Space Mono', monospace;
+}
