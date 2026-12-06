@@ -1,4 +1,4 @@
-import type { MissionDefinition } from '../types/game';
+import type { MissionDefinition, QuestCategory, QuestDefinition } from '../types/game';
 
 export const FIRST_MISSION: MissionDefinition = {
   id: 'tea_shop_parcel',
@@ -13,3 +13,230 @@ export const FIRST_MISSION: MissionDefinition = {
     completed: 'Mission complete! Check back with Kunjuettan or explore the village.',
   },
 };
+
+export const QUEST_CATEGORY_LABELS: Readonly<Record<QuestCategory, string>> = {
+  main_story: 'Main Story',
+  daily_errands: 'Daily Errands',
+  gossip_investigation: 'Gossip Investigation',
+  tea_shop_tasks: 'Tea-Shop Tasks',
+  festival_missions: 'Festival Missions',
+  mini_game_challenges: 'Mini-Game Challenges',
+  hidden_discoveries: 'Hidden Discoveries',
+};
+
+export const QUEST_CATALOG: readonly QuestDefinition[] = [
+  {
+    id: 'tea_shop_parcel',
+    title: 'Chaya Kada Express',
+    category: 'main_story',
+    isMainStory: true,
+    canAbandon: false,
+    description:
+      'Kunjuettan wants you to collect a mysterious brown-paper courier bundle from Chandran’s counter and deliver it safely to Saraswathi Teacher at Menon House.',
+    startingNpcId: 'kunjuettan',
+    startingNpcName: 'Kunjuettan',
+    objective: 'Accept parcel from Kunjuettan [E], grab it on the tea counter [E], and deliver to Menon House.',
+    completionConditionText: 'Deliver the intact Mystery Parcel at Menon House gate [E].',
+    rewardMoney: 150,
+    reputationEffects: { respectDelta: 15, fameDelta: 12, gossipDelta: -5 },
+    optionalDialogue: {
+      ml: 'കുഞ്ഞുവേട്ടൻ: "മഴ പെയ്താൽ പായലിൽ മടക്കി കുത്തി ഓടല്ലേ മോനേ!"',
+      en: 'Kunjuettan: "Remember—do not sprint over wet laterite moss with a heavy parcel!"',
+    },
+    failureConditionText: 'Dropping the parcel in rain or knocking on wrong doors raises Gossip until recovered.',
+  },
+  {
+    id: 'missing_carrom_striker',
+    title: 'The Missing Carrom Striker',
+    category: 'hidden_discoveries',
+    canAbandon: true,
+    description:
+      'Vayanashala Carrom champion Unniyettan misplaced his prized ivory tournament striker somewhere around the reading room’s back stairs.',
+    startingNpcId: 'npc_unniyettan',
+    startingNpcName: 'Unniyettan',
+    objective: "Search behind Vayanashala Reading Room's exterior wooden stairs and recover the Lucky Carrom Striker [E].",
+    completionConditionText: 'Pick up the Lucky Carrom Striker world collectible behind Vayanashala.',
+    rewardMoney: 35,
+    reputationEffects: { respectDelta: 8, fameDelta: 8, gossipDelta: -2 },
+    optionalDialogue: {
+      ml: 'ഉണ്ണിയേട്ടൻ: "എന്റെ ലക്കി സ്ട്രൈക്കർ ഇല്ലാതെ എനിക്ക് ബോർഡിൽ കൈ വെക്കാൻ തോന്നുന്നില്ല!"',
+      en: 'Unniyettan: "Without that old striker, my thumb refuses to flick at the Vayanashala board!"',
+    },
+    failureConditionText: 'Optional discovery — may be abandoned and restarted anytime.',
+  },
+  {
+    id: 'wrong_wedding_parcel',
+    title: 'The Wrong Wedding Parcel',
+    category: 'daily_errands',
+    canAbandon: true,
+    description:
+      'Babu Chettan mixed up the address slips on a festive Halwa & Banana-Chip wedding bundle! Take it strictly to Varghese Villa in the South Residential lane.',
+    startingNpcId: 'npc_babu',
+    startingNpcName: 'Babu Chettan',
+    objective: 'Walk to Varghese Villa (SE South Residential Gate) [E] — do NOT knock on Kuttan Tharavadu or Lakshmi Nivas!',
+    completionConditionText: 'Reach Varghese Villa door and press [E] while this errand is active.',
+    rewardMoney: 55,
+    reputationEffects: { respectDelta: 10, fameDelta: 6, gossipDelta: 0 },
+    optionalDialogue: {
+      ml: 'ബാബു ചേട്ടൻ: "ലക്ഷ്മി നിവാസിലല്ല മോനേ, തെക്കേ അറ്റത്തെ വർഗീസ് വില്ലയിലാണ് കല്യാണ പൊതി!"',
+      en: 'Babu Chettan: "Not Lakshmi Nivas—Varghese Villa at the southeast lane is waiting for the wedding sweets!"',
+    },
+    failureConditionText: 'Knocking on Kuttan Tharavadu or Lakshmi Nivas cancels the delivery & adds Gossip (restartable).',
+  },
+  {
+    id: 'current_poyee_kavala',
+    title: 'Current Poyee at Kavala',
+    category: 'festival_missions',
+    canAbandon: true,
+    description:
+      'Evening rain keeps tripping the KSEB feeder! Light the ceremonial Brass Nilavilakku lamp at Utsava Festival Ground so the celebrations stay bright.',
+    startingNpcId: 'npc_appu',
+    startingNpcName: 'Appu',
+    objective: 'Visit Utsava Festival Ground (NE) and light the center Nilavilakku pedestal [E]. (Bonus cash if lit during a Power Cut!)',
+    completionConditionText: 'Interact with the Utsava Festival Ground Nilavilakku [E].',
+    rewardMoney: 45,
+    reputationEffects: { respectDelta: 10, fameDelta: 12, gossipDelta: -3 },
+    optionalDialogue: {
+      ml: 'അപ്പു: "കറന്റ് പോയാലും ഉത്സവ പറമ്പിൽ വിളക്ക് തെളിയണം—ചേട്ടൻ സഹായിക്കൂ!"',
+      en: 'Appu: "Even if KSEB cuts power, the Festival Ground lamp must shine—help us light it!"',
+    },
+    failureConditionText: 'Optional festival task — can be abandoned and restarted anytime.',
+  },
+  {
+    id: 'panchayat_loudspeaker_mystery',
+    title: 'The Panchayat Loudspeaker Mystery',
+    category: 'gossip_investigation',
+    canAbandon: true,
+    description:
+      'Whispers are pinning the snapped Kavala Junction loudspeaker cable on the new courier! Gather physical proof at the junction pole and clear your name.',
+    startingNpcId: 'npc_kuttappan',
+    startingNpcName: 'Kuttappan',
+    objective: 'Inspect the Kavala Junction loudspeaker pole [E] for evidence, then show it to Kuttappan or Kunjuettan [E].',
+    completionConditionText: 'Inspect loudspeaker pole [E] and complete proof dialogue with Kuttappan or Kunjuettan.',
+    rewardMoney: 50,
+    reputationEffects: { respectDelta: 15, fameDelta: 8, gossipDelta: -20 },
+    optionalDialogue: {
+      ml: 'കുട്ടപ്പൻ: "കവല തൂണിനടുത്ത് സത്യമായ തെളിവുണ്ട്—പോയി നോക്കൂ മോനേ!"',
+      en: 'Kuttappan: "There is physical proof right under the Kavala junction pole—check it before rumors spread!"',
+    },
+    failureConditionText: 'Ignore it and town Gossip remains elevated; may be abandoned if busy.',
+  },
+  {
+    id: 'parambu_messi_final',
+    title: "Parambu Messi's Final Match",
+    category: 'mini_game_challenges',
+    canAbandon: true,
+    description:
+      'Panchayat Sevens Turf is tied in the final minute! Roshith needs someone cool-headed to curl the decisive penalty past the keeper.',
+    startingNpcId: 'npc_roshith',
+    startingNpcName: 'Roshith',
+    objective: 'Head east to the Panchayat Football Ground and score at the penalty spot [E].',
+    completionConditionText: 'Score a penalty goal at Panchayat Football Ground [E].',
+    rewardMoney: 65,
+    reputationEffects: { respectDelta: 6, fameDelta: 16, gossipDelta: 2 },
+    optionalDialogue: {
+      ml: 'രോഷിത്: "മടക്കി കുത്തി വന്ന് ഒരു കില്ലർ പെനാൽറ്റി അടിച്ചേ—ഗ്രൗണ്ട് മുഴുവൻ കയ്യടിക്കും!"',
+      en: 'Roshith: "Step up to the Sevens spot and bend it top-corner—the whole turf will roar!"',
+    },
+    failureConditionText: 'Optional sports challenge — abandon or restart anytime.',
+  },
+  {
+    id: 'great_pazhampori_delivery',
+    title: 'The Great Pazhampori Delivery',
+    category: 'tea_shop_tasks',
+    canAbandon: true,
+    description:
+      'Unniyettan ordered steaming Pazhampori & Fish snacks at Vayanashala Reading Room. Buy a fresh Pazhampori & Fish Parcel at Chaya Kada and deliver it to him!',
+    startingNpcId: 'npc_chandran',
+    startingNpcName: 'Chandrettan',
+    objective: "Carry a 'Pazhampori & Fish Parcel' from Chandran's Shop/Bench and talk to Unniyettan [E] while holding it.",
+    completionConditionText: 'Speak with Unniyettan [E] with Pazhampori & Fish Parcel in Inventory.',
+    rewardMoney: 50,
+    reputationEffects: { respectDelta: 10, fameDelta: 8, gossipDelta: 0 },
+    optionalDialogue: {
+      ml: 'ചന്ദ്രേട്ടൻ: "ചൂടോടെ ഉണ്ണിയേട്ടന് എത്തിക്കണം—വഴിയിൽ കാക്കയെ സൂക്ഷിക്കണേ!"',
+      en: 'Chandrettan: "Deliver the banana-leaf snacks hot to Unniyettan—and shoo away any crows!"',
+    },
+    failureConditionText: 'Consuming the snacks yourself delays delivery until you buy or recover another parcel.',
+  },
+  {
+    id: 'last_bus_home',
+    title: 'The Last Bus Home',
+    category: 'daily_errands',
+    canAbandon: true,
+    description:
+      'College student Meera has been stranded at the KSRTC Bus Stop for hours! Meet her or stamp her timetable at the Bus Stop while the KSRTC bus rolls in.',
+    startingNpcId: 'npc_meera',
+    startingNpcName: 'Meera',
+    objective: 'While KSRTC Bus event is active (wait for schedule or trigger in [Esc] Debug), check Bus Stop Timetable [E] or talk to Meera [E].',
+    completionConditionText: 'Interact with KSRTC Bus Stop or Meera [E] while ksrtc_bus event is running.',
+    rewardMoney: 45,
+    reputationEffects: { respectDelta: 12, fameDelta: 6, gossipDelta: 0 },
+    optionalDialogue: {
+      ml: 'മീര: "നാലു മണി ബസ് വരുമ്പോൾ ബസ് സ്റ്റോപ്പിൽ ഒന്ന് വിളിക്കണേ!"',
+      en: 'Meera: "Flag down the KSRTC Fast Passenger at the Bus Stop as soon as its horn blows!"',
+    },
+    failureConditionText: 'If the bus departs first, wait for the next route arrival or trigger in Debug.',
+  },
+  {
+    id: 'tea_shop_kadam_crisis',
+    title: 'The Tea-Shop Kadam Crisis',
+    category: 'tea_shop_tasks',
+    canAbandon: true,
+    description:
+      'Chandrettan wants to prove whether anyone can order a tea or snack on Kadam credit and actually pay their tab back down to ₹0 without ducking out!',
+    startingNpcId: 'npc_chandran',
+    startingNpcName: 'Chandrettan',
+    objective: 'Order at least 1 Chaya/Snack on Kadam (or settle your existing Kadam tab) until Outstanding Kadam hits ₹0.',
+    completionConditionText: 'Repay an active Kadam balance back to ₹0 via Phone Wallet [P] or Chaya Kada Shop.',
+    rewardMoney: 30,
+    reputationEffects: { respectDelta: 12, fameDelta: 4, gossipDelta: -10 },
+    optionalDialogue: {
+      ml: 'ചന്ദ്രേട്ടൻ: "കടം എഴുതുന്നത് എളുപ്പമാണ്, തിരിച്ചു തരുന്നവനാണ് യഥാർത്ഥ ഹീറോ!"',
+      en: 'Chandrettan: "Putting chaya on Kadam is easy—clearing the slate to zero earns lifelong respect!"',
+    },
+    failureConditionText: 'Letting Kadam sit unpaid raises Gossip at morning wraps & 60s audits.',
+  },
+  {
+    id: 'crow_ate_my_parcel',
+    title: 'The Crow Ate My Parcel',
+    category: 'hidden_discoveries',
+    canAbandon: true,
+    description:
+      'Kavala’s boldest black crows have been swooping at anyone holding parcels or fried snacks! Carry snacks outdoors (or test in Pause) and shoo a crow mid-swoop.',
+    startingNpcId: 'npc_saji',
+    startingNpcName: 'Turbo Saji',
+    objective: 'Successfully defend your snacks or parcel during a Crow Swoop timing event (`[F]` inside green zone).',
+    completionConditionText: 'Succeed in the Crow & Snack Defense mini-game (`[F]`).',
+    rewardMoney: 40,
+    reputationEffects: { respectDelta: 8, fameDelta: 10, gossipDelta: 0 },
+    optionalDialogue: {
+      ml: 'സജി: "പഴംപൊരി കൈയിലുണ്ടെങ്കിൽ ആകാശത്തേക്ക് നോക്കിക്കോ—കാക്ക വിടൂല!"',
+      en: 'Turbo Saji: "Keep one eye on the palms if you carry fried snacks—ready `[F]` when Kaka dives!"',
+    },
+    failureConditionText: 'Missing `[F]` drops snacks cleanly on the road—pick them up `[E]` and retry anytime!',
+  },
+  {
+    id: 'festival_mic_disaster',
+    title: 'The Festival Mic Disaster',
+    category: 'mini_game_challenges',
+    canAbandon: true,
+    description:
+      'Secretary Vasu is furious over microphone screech at the Utsava stage podium! Tune Microphone, Speaker, and Feedback Control before the guests arrive.',
+    startingNpcId: 'npc_appu',
+    startingNpcName: 'Appu',
+    objective: 'Step up to the Utsava Festival Stage Podium (NE) [E] and pass the Loudspeaker Mic Check.',
+    completionConditionText: 'Lock in clear festival sound (100% Lock-In) in the Mic Check mini-game.',
+    rewardMoney: 55,
+    reputationEffects: { respectDelta: 12, fameDelta: 14, gossipDelta: -3 },
+    optionalDialogue: {
+      ml: 'അപ്പു: "സ്റ്റേജ് മൈക്ക് ടെസ്റ്റ് ശരിയാക്കിയാൽ വാസുവേട്ടന്റെ തെറി ഒഴിവാക്കാം!"',
+      en: 'Appu: "Balance that Feedback Suppressor at the stage podium before Vasu blows a gasket!"',
+    },
+    failureConditionText: 'Optional challenge — exit with [Esc] or retry at the stage podium anytime.',
+  },
+];
+
+export const QUEST_MAP: Readonly<Record<string, QuestDefinition>> = Object.fromEntries(
+  QUEST_CATALOG.map((q) => [q.id, q]),
+);

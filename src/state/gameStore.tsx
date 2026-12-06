@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { DIALOGUE_NODES } from '../data/dialogue';
-import { FIRST_MISSION } from '../data/missions';
+import { FIRST_MISSION, QUEST_MAP } from '../data/missions';
 import { NPC_MAP } from '../data/npcs';
 import { EAVESDROP_CONVERSATIONS, WORLD_COLLECTIBLES } from '../data/rumors';
 import { evaluateUnlockedTitles, KAVALA_TITLE_MAP } from '../data/titles';
@@ -53,8 +53,18 @@ import {
 } from '../systems/eventManager';
 import {
   applyReputationEvent,
+  clampReputationStat,
+  REPUTATION_LIMITS,
   type ReputationEventId,
 } from '../systems/reputation';
+import {
+  abandonQuest,
+  acceptQuest,
+  createInitialQuestStates,
+  evaluateQuestEvent,
+  restartQuest,
+  type QuestWorldEvent,
+} from '../systems/questEngine';
 import { generateMorningHeadlines } from '../systems/rumorEngine';
 import type {
   DamageControlStage,
@@ -69,6 +79,7 @@ import type {
   MissionStage,
   PattupettiWallet,
   PhoneAppId,
+  QuestProgress,
   ReputationChangePopup,
   RumorHeadline,
   ShopId,
@@ -137,6 +148,9 @@ export interface CentralGameState {
   readonly isPhoneOpen: boolean;
   readonly activePhoneTab: PhoneAppId;
   readonly activeShopId: ShopId | null;
+  readonly questStates: Readonly<Record<string, QuestProgress>>;
+  readonly trackedQuestId: string | null;
+  readonly isMissionModalOpen: boolean;
 }
 
 const INITIAL_MONEY = 40;
@@ -237,6 +251,9 @@ const initialState: CentralGameState = {
   isPhoneOpen: false,
   activePhoneTab: 'menu',
   activeShopId: null,
+  questStates: createInitialQuestStates(),
+  trackedQuestId: 'tea_shop_parcel',
+  isMissionModalOpen: false,
 };
 
 type GameAction =
@@ -274,6 +291,14 @@ type GameAction =
   | { type: 'BUY_SHOP_ITEM'; itemId: InventoryItemId; useCredit: boolean }
   | { type: 'REPAY_CREDIT'; amount: number | 'all' }
   | { type: 'USE_INVENTORY_ITEM'; itemId: InventoryItemId }
+  | { type: 'OPEN_MISSIONS_MODAL' }
+  | { type: 'CLOSE_MISSIONS_MODAL' }
+  | { type: 'ACCEPT_QUEST'; questId: string }
+  | { type: 'ABANDON_QUEST'; questId: string }
+  | { type: 'RESTART_QUEST'; questId: string }
+  | { type: 'SET_TRACKED_QUEST'; questId: string | null }
+  | { type: 'CHECK_WEDDING_DELIVERY'; houseId: string; houseName: string }
+  | { type: 'BUS_STOP_CHECKED' }
   | { type: 'TICK_EVENTS'; dt: number }
   | { type: 'TRIGGER_EVENT_DEBUG'; eventId: EnvironmentalEventId }
   | { type: 'STOP_EVENT_DEBUG'; eventId: EnvironmentalEventId }
@@ -406,6 +431,120 @@ function withWallet(state: CentralGameState, nextWallet: PattupettiWallet): Cent
   };
 }
 
+function processQuestEvent(
+  state: CentralGameState,
+  event: QuestWorldEvent,
+): CentralGameState {
+  const hasSnackParcel = state.inventory.some((item) => item.id === 'snack_parcel');
+  const isBusActive = isEventActive(state.eventManager, 'ksrtc_bus');
+  const result = evaluateQuestEvent(state.questStates, event, {
+    hasSnackParcel,
+    isBusActive,
+  });
+
+  if (
+    result.completedQuests.length === 0 &&
+    result.failedQuests.length === 0 &&
+    !result.consumedSnackParcel &&
+    result.nextStates === state.questStates
+  ) {
+    return state;
+  }
+
+  let next: CentralGameState = {
+    ...state,
+    questStates: result.nextStates,
+    inventory: result.consumedSnackParcel
+      ? consumeItemFromInventory(state.inventory, 'snack_parcel', 1)
+      : state.inventory,
+  };
+
+  for (const quest of result.completedQuests) {
+    if (quest.id !== 'tea_shop_parcel') {
+      const nextWallet = recordEarnings(
+        next.wallet,
+        quest.rewardMoney,
+        `Mission: ${quest.title}`,
+        next.dayNumber,
+        next.timeOfDay,
+      );
+      const nextRespect = clampReputationStat(
+        next.reputation + quest.reputationEffects.respectDelta,
+        REPUTATION_LIMITS.reputation.min,
+        REPUTATION_LIMITS.reputation.max,
+      );
+      const nextFame = clampReputationStat(
+        next.fame + quest.reputationEffects.fameDelta,
+        REPUTATION_LIMITS.fame.min,
+        REPUTATION_LIMITS.fame.max,
+      );
+      const nextGossip = clampReputationStat(
+        next.gossip + quest.reputationEffects.gossipDelta,
+        REPUTATION_LIMITS.gossip.min,
+        REPUTATION_LIMITS.gossip.max,
+      );
+      const rDelta = nextRespect - next.reputation;
+      const fDelta = nextFame - next.fame;
+      const gDelta = nextGossip - next.gossip;
+      const popupId = next.nextPopupId;
+      next = withNotification(
+        withWallet(
+          {
+            ...next,
+            reputation: nextRespect,
+            fame: nextFame,
+            gossip: nextGossip,
+            reputationPopups: [
+              ...next.reputationPopups.slice(-2),
+              {
+                id: popupId,
+                respectDelta: rDelta,
+                fameDelta: fDelta,
+                gossipDelta: gDelta,
+                label: quest.title,
+              },
+            ],
+            nextPopupId: popupId + 1,
+          },
+          nextWallet,
+        ),
+        `Mission Completed: ${quest.title}! (+₹${quest.rewardMoney})`,
+        'success',
+      );
+    }
+    if (next.trackedQuestId === quest.id) {
+      const nextActive = Object.keys(next.questStates).find(
+        (id) => next.questStates[id]?.status === 'active',
+      );
+      next = { ...next, trackedQuestId: nextActive ?? null };
+    }
+  }
+
+  for (const quest of result.failedQuests) {
+    const nextRespect = clampReputationStat(
+      next.reputation - 4,
+      REPUTATION_LIMITS.reputation.min,
+      REPUTATION_LIMITS.reputation.max,
+    );
+    const nextGossip = clampReputationStat(
+      next.gossip + 10,
+      REPUTATION_LIMITS.gossip.min,
+      REPUTATION_LIMITS.gossip.max,
+    );
+    next = withNotification(
+      {
+        ...next,
+        reputation: nextRespect,
+        gossip: nextGossip,
+      },
+      `Mission Failed: ${quest.title} — Restart anytime from Quests [Q].`,
+      'comedy',
+    );
+  }
+
+  return syncUnlockedTitles(next);
+}
+
 function computeEquippedCosmetics(ids: readonly InventoryItemId[]): EquippedCosmetics {
   return {
     munduColor: DEFAULT_EQUIPPED_COSMETICS.munduColor,
@@ -493,7 +632,7 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
           ? { ...state.lastNpcEntryIds, [npcId]: action.entryId }
           : state.lastNpcEntryIds;
 
-      return {
+      const openedState: CentralGameState = {
         ...state,
         activeDialogueNodeId: action.nodeId,
         activeNpcId: npcId,
@@ -501,6 +640,9 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
         lastNpcEntryIds: nextLastEntries,
         isPaused: false,
       };
+      return npcId
+        ? processQuestEvent(openedState, { type: 'npc_talked', npcId })
+        : openedState;
     }
 
     case 'CLOSE_DIALOGUE':
@@ -513,14 +655,16 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
     case 'APPLY_DIALOGUE_ACTION': {
       if (action.action === 'accept_parcel_mission') {
         if (state.missionStage !== 'not_started') return state;
-        return withNotification(
+        const accepted = withNotification(
           {
             ...state,
             missionStage: 'collect_parcel',
+            trackedQuestId: 'tea_shop_parcel',
           },
           `Mission Started: ${FIRST_MISSION.title}`,
           'info',
         );
+        return processQuestEvent(accepted, { type: 'main_parcel_accepted' });
       }
 
       if (action.action === 'complete_delivery') {
@@ -546,7 +690,10 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
           `Delivered! +₹${FIRST_MISSION.rewardMoney} earned at Menon House!`,
           'success',
         );
-        return triggerReputationEvent(completed, 'parcel_delivered_clean');
+        return processQuestEvent(
+          triggerReputationEvent(completed, 'parcel_delivered_clean'),
+          { type: 'main_parcel_delivered' },
+        );
       }
 
       if (action.action === 'complete_damage_control') {
@@ -560,7 +707,10 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
           'Name Cleared! Crow blamed officially — Respect restored & Gossip cooled!',
           'success',
         );
-        return triggerReputationEvent(cleared, 'damage_control_cleared');
+        return processQuestEvent(
+          triggerReputationEvent(cleared, 'damage_control_cleared'),
+          { type: 'damage_control_cleared' },
+        );
       }
       return state;
     }
@@ -724,7 +874,10 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
         `Settled full ₹${repay.paidAmount} Kadam balance! Chandrettan crossed your name off the debt list.`,
         'success',
       );
-      return triggerReputationEvent(settled, 'tea_credit_settled');
+      return processQuestEvent(
+        triggerReputationEvent(settled, 'tea_credit_settled'),
+        { type: 'kadam_settled' },
+      );
     }
 
     case 'COMPLETE_EAVESDROP': {
@@ -787,7 +940,10 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
         `Found ${def.name}! +₹${def.rewardMoney} reward!`,
         'success',
       );
-      return triggerReputationEvent(collected, 'collectible_recovered');
+      return processQuestEvent(
+        triggerReputationEvent(collected, 'collectible_recovered'),
+        { type: 'collectible_picked', collectibleId: def.id },
+      );
     }
 
     case 'INSPECT_LOUDSPEAKER': {
@@ -860,7 +1016,10 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
         'GOOOAL! Curled it past the Panchayat Sevens post! (+16 Fame)',
         'success',
       );
-      return triggerReputationEvent(scored, 'football_goal_scored');
+      return processQuestEvent(
+        triggerReputationEvent(scored, 'football_goal_scored'),
+        { type: 'football_goal_scored' },
+      );
     }
 
     case 'COMPLETE_FESTIVAL_TASK': {
@@ -889,7 +1048,10 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
           : 'Lit the Utsava Ground Nilavilakku & tuned the Chenda drums! (+18 Fame)',
         'success',
       );
-      return triggerReputationEvent(lit, 'festival_task_completed');
+      return processQuestEvent(
+        triggerReputationEvent(lit, 'festival_task_completed'),
+        { type: 'festival_lamp_lit' },
+      );
     }
 
     case 'OPEN_MINI_GAME':
@@ -900,6 +1062,7 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
         isSittingAtBench: false,
         isBlackboardOpen: false,
         isPhoneOpen: false,
+        isMissionModalOpen: false,
         activeShopId: null,
       };
 
@@ -956,7 +1119,10 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
           : `Loudspeaker Mic Check passed! Vasu is thrilled (+₹${totalPay}, +16 Fame & +8 Respect)!`,
         'success',
       );
-      return triggerReputationEvent(passed, 'mic_check_passed');
+      return processQuestEvent(
+        triggerReputationEvent(passed, 'mic_check_passed'),
+        { type: 'mic_check_won' },
+      );
     }
 
     case 'BUY_SNACK_PARCEL': {
@@ -1036,7 +1202,10 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
           'Shooed Kaka away cleanly! Parcel & snacks safe (+3 Respect, +2 Fame)!',
           'success',
         );
-        return triggerReputationEvent(defendedState, 'crow_defended');
+        return processQuestEvent(
+          triggerReputationEvent(defendedState, 'crow_defended'),
+          { type: 'crow_defended' },
+        );
       }
 
       const safeDrop = resolvePlayerMovement(
@@ -1245,7 +1414,12 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
           : `Paid ₹${repay.paidAmount} toward Kadam tab (₹${repay.wallet.outstandingCredit} remaining).`,
         'success',
       );
-      return repay.clearedAll ? triggerReputationEvent(updated, 'tea_credit_settled') : updated;
+      return repay.clearedAll
+        ? processQuestEvent(
+            triggerReputationEvent(updated, 'tea_credit_settled'),
+            { type: 'kadam_settled' },
+          )
+        : updated;
     }
 
     case 'USE_INVENTORY_ITEM': {
@@ -1310,6 +1484,108 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
 
       return withNotification(state, `${item.name}: ${item.description}`, 'info');
     }
+
+    case 'OPEN_MISSIONS_MODAL':
+      return {
+        ...state,
+        isMissionModalOpen: true,
+        isPaused: false,
+        isPhoneOpen: false,
+        isBlackboardOpen: false,
+        activeShopId: null,
+      };
+
+    case 'CLOSE_MISSIONS_MODAL':
+      return {
+        ...state,
+        isMissionModalOpen: false,
+      };
+
+    case 'ACCEPT_QUEST': {
+      const def = QUEST_MAP[action.questId];
+      if (!def) return state;
+      const nextStates = acceptQuest(state.questStates, action.questId);
+      const nextDamageStage =
+        action.questId === 'panchayat_loudspeaker_mystery' && state.damageControlStage === 'inactive'
+          ? ('investigate_speaker' as const)
+          : state.damageControlStage;
+      const nextMissionStage =
+        action.questId === 'tea_shop_parcel' && state.missionStage === 'not_started'
+          ? ('collect_parcel' as const)
+          : state.missionStage;
+      return withNotification(
+        {
+          ...state,
+          questStates: nextStates,
+          trackedQuestId: action.questId,
+          damageControlStage: nextDamageStage,
+          missionStage: nextMissionStage,
+        },
+        `Mission Accepted: ${def.title}!`,
+        'info',
+      );
+    }
+
+    case 'ABANDON_QUEST': {
+      const def = QUEST_MAP[action.questId];
+      if (!def || !def.canAbandon) return state;
+      const nextStates = abandonQuest(state.questStates, action.questId);
+      const nextTracked =
+        state.trackedQuestId === action.questId ? null : state.trackedQuestId;
+      return withNotification(
+        {
+          ...state,
+          questStates: nextStates,
+          trackedQuestId: nextTracked,
+        },
+        `Abandoned "${def.title}". You can restart it anytime from Quests [Q].`,
+        'info',
+      );
+    }
+
+    case 'RESTART_QUEST': {
+      const def = QUEST_MAP[action.questId];
+      if (!def || !def.canAbandon) return state;
+      const nextStates = restartQuest(state.questStates, action.questId);
+      const nextDamageStage =
+        action.questId === 'panchayat_loudspeaker_mystery' && state.damageControlStage === 'inactive'
+          ? ('investigate_speaker' as const)
+          : state.damageControlStage;
+      return withNotification(
+        {
+          ...state,
+          questStates: nextStates,
+          trackedQuestId: action.questId,
+          damageControlStage: nextDamageStage,
+        },
+        `Restarted Mission: ${def.title}!`,
+        'info',
+      );
+    }
+
+    case 'SET_TRACKED_QUEST':
+      return {
+        ...state,
+        trackedQuestId: action.questId,
+      };
+
+    case 'CHECK_WEDDING_DELIVERY': {
+      if (state.questStates.wrong_wedding_parcel?.status === 'active') {
+        return processQuestEvent(state, {
+          type: 'house_door_interacted',
+          houseId: action.houseId,
+        });
+      }
+      const warned = withNotification(
+        state,
+        `Wrong house! ${action.houseName} is NOT Menon House—neighbors noticed (+Gossip)!`,
+        'comedy',
+      );
+      return triggerReputationEvent(warned, 'parcel_delivered_wrong');
+    }
+
+    case 'BUS_STOP_CHECKED':
+      return processQuestEvent(state, { type: 'bus_stop_checked' });
 
     case 'TICK_EVENTS': {
       const { nextState: nextEvents, startedEvents, endedEvents } = advanceEventManager(
@@ -1605,6 +1881,9 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
         isPhoneOpen: false,
         activePhoneTab: 'menu' as const,
         activeShopId: null,
+        questStates: createInitialQuestStates(),
+        trackedQuestId: 'tea_shop_parcel',
+        isMissionModalOpen: false,
       };
       return withNotification(
         {
@@ -1669,6 +1948,12 @@ export interface GameStoreContextValue {
   readonly buyShopItem: (itemId: InventoryItemId, useCredit: boolean) => void;
   readonly repayCredit: (amount: number | 'all') => void;
   readonly useInventoryItem: (itemId: InventoryItemId) => void;
+  readonly openMissionsModal: () => void;
+  readonly closeMissionsModal: () => void;
+  readonly acceptOptionalQuest: (questId: string) => void;
+  readonly abandonOptionalQuest: (questId: string) => void;
+  readonly restartOptionalQuest: (questId: string) => void;
+  readonly setTrackedQuest: (questId: string | null) => void;
 }
 
 const GameStoreContext = createContext<GameStoreContextValue | null>(null);
@@ -1684,6 +1969,7 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
         state.isBlackboardOpen ||
         state.activeMiniGame !== null ||
         state.isPhoneOpen ||
+        state.isMissionModalOpen ||
         state.activeShopId !== null
       ) {
         return;
@@ -1735,7 +2021,8 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
 
       if (target.kind === 'wrong_delivery_door') {
         dispatch({
-          type: 'WRONG_PARCEL_DELIVERY',
+          type: 'CHECK_WEDDING_DELIVERY',
+          houseId: target.id,
           houseName: target.inspectionMessage ?? 'This house',
         });
         return;
@@ -1839,6 +2126,9 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
           text: target.inspectionMessage,
           tone: 'comedy',
         });
+        if (target.id === 'landmark_bus_stop') {
+          dispatch({ type: 'BUS_STOP_CHECKED' });
+        }
       }
     },
     [state],
@@ -2000,6 +2290,24 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
     playParcelSound('pickup');
     dispatch({ type: 'USE_INVENTORY_ITEM', itemId });
   }, []);
+  const openMissionsModal = useCallback(() => dispatch({ type: 'OPEN_MISSIONS_MODAL' }), []);
+  const closeMissionsModal = useCallback(() => dispatch({ type: 'CLOSE_MISSIONS_MODAL' }), []);
+  const acceptOptionalQuest = useCallback(
+    (questId: string) => dispatch({ type: 'ACCEPT_QUEST', questId }),
+    [],
+  );
+  const abandonOptionalQuest = useCallback(
+    (questId: string) => dispatch({ type: 'ABANDON_QUEST', questId }),
+    [],
+  );
+  const restartOptionalQuest = useCallback(
+    (questId: string) => dispatch({ type: 'RESTART_QUEST', questId }),
+    [],
+  );
+  const setTrackedQuest = useCallback(
+    (questId: string | null) => dispatch({ type: 'SET_TRACKED_QUEST', questId }),
+    [],
+  );
 
   const value = useMemo<GameStoreContextValue>(
     () => ({
@@ -2049,6 +2357,12 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       buyShopItem,
       repayCredit,
       useInventoryItem,
+      openMissionsModal,
+      closeMissionsModal,
+      acceptOptionalQuest,
+      abandonOptionalQuest,
+      restartOptionalQuest,
+      setTrackedQuest,
     }),
     [
       state,
@@ -2097,6 +2411,12 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       buyShopItem,
       repayCredit,
       useInventoryItem,
+      openMissionsModal,
+      closeMissionsModal,
+      acceptOptionalQuest,
+      abandonOptionalQuest,
+      restartOptionalQuest,
+      setTrackedQuest,
     ],
   );
 

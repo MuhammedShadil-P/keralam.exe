@@ -69,6 +69,8 @@ export function PlayerController() {
     openPhone,
     closePhone,
     closeShop,
+    openMissionsModal,
+    closeMissionsModal,
   } = useGameStore();
 
   const playerGroupRef = useRef<THREE.Group>(null);
@@ -124,6 +126,8 @@ export function PlayerController() {
     openPhone,
     closePhone,
     closeShop,
+    openMissionsModal,
+    closeMissionsModal,
   });
   actionsRef.current = {
     interactWith,
@@ -144,6 +148,8 @@ export function PlayerController() {
     openPhone,
     closePhone,
     closeShop,
+    openMissionsModal,
+    closeMissionsModal,
   };
 
   useEffect(() => {
@@ -171,6 +177,7 @@ export function PlayerController() {
         state.isSittingAtBench ||
         state.activeMiniGame !== null ||
         state.isPhoneOpen ||
+        state.isMissionModalOpen ||
         state.activeShopId !== null) &&
       document.pointerLockElement
     ) {
@@ -183,6 +190,7 @@ export function PlayerController() {
     state.isSittingAtBench,
     state.activeMiniGame,
     state.isPhoneOpen,
+    state.isMissionModalOpen,
     state.activeShopId,
   ]);
 
@@ -197,6 +205,8 @@ export function PlayerController() {
       if (code === 'Escape') {
         if (stateRef.current.activeShopId !== null) {
           actionsRef.current.closeShop();
+        } else if (stateRef.current.isMissionModalOpen) {
+          actionsRef.current.closeMissionsModal();
         } else if (stateRef.current.isPhoneOpen) {
           actionsRef.current.closePhone();
         } else if (stateRef.current.activeMiniGame !== null) {
@@ -220,6 +230,19 @@ export function PlayerController() {
         stateRef.current.activeMiniGame !== null ||
         stateRef.current.activeShopId !== null
       ) {
+        return;
+      }
+
+      if (code === 'KeyQ') {
+        if (stateRef.current.isMissionModalOpen) {
+          actionsRef.current.closeMissionsModal();
+        } else {
+          actionsRef.current.openMissionsModal();
+        }
+        return;
+      }
+
+      if (stateRef.current.isMissionModalOpen) {
         return;
       }
 
@@ -294,6 +317,7 @@ export function PlayerController() {
         stateRef.current.isSittingAtBench ||
         stateRef.current.activeMiniGame !== null ||
         stateRef.current.isPhoneOpen ||
+        stateRef.current.isMissionModalOpen ||
         stateRef.current.activeShopId !== null
       ) {
         return;
@@ -323,6 +347,7 @@ export function PlayerController() {
         stateRef.current.activeDialogueNodeId !== null ||
         stateRef.current.activeMiniGame !== null ||
         stateRef.current.isPhoneOpen ||
+        stateRef.current.isMissionModalOpen ||
         stateRef.current.activeShopId !== null
       ) {
         return;
@@ -350,6 +375,7 @@ export function PlayerController() {
         !stateRef.current.isSittingAtBench &&
         stateRef.current.activeMiniGame === null &&
         !stateRef.current.isPhoneOpen &&
+        !stateRef.current.isMissionModalOpen &&
         stateRef.current.activeShopId === null
       ) {
         actionsRef.current.setPaused(true);
@@ -388,6 +414,7 @@ export function PlayerController() {
       currentState.isSittingAtBench ||
       currentState.activeMiniGame !== null ||
       currentState.isPhoneOpen ||
+      currentState.isMissionModalOpen ||
       currentState.activeShopId !== null;
     const isWet = currentState.weather !== 'clear';
 
@@ -703,15 +730,19 @@ export function PlayerController() {
         },
       );
 
+      const isWeddingActive = currentState.questStates.wrong_wedding_parcel?.status === 'active';
       if (
-        currentState.missionStage === 'deliver_parcel' &&
-        currentState.droppedParcelPosition === null
+        (currentState.missionStage === 'deliver_parcel' &&
+          currentState.droppedParcelPosition === null) ||
+        isWeddingActive
       ) {
         for (const wrongHouse of WRONG_DELIVERY_HOUSES) {
           candidates.push({
             id: wrongHouse.id,
             kind: 'wrong_delivery_door',
-            label: `Try Delivering to ${wrongHouse.name}`,
+            label: isWeddingActive
+              ? `Deliver Wedding Parcel to ${wrongHouse.name}`
+              : `Try Delivering to ${wrongHouse.name}`,
             position: wrongHouse.position,
             radius: 2.7,
             inspectionMessage: wrongHouse.name,
@@ -874,6 +905,7 @@ export function PlayerController() {
     !state.isSittingAtBench &&
     state.activeMiniGame === null &&
     !state.isPhoneOpen &&
+    !state.isMissionModalOpen &&
     state.activeShopId === null;
 
   const titleTexture = useMemo(() => {

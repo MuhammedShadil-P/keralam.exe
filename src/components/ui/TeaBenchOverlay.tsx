@@ -42,6 +42,7 @@ export function TeaBenchOverlay() {
     !state.isBlackboardOpen &&
     state.activeMiniGame === null &&
     !state.isPhoneOpen &&
+    !state.isMissionModalOpen &&
     state.activeShopId === null;
 
   useEffect(() => {

@@ -6,6 +6,7 @@ import { BlackboardModal } from './components/ui/BlackboardModal';
 import { DialogueModal } from './components/ui/DialogueModal';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { HudOverlay } from './components/ui/HudOverlay';
+import { MissionTrackerModal } from './components/ui/MissionTrackerModal';
 import { PauseMenu } from './components/ui/PauseMenu';
 import { PhoneModal } from './components/ui/PhoneModal';
 import { ShopModal } from './components/ui/ShopModal';
@@ -26,6 +27,7 @@ export function App() {
           <DialogueModal />
           <PhoneModal />
           <ShopModal />
+          <MissionTrackerModal />
           <CarromMiniGame />
           <MicCheckMiniGame />
           <CrowDefenseOverlay />

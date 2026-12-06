@@ -115,6 +115,47 @@ export interface ShopItemDef {
   readonly cosmeticValue?: string;
 }
 
+export type QuestCategory =
+  | 'main_story'
+  | 'daily_errands'
+  | 'gossip_investigation'
+  | 'tea_shop_tasks'
+  | 'festival_missions'
+  | 'mini_game_challenges'
+  | 'hidden_discoveries';
+
+export type QuestStatus = 'available' | 'active' | 'completed' | 'failed';
+
+export interface QuestDefinition {
+  readonly id: string;
+  readonly title: string;
+  readonly category: QuestCategory;
+  readonly isMainStory?: boolean;
+  readonly canAbandon: boolean;
+  readonly description: string;
+  readonly startingNpcId: string;
+  readonly startingNpcName: string;
+  readonly objective: string;
+  readonly completionConditionText: string;
+  readonly rewardMoney: number;
+  readonly reputationEffects: {
+    readonly respectDelta: number;
+    readonly fameDelta: number;
+    readonly gossipDelta: number;
+  };
+  readonly optionalDialogue: {
+    readonly ml: string;
+    readonly en: string;
+  };
+  readonly failureConditionText?: string;
+}
+
+export interface QuestProgress {
+  readonly status: QuestStatus;
+  readonly attempts: number;
+  readonly note?: string;
+}
+
 export interface MissionDefinition {
   readonly id: string;
   readonly title: string;

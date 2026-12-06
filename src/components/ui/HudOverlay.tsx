@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { FIRST_MISSION } from '../../data/missions';
+import { FIRST_MISSION, QUEST_CATEGORY_LABELS, QUEST_MAP } from '../../data/missions';
 import { KAVALA_TITLE_MAP } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
 import { isEventActive } from '../../systems/eventManager';
@@ -24,6 +24,7 @@ export function HudOverlay() {
     state,
     interactWith,
     openPhone,
+    openMissionsModal,
     togglePaused,
     toggleTimeOfDay,
     cycleWeather,
@@ -51,6 +52,15 @@ export function HudOverlay() {
     };
   }, [state.reputationPopups, dismissReputationPopup]);
 
+  const trackedQuest =
+    state.trackedQuestId && state.questStates[state.trackedQuestId]?.status === 'active'
+      ? QUEST_MAP[state.trackedQuestId] ?? null
+      : null;
+
+  const activeMissionTitle = trackedQuest
+    ? `${trackedQuest.title} (${QUEST_CATEGORY_LABELS[trackedQuest.category]})`
+    : FIRST_MISSION.title;
+
   const currentObjective =
     state.damageControlStage === 'investigate_speaker'
       ? 'Damage Control: Inspect the Kavala Junction loudspeaker pole [E] to prove your innocence!'
@@ -60,7 +70,9 @@ export function HudOverlay() {
           ? 'Whoops! Pick up your dropped Mystery Parcel nearby [E], then deliver it to Menon House.'
           : state.droppedSnackPosition !== null
             ? 'Ayyo! Kaka dropped your Pazhampori & Fish Parcel nearby — pick it up [E]!'
-            : FIRST_MISSION.stageObjectives[state.missionStage];
+            : trackedQuest && trackedQuest.id !== 'tea_shop_parcel'
+              ? trackedQuest.objective
+              : FIRST_MISSION.stageObjectives[state.missionStage];
   const showUi =
     !state.isPaused &&
     state.activeDialogueNodeId === null &&
@@ -68,6 +80,7 @@ export function HudOverlay() {
     !state.isSittingAtBench &&
     state.activeMiniGame === null &&
     !state.isPhoneOpen &&
+    !state.isMissionModalOpen &&
     state.activeShopId === null;
 
   const activeTitle = state.activeTitleId ? KAVALA_TITLE_MAP[state.activeTitleId] : null;
@@ -141,7 +154,7 @@ export function HudOverlay() {
               KERALAM.EXE
             </span>
             <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent-gold)' }}>
-              {FIRST_MISSION.title}
+              {activeMissionTitle}
             </span>
           </div>
 
@@ -471,6 +484,21 @@ export function HudOverlay() {
                   {phoneMsgCount}
                 </span>
               )}
+            </button>
+            <button
+              type="button"
+              onClick={openMissionsModal}
+              style={{
+                background: 'var(--panel-bg)',
+                border: '1px solid rgba(126, 200, 227, 0.5)',
+                color: '#bfe8ff',
+                borderRadius: 8,
+                padding: '6px 10px',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              📜 Quests [Q]
             </button>
             <button
               type="button"
