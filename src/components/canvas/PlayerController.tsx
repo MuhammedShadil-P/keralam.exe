@@ -1,22 +1,41 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   BOX_COLLIDERS,
   CYLINDER_COLLIDERS,
   DELIVERY_DOOR_POS,
-  KUNJUETTAN_POS,
+  FESTIVAL_GROUND_POS,
+  FESTIVAL_MIC_POS,
+  FOOTBALL_GROUND_POS,
+  KAVALA_LOUDSPEAKER_POS,
+  LANDMARK_INTERACTABLES,
+  MARKET_SHOP_POS,
   PARCEL_INTERACT_POS,
   PLAYER_SPAWN_POSITION,
+  resolveTownZone,
+  SLIPPERY_MOSS_ZONES,
+  TEA_BENCH_POS,
+  TEA_BLACKBOARD_POS,
+  TEA_SHOP_COUNTER_POS,
+  VAYANASHALA_CARROM_POS,
   VILLAGE_HALF_SIZE,
+  WRONG_DELIVERY_HOUSES,
 } from '../../data/worldData';
+import { NPCS } from '../../data/npcs';
+import { WORLD_COLLECTIBLES } from '../../data/rumors';
+import { KAVALA_TITLE_MAP } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
+import { playFootstepSound, playJumpSound, playSlipSound, unlockAudio } from '../../systems/audio';
 import { resolveCameraObstruction, resolvePlayerMovement } from '../../systems/collision';
-import type { InteractableInfo } from '../../types/game';
+import { LIVE_NPC_POSITIONS } from '../../systems/npcPositions';
+import { LIVE_PLAYER_POS } from '../../systems/playerPosition';
+import { findMossZoneAt, getGroundHeight } from '../../systems/terrain';
+import type { CylinderCollider, InteractableInfo } from '../../types/game';
 
 const PLAYER_RADIUS = 0.42;
 const WALK_SPEED = 5.4;
-const SPRINT_SPEED = 9.0;
+const SPRINT_SPEED = 9.4;
 const JUMP_VELOCITY = 7.2;
 const GRAVITY = 20.0;
 const CAMERA_DISTANCE = 6.2;
@@ -33,17 +52,31 @@ export function PlayerController() {
   const {
     state,
     interactWith,
+    standUpFromBench,
+    closeBlackboard,
+    dropParcelAt,
+    notifySlipWithoutParcel,
     setNearbyInteractable,
     setPointerLocked,
     setPaused,
     togglePaused,
     closeDialogue,
     toggleTimeOfDay,
+    cycleWeather,
+    setCurrentZoneName,
+    closeMiniGame,
+    triggerCrowAttack,
+    openPhone,
+    closePhone,
+    closeShop,
   } = useGameStore();
 
   const playerGroupRef = useRef<THREE.Group>(null);
-  const leftLegRef = useRef<THREE.Mesh>(null);
-  const rightLegRef = useRef<THREE.Mesh>(null);
+  const bodyTiltRef = useRef<THREE.Group>(null);
+  const munduRef = useRef<THREE.Group>(null);
+  const munduFoldRef = useRef<THREE.Mesh>(null);
+  const leftLegRef = useRef<THREE.Group>(null);
+  const rightLegRef = useRef<THREE.Group>(null);
   const leftArmRef = useRef<THREE.Mesh>(null);
   const rightArmRef = useRef<THREE.Mesh>(null);
 
@@ -52,7 +85,7 @@ export function PlayerController() {
     y: PLAYER_SPAWN_POSITION[1],
     z: PLAYER_SPAWN_POSITION[2],
   });
-  const velYRef = useRef(0);
+  const velRef = useRef({ x: 0, y: 0, z: 0 });
   const groundedRef = useRef(true);
   const playerYawRef = useRef(Math.PI);
   const cameraYawRef = useRef(0);
@@ -61,76 +94,170 @@ export function PlayerController() {
   const isDraggingRef = useRef(false);
   const wasLockedRef = useRef(false);
   const walkCycleRef = useRef(0);
+  const lastStepHalfCycleRef = useRef(0);
+  const madakkiFactorRef = useRef(0);
+  const slipTimerRef = useRef(0);
+  const slipCooldownRef = useRef(0);
+  const crowTimerRef = useRef(0);
+  const crowCooldownRef = useRef(0);
+  const camTargetVecRef = useRef(new THREE.Vector3());
 
-  // Keep latest state accessible in DOM event handlers without re-binding every frame
   const stateRef = useRef(state);
   stateRef.current = state;
 
   const actionsRef = useRef({
     interactWith,
+    standUpFromBench,
+    closeBlackboard,
+    dropParcelAt,
+    notifySlipWithoutParcel,
     setNearbyInteractable,
     setPointerLocked,
     setPaused,
     togglePaused,
     closeDialogue,
     toggleTimeOfDay,
+    cycleWeather,
+    setCurrentZoneName,
+    closeMiniGame,
+    triggerCrowAttack,
+    openPhone,
+    closePhone,
+    closeShop,
   });
   actionsRef.current = {
     interactWith,
+    standUpFromBench,
+    closeBlackboard,
+    dropParcelAt,
+    notifySlipWithoutParcel,
     setNearbyInteractable,
     setPointerLocked,
     setPaused,
     togglePaused,
     closeDialogue,
     toggleTimeOfDay,
+    cycleWeather,
+    setCurrentZoneName,
+    closeMiniGame,
+    triggerCrowAttack,
+    openPhone,
+    closePhone,
+    closeShop,
   };
 
-  // Reset player position when triggered from Pause Menu
   useEffect(() => {
     if (state.playerResetTick === 0) return;
     posRef.current = {
       x: PLAYER_SPAWN_POSITION[0],
-      y: PLAYER_SPAWN_POSITION[1],
+      y: getGroundHeight(PLAYER_SPAWN_POSITION[0], PLAYER_SPAWN_POSITION[2]),
       z: PLAYER_SPAWN_POSITION[2],
     };
-    velYRef.current = 0;
+    velRef.current = { x: 0, y: 0, z: 0 };
     groundedRef.current = true;
+    slipTimerRef.current = 0;
+    slipCooldownRef.current = 0;
+    madakkiFactorRef.current = 0;
     playerYawRef.current = Math.PI;
     cameraYawRef.current = 0;
     cameraPitchRef.current = 0.32;
   }, [state.playerResetTick]);
 
-  // Release pointer lock when opening dialogue or pause menu
   useEffect(() => {
-    if ((state.isPaused || state.activeDialogueNodeId !== null) && document.pointerLockElement) {
+    if (
+      (state.isPaused ||
+        state.activeDialogueNodeId !== null ||
+        state.isBlackboardOpen ||
+        state.isSittingAtBench ||
+        state.activeMiniGame !== null ||
+        state.isPhoneOpen ||
+        state.activeShopId !== null) &&
+      document.pointerLockElement
+    ) {
       document.exitPointerLock();
     }
-  }, [state.isPaused, state.activeDialogueNodeId]);
+  }, [
+    state.isPaused,
+    state.activeDialogueNodeId,
+    state.isBlackboardOpen,
+    state.isSittingAtBench,
+    state.activeMiniGame,
+    state.isPhoneOpen,
+    state.activeShopId,
+  ]);
 
   useEffect(() => {
     const canvas = gl.domElement;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      unlockAudio();
       const code = e.code;
       keysRef.current.add(code);
 
       if (code === 'Escape') {
-        if (stateRef.current.activeDialogueNodeId !== null) {
+        if (stateRef.current.activeShopId !== null) {
+          actionsRef.current.closeShop();
+        } else if (stateRef.current.isPhoneOpen) {
+          actionsRef.current.closePhone();
+        } else if (stateRef.current.activeMiniGame !== null) {
+          actionsRef.current.closeMiniGame();
+        } else if (stateRef.current.isBlackboardOpen) {
+          actionsRef.current.closeBlackboard();
+        } else if (stateRef.current.activeDialogueNodeId !== null) {
           actionsRef.current.closeDialogue();
+        } else if (stateRef.current.isSittingAtBench) {
+          actionsRef.current.standUpFromBench();
         } else {
           actionsRef.current.togglePaused();
         }
         return;
       }
 
-      if (stateRef.current.isPaused || stateRef.current.activeDialogueNodeId !== null) {
+      if (
+        stateRef.current.isPaused ||
+        stateRef.current.activeDialogueNodeId !== null ||
+        stateRef.current.isBlackboardOpen ||
+        stateRef.current.activeMiniGame !== null ||
+        stateRef.current.activeShopId !== null
+      ) {
         return;
       }
 
-      if (code === 'Space' && groundedRef.current) {
+      if (code === 'KeyP') {
+        if (stateRef.current.isPhoneOpen) {
+          actionsRef.current.closePhone();
+        } else {
+          actionsRef.current.openPhone('wallet');
+        }
+        return;
+      }
+
+      if (code === 'KeyI') {
+        if (stateRef.current.isPhoneOpen && stateRef.current.activePhoneTab === 'inventory') {
+          actionsRef.current.closePhone();
+        } else {
+          actionsRef.current.openPhone('inventory');
+        }
+        return;
+      }
+
+      if (stateRef.current.isPhoneOpen) {
+        return;
+      }
+
+      if (stateRef.current.isSittingAtBench) {
+        if (code === 'Space') {
+          e.preventDefault();
+          actionsRef.current.standUpFromBench();
+        }
+        return;
+      }
+
+      if (code === 'Space' && groundedRef.current && slipTimerRef.current <= 0) {
         e.preventDefault();
-        velYRef.current = JUMP_VELOCITY;
+        velRef.current.y = JUMP_VELOCITY;
         groundedRef.current = false;
+        playJumpSound();
       }
 
       if (code === 'KeyE') {
@@ -142,6 +269,10 @@ export function PlayerController() {
 
       if (code === 'KeyT') {
         actionsRef.current.toggleTimeOfDay();
+      }
+
+      if (code === 'KeyR') {
+        actionsRef.current.cycleWeather();
       }
     };
 
@@ -155,7 +286,16 @@ export function PlayerController() {
     };
 
     const handleMouseDown = (e: MouseEvent) => {
-      if (stateRef.current.isPaused || stateRef.current.activeDialogueNodeId !== null) {
+      unlockAudio();
+      if (
+        stateRef.current.isPaused ||
+        stateRef.current.activeDialogueNodeId !== null ||
+        stateRef.current.isBlackboardOpen ||
+        stateRef.current.isSittingAtBench ||
+        stateRef.current.activeMiniGame !== null ||
+        stateRef.current.isPhoneOpen ||
+        stateRef.current.activeShopId !== null
+      ) {
         return;
       }
       if (e.button === 0) {
@@ -164,12 +304,10 @@ export function PlayerController() {
           try {
             const maybePromise = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
             if (maybePromise && typeof maybePromise.catch === 'function') {
-              maybePromise.catch(() => {
-                // Pointer lock can be declined in embedded previews; drag fallback still works.
-              });
+              maybePromise.catch(() => {});
             }
           } catch {
-            // Fallback drag camera remains available.
+            // Drag camera fallback remains available.
           }
         }
       }
@@ -180,7 +318,13 @@ export function PlayerController() {
     };
 
     const handleMouseMove = (e: MouseEvent) => {
-      if (stateRef.current.isPaused || stateRef.current.activeDialogueNodeId !== null) {
+      if (
+        stateRef.current.isPaused ||
+        stateRef.current.activeDialogueNodeId !== null ||
+        stateRef.current.activeMiniGame !== null ||
+        stateRef.current.isPhoneOpen ||
+        stateRef.current.activeShopId !== null
+      ) {
         return;
       }
       const locked = document.pointerLockElement === canvas;
@@ -201,9 +345,13 @@ export function PlayerController() {
         wasLockedRef.current &&
         !locked &&
         !stateRef.current.isPaused &&
-        stateRef.current.activeDialogueNodeId === null
+        stateRef.current.activeDialogueNodeId === null &&
+        !stateRef.current.isBlackboardOpen &&
+        !stateRef.current.isSittingAtBench &&
+        stateRef.current.activeMiniGame === null &&
+        !stateRef.current.isPhoneOpen &&
+        stateRef.current.activeShopId === null
       ) {
-        // Exiting pointer lock via Esc pauses cleanly even if browser swallows Escape keydown.
         actionsRef.current.setPaused(true);
       }
       wasLockedRef.current = locked;
@@ -230,79 +378,198 @@ export function PlayerController() {
 
   const hasParcel = state.inventory.some((item) => item.id === 'tea_shop_parcel');
 
-  useFrame((_, rawDelta) => {
+  useFrame(({ clock }, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const currentState = stateRef.current;
-    const controlsFrozen = currentState.isPaused || currentState.activeDialogueNodeId !== null;
+    const controlsFrozen =
+      currentState.isPaused ||
+      currentState.activeDialogueNodeId !== null ||
+      currentState.isBlackboardOpen ||
+      currentState.isSittingAtBench ||
+      currentState.activeMiniGame !== null ||
+      currentState.isPhoneOpen ||
+      currentState.activeShopId !== null;
+    const isWet = currentState.weather !== 'clear';
 
-    let moveMag = 0;
-    let isSprinting = false;
+    if (slipCooldownRef.current > 0) {
+      slipCooldownRef.current = Math.max(0, slipCooldownRef.current - dt);
+    }
+    if (crowCooldownRef.current > 0) {
+      crowCooldownRef.current = Math.max(0, crowCooldownRef.current - dt);
+    }
+
+    let wantsSprint = false;
+    let horizSpeed = 0;
 
     if (!controlsFrozen) {
       const keys = keysRef.current;
-      let inputForward = 0;
-      let inputRight = 0;
 
-      if (keys.has('KeyW') || keys.has('ArrowUp')) inputForward += 1;
-      if (keys.has('KeyS') || keys.has('ArrowDown')) inputForward -= 1;
-      if (keys.has('KeyD') || keys.has('ArrowRight')) inputRight += 1;
-      if (keys.has('KeyA') || keys.has('ArrowLeft')) inputRight -= 1;
+      if (slipTimerRef.current > 0) {
+        // Funny slip recovery slide (decays smoothly so player always recovers quickly)
+        slipTimerRef.current = Math.max(0, slipTimerRef.current - dt);
+        const drag = Math.exp(-3.4 * dt);
+        velRef.current.x *= drag;
+        velRef.current.z *= drag;
+      } else {
+        let inputForward = 0;
+        let inputRight = 0;
 
-      const camYaw = cameraYawRef.current;
-      const forwardX = -Math.sin(camYaw);
-      const forwardZ = -Math.cos(camYaw);
-      const rightX = Math.cos(camYaw);
-      const rightZ = -Math.sin(camYaw);
+        if (keys.has('KeyW') || keys.has('ArrowUp')) inputForward += 1;
+        if (keys.has('KeyS') || keys.has('ArrowDown')) inputForward -= 1;
+        if (keys.has('KeyD') || keys.has('ArrowRight')) inputRight += 1;
+        if (keys.has('KeyA') || keys.has('ArrowLeft')) inputRight -= 1;
 
-      let moveX = forwardX * inputForward + rightX * inputRight;
-      let moveZ = forwardZ * inputForward + rightZ * inputRight;
-      moveMag = Math.hypot(moveX, moveZ);
+        const camYaw = cameraYawRef.current;
+        const forwardX = -Math.sin(camYaw);
+        const forwardZ = -Math.cos(camYaw);
+        const rightX = Math.cos(camYaw);
+        const rightZ = -Math.sin(camYaw);
 
-      if (moveMag > 0.001) {
-        moveX /= moveMag;
-        moveZ /= moveMag;
-        isSprinting = keys.has('ShiftLeft') || keys.has('ShiftRight');
-        const speed = isSprinting ? SPRINT_SPEED : WALK_SPEED;
+        let dirX = forwardX * inputForward + rightX * inputRight;
+        let dirZ = forwardZ * inputForward + rightZ * inputRight;
+        const dirMag = Math.hypot(dirX, dirZ);
 
-        const targetX = posRef.current.x + moveX * speed * dt;
-        const targetZ = posRef.current.z + moveZ * speed * dt;
+        if (dirMag > 0.001) {
+          dirX /= dirMag;
+          dirZ /= dirMag;
+          wantsSprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
+          const wetSpeedScale = isWet ? (wantsSprint ? 0.96 : 0.92) : 1.0;
+          const targetSpeed = (wantsSprint ? SPRINT_SPEED : WALK_SPEED) * wetSpeedScale;
+          const accel = isWet ? 11.0 : 18.0;
+          const blend = Math.min(1, dt * accel);
+
+          velRef.current.x += (dirX * targetSpeed - velRef.current.x) * blend;
+          velRef.current.z += (dirZ * targetSpeed - velRef.current.z) * blend;
+
+          const desiredYaw = Math.atan2(dirX, dirZ);
+          playerYawRef.current = shortestAngleLerp(
+            playerYawRef.current,
+            desiredYaw,
+            Math.min(1, dt * 12),
+          );
+        } else {
+          // Wet ground retains slightly more gentle momentum when releasing keys
+          const decel = isWet ? 8.5 : 16.0;
+          const blend = Math.min(1, dt * decel);
+          velRef.current.x += (0 - velRef.current.x) * blend;
+          velRef.current.z += (0 - velRef.current.z) * blend;
+        }
+      }
+
+      horizSpeed = Math.hypot(velRef.current.x, velRef.current.z);
+
+      if (horizSpeed > 0.02) {
+        const targetX = posRef.current.x + velRef.current.x * dt;
+        const targetZ = posRef.current.z + velRef.current.z * dt;
+
+        // Include live NPC positions so player collides cleanly with moving townsfolk
+        const liveNpcColliders: CylinderCollider[] = [];
+        for (const [npcId, npcPos] of LIVE_NPC_POSITIONS.entries()) {
+          liveNpcColliders.push({ id: npcId, x: npcPos.x, z: npcPos.z, radius: 0.4 });
+        }
+
         const resolved = resolvePlayerMovement(
           targetX,
           targetZ,
           PLAYER_RADIUS,
           BOX_COLLIDERS,
-          CYLINDER_COLLIDERS,
+          [...CYLINDER_COLLIDERS, ...liveNpcColliders],
           VILLAGE_HALF_SIZE,
         );
         posRef.current.x = resolved.x;
         posRef.current.z = resolved.z;
-
-        const desiredYaw = Math.atan2(moveX, moveZ);
-        playerYawRef.current = shortestAngleLerp(
-          playerYawRef.current,
-          desiredYaw,
-          Math.min(1, dt * 12),
-        );
       }
 
-      // Gravity & jump integration
-      velYRef.current -= GRAVITY * dt;
-      posRef.current.y += velYRef.current * dt;
-      if (posRef.current.y <= 0) {
-        posRef.current.y = 0;
-        velYRef.current = 0;
-        groundedRef.current = true;
+      // Slope-aware vertical movement
+      const wasGrounded = groundedRef.current;
+      const groundY = getGroundHeight(posRef.current.x, posRef.current.z);
+
+      if (wasGrounded && velRef.current.y <= 0) {
+        const heightDiff = posRef.current.y - groundY;
+        if (Math.abs(heightDiff) <= 0.42) {
+          // Follow upward and downward slopes smoothly without bouncing
+          posRef.current.y = groundY;
+          velRef.current.y = 0;
+          groundedRef.current = true;
+        } else {
+          groundedRef.current = false;
+        }
       }
 
-      // Evaluate nearest interactable
+      if (!groundedRef.current) {
+        velRef.current.y -= GRAVITY * dt;
+        posRef.current.y += velRef.current.y * dt;
+        if (posRef.current.y <= groundY) {
+          posRef.current.y = groundY;
+          velRef.current.y = 0;
+          groundedRef.current = true;
+          if (horizSpeed > 0.5) {
+            playFootstepSound(isWet, wantsSprint);
+          }
+        }
+      }
+
+      // Slippery wet laterite moss check while sprinting in rain
+      if (
+        isWet &&
+        wantsSprint &&
+        groundedRef.current &&
+        slipTimerRef.current <= 0 &&
+        slipCooldownRef.current <= 0 &&
+        horizSpeed > 5.8
+      ) {
+        const moss = findMossZoneAt(posRef.current.x, posRef.current.z, SLIPPERY_MOSS_ZONES);
+        if (moss) {
+          slipTimerRef.current = 1.05;
+          slipCooldownRef.current = 3.2;
+          const slideNorm = Math.max(0.001, horizSpeed);
+          velRef.current.x = (velRef.current.x / slideNorm) * 6.4;
+          velRef.current.z = (velRef.current.z / slideNorm) * 6.4;
+          playSlipSound();
+
+          const carryingParcel = currentState.inventory.some(
+            (item) => item.id === 'tea_shop_parcel',
+          );
+          if (carryingParcel) {
+            // Drop parcel safely nearby outside colliders and canal
+            const dropSafe = resolvePlayerMovement(
+              posRef.current.x + (velRef.current.x / slideNorm) * 1.45,
+              posRef.current.z + (velRef.current.z / slideNorm) * 1.45,
+              0.48,
+              BOX_COLLIDERS,
+              CYLINDER_COLLIDERS,
+              VILLAGE_HALF_SIZE,
+            );
+            const dropY = getGroundHeight(dropSafe.x, dropSafe.z);
+            actionsRef.current.dropParcelAt([dropSafe.x, dropY, dropSafe.z]);
+          } else {
+            actionsRef.current.notifySlipWithoutParcel();
+          }
+        }
+      }
+
+      // Outdoor Crow Swoop check while carrying snacks or Mystery Parcel
+      const carryingFoodOrParcel = currentState.inventory.some(
+        (item) => item.id === 'snack_parcel' || item.id === 'tea_shop_parcel',
+      );
+      if (
+        carryingFoodOrParcel &&
+        !currentState.crowAttackActive &&
+        crowCooldownRef.current <= 0 &&
+        horizSpeed > 1.2
+      ) {
+        crowTimerRef.current += dt;
+        if (crowTimerRef.current >= 10.5) {
+          crowTimerRef.current = 0;
+          crowCooldownRef.current = 22.0;
+          actionsRef.current.triggerCrowAttack(false);
+        }
+      } else {
+        crowTimerRef.current = Math.max(0, crowTimerRef.current - dt * 0.5);
+      }
+
+      // Evaluate nearest interactable (live NPCs, parcel, dropped parcel/snacks, delivery door, landmarks)
       const candidates: InteractableInfo[] = [
-        {
-          id: 'kunjuettan',
-          kind: 'npc',
-          label: 'Talk to Kunjuettan',
-          position: KUNJUETTAN_POS,
-          radius: 3.1,
-        },
         {
           id: 'delivery_door',
           kind: 'delivery_door',
@@ -315,6 +582,19 @@ export function PlayerController() {
         },
       ];
 
+      for (const npc of NPCS) {
+        const livePos = LIVE_NPC_POSITIONS.get(npc.id);
+        if (!livePos) continue;
+        candidates.push({
+          id: npc.id,
+          npcId: npc.id,
+          kind: 'npc',
+          label: `Talk to ${npc.name} (${npc.roleTitle})`,
+          position: [livePos.x, livePos.y, livePos.z],
+          radius: npc.interactionRange,
+        });
+      }
+
       if (
         currentState.missionStage === 'not_started' ||
         currentState.missionStage === 'collect_parcel'
@@ -325,6 +605,129 @@ export function PlayerController() {
           label: 'Pick up Mystery Parcel',
           position: PARCEL_INTERACT_POS,
           radius: 2.7,
+        });
+      }
+
+      if (currentState.droppedParcelPosition) {
+        candidates.push({
+          id: 'dropped_parcel',
+          kind: 'parcel',
+          label: 'Pick up Dropped Parcel',
+          position: currentState.droppedParcelPosition,
+          radius: 2.8,
+        });
+      }
+
+      if (currentState.droppedSnackPosition) {
+        candidates.push({
+          id: 'dropped_snack',
+          kind: 'parcel',
+          label: 'Pick up Dropped Pazhampori & Fish Parcel',
+          position: currentState.droppedSnackPosition,
+          radius: 2.8,
+        });
+      }
+
+      for (const landmark of LANDMARK_INTERACTABLES) {
+        candidates.push(landmark);
+      }
+
+      candidates.push(
+        {
+          id: 'tea_blackboard',
+          kind: 'blackboard',
+          label: 'Read Tea Shop Blackboard',
+          position: TEA_BLACKBOARD_POS,
+          radius: 2.65,
+        },
+        {
+          id: 'tea_bench',
+          kind: 'tea_bench',
+          label: 'Sit on Tea Shop Bench',
+          position: TEA_BENCH_POS,
+          radius: 2.45,
+        },
+        {
+          id: 'kavala_loudspeaker',
+          kind: 'loudspeaker',
+          label:
+            currentState.damageControlStage === 'investigate_speaker'
+              ? 'Investigate Junction Loudspeaker'
+              : 'Inspect Junction Loudspeaker',
+          position: KAVALA_LOUDSPEAKER_POS,
+          radius: 3.1,
+        },
+        {
+          id: 'vayanashala_carrom',
+          kind: 'carrom_board',
+          label: 'Play Carrom Match at Vayanashala',
+          position: VAYANASHALA_CARROM_POS,
+          radius: 2.8,
+        },
+        {
+          id: 'football_penalty',
+          kind: 'football_pitch',
+          label: 'Score Penalty Goal (Football Ground)',
+          position: FOOTBALL_GROUND_POS,
+          radius: 3.2,
+        },
+        {
+          id: 'festival_nilavilakku',
+          kind: 'festival_lamp',
+          label: 'Light Utsava Festival Lamp',
+          position: FESTIVAL_GROUND_POS,
+          radius: 3.1,
+        },
+        {
+          id: 'festival_mic_check',
+          kind: 'mic_check',
+          label: 'Start Loudspeaker Mic Check',
+          position: FESTIVAL_MIC_POS,
+          radius: 3.0,
+        },
+        {
+          id: 'shop_chaya_kada',
+          kind: 'shop',
+          shopId: 'chaya_kada',
+          label: "Open Chandran's Tea & Snack Shop",
+          position: TEA_SHOP_COUNTER_POS,
+          radius: 2.25,
+        },
+        {
+          id: 'shop_market_stall',
+          kind: 'shop',
+          shopId: 'market_stall',
+          label: 'Browse Chanthapadi Market & Cosmetics Shop',
+          position: MARKET_SHOP_POS,
+          radius: 3.2,
+        },
+      );
+
+      if (
+        currentState.missionStage === 'deliver_parcel' &&
+        currentState.droppedParcelPosition === null
+      ) {
+        for (const wrongHouse of WRONG_DELIVERY_HOUSES) {
+          candidates.push({
+            id: wrongHouse.id,
+            kind: 'wrong_delivery_door',
+            label: `Try Delivering to ${wrongHouse.name}`,
+            position: wrongHouse.position,
+            radius: 2.7,
+            inspectionMessage: wrongHouse.name,
+          });
+        }
+      }
+
+      for (const item of WORLD_COLLECTIBLES) {
+        if (currentState.collectedItemIds.includes(item.id)) continue;
+        candidates.push({
+          id: `collectible_${item.id}`,
+          kind: 'collectible',
+          collectibleId: item.id,
+          label: `Pick up ${item.name}`,
+          position: item.position,
+          radius: 2.5,
         });
       }
 
@@ -340,33 +743,98 @@ export function PlayerController() {
         }
       }
       actionsRef.current.setNearbyInteractable(best);
+      actionsRef.current.setCurrentZoneName(resolveTownZone(posRef.current.x, posRef.current.z));
     }
 
-    // Update character transform & limb animation
+    // Smooth Madakki-Kuthal mundu fold transition (0 = full mundu, 1 = folded up for sprinting)
+    const targetMadakki =
+      !controlsFrozen && wantsSprint && horizSpeed > 2.2 && slipTimerRef.current <= 0 ? 1 : 0;
+    madakkiFactorRef.current += (targetMadakki - madakkiFactorRef.current) * Math.min(1, dt * 10);
+    const madakki = madakkiFactorRef.current;
+
+    if (munduRef.current) {
+      munduRef.current.scale.set(1 + madakki * 0.08, 1 - madakki * 0.52, 1 + madakki * 0.08);
+      munduRef.current.position.y = 0.44 + madakki * 0.21;
+    }
+    if (munduFoldRef.current) {
+      munduFoldRef.current.scale.set(1 + madakki * 0.14, 1 + madakki * 0.65, 1 + madakki * 0.14);
+    }
+
+    // Character transform, bench sitting pose, slip tilt, limb animation & footstep triggers
+    if (currentState.isSittingAtBench) {
+      posRef.current.x = TEA_BENCH_POS[0];
+      posRef.current.y = 0.28;
+      posRef.current.z = TEA_BENCH_POS[2];
+      playerYawRef.current = Math.PI; // Facing Tea Shop counter
+    }
+
     if (playerGroupRef.current) {
       playerGroupRef.current.position.set(posRef.current.x, posRef.current.y, posRef.current.z);
       playerGroupRef.current.rotation.y = playerYawRef.current;
     }
 
-    const isMoving = !controlsFrozen && moveMag > 0.01 && groundedRef.current;
-    if (isMoving) {
-      walkCycleRef.current += dt * (isSprinting ? 14 : 9.5);
-    } else {
-      walkCycleRef.current = 0;
+    LIVE_PLAYER_POS.x = posRef.current.x;
+    LIVE_PLAYER_POS.y = posRef.current.y;
+    LIVE_PLAYER_POS.z = posRef.current.z;
+
+    const isSlipping = slipTimerRef.current > 0;
+    if (bodyTiltRef.current) {
+      if (isSlipping) {
+        // Dramatic comedy backwards slip + fast stand-up recovery at end of timer
+        const progress = 1 - slipTimerRef.current / 1.05;
+        const arc = progress < 0.72 ? Math.sin((progress / 0.72) * Math.PI * 0.85) : (1 - progress) / 0.28;
+        bodyTiltRef.current.rotation.x = -1.08 * arc;
+        bodyTiltRef.current.rotation.z = Math.sin(clock.getElapsedTime() * 14) * 0.18 * arc;
+        bodyTiltRef.current.position.y = -0.24 * arc;
+      } else {
+        bodyTiltRef.current.rotation.x *= Math.max(0, 1 - dt * 14);
+        bodyTiltRef.current.rotation.z *= Math.max(0, 1 - dt * 14);
+        bodyTiltRef.current.position.y = 0;
+      }
     }
 
-    const swing = isMoving ? Math.sin(walkCycleRef.current) * 0.65 : 0;
-    if (leftLegRef.current && rightLegRef.current) {
-      leftLegRef.current.rotation.x = groundedRef.current ? swing : 0.35;
-      rightLegRef.current.rotation.x = groundedRef.current ? -swing : -0.35;
+    const isMoving = !controlsFrozen && !isSlipping && horizSpeed > 0.35 && groundedRef.current;
+    if (isMoving) {
+      const strideRate = wantsSprint ? 13.5 : 9.2;
+      walkCycleRef.current += dt * strideRate;
+      const halfCycle = Math.floor(walkCycleRef.current / Math.PI);
+      if (halfCycle !== lastStepHalfCycleRef.current) {
+        lastStepHalfCycleRef.current = halfCycle;
+        playFootstepSound(isWet, wantsSprint);
+      }
+    } else {
+      walkCycleRef.current = 0;
+      lastStepHalfCycleRef.current = 0;
     }
-    if (leftArmRef.current && rightArmRef.current) {
-      if (hasParcel) {
-        leftArmRef.current.rotation.x = -0.85;
-        rightArmRef.current.rotation.x = -0.85;
+
+    const swingAmp = wantsSprint ? 0.85 : 0.6;
+    const swing = isMoving ? Math.sin(walkCycleRef.current) * swingAmp : 0;
+
+    if (leftLegRef.current && rightLegRef.current) {
+      if (currentState.isSittingAtBench) {
+        leftLegRef.current.rotation.x = -1.25;
+        rightLegRef.current.rotation.x = -1.25;
+      } else if (isSlipping) {
+        const flail = Math.sin(clock.getElapsedTime() * 20) * 0.5;
+        leftLegRef.current.rotation.x = -0.75 + flail;
+        rightLegRef.current.rotation.x = -0.55 - flail;
       } else {
-        leftArmRef.current.rotation.x = -swing * 0.75;
-        rightArmRef.current.rotation.x = swing * 0.75;
+        leftLegRef.current.rotation.x = groundedRef.current ? swing : 0.38;
+        rightLegRef.current.rotation.x = groundedRef.current ? -swing : -0.38;
+      }
+    }
+
+    if (leftArmRef.current && rightArmRef.current) {
+      if (isSlipping) {
+        const wave = Math.sin(clock.getElapsedTime() * 24) * 0.9;
+        leftArmRef.current.rotation.x = -2.2 + wave;
+        rightArmRef.current.rotation.x = -2.2 - wave;
+      } else if (hasParcel) {
+        leftArmRef.current.rotation.x = -0.88;
+        rightArmRef.current.rotation.x = -0.88;
+      } else {
+        leftArmRef.current.rotation.x = -swing * 0.78;
+        rightArmRef.current.rotation.x = swing * 0.78;
       }
     }
 
@@ -391,12 +859,60 @@ export function PlayerController() {
       BOX_COLLIDERS,
     );
 
-    camera.position.lerp(
-      new THREE.Vector3(safeCam.x, safeCam.y, safeCam.z),
-      Math.min(1, dt * 14),
-    );
+    camTargetVecRef.current.set(safeCam.x, safeCam.y, safeCam.z);
+    camera.position.lerp(camTargetVecRef.current, Math.min(1, dt * 14));
     camera.lookAt(posRef.current.x, posRef.current.y + 1.35, posRef.current.z);
   });
+
+  const activeTitleDef = state.activeTitleId ? KAVALA_TITLE_MAP[state.activeTitleId] : null;
+  const showOverheadTitle =
+    activeTitleDef !== null &&
+    state.showTitleAbovePlayer &&
+    !state.isPaused &&
+    state.activeDialogueNodeId === null &&
+    !state.isBlackboardOpen &&
+    !state.isSittingAtBench &&
+    state.activeMiniGame === null &&
+    !state.isPhoneOpen &&
+    state.activeShopId === null;
+
+  const titleTexture = useMemo(() => {
+    if (!activeTitleDef) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 112;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = 'rgba(14, 24, 18, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(12, 12, canvas.width - 24, canvas.height - 24, 24);
+      ctx.fill();
+
+      ctx.strokeStyle = '#f5b942';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffd666';
+      ctx.font = 'bold 34px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`★ ${activeTitleDef.label}`, canvas.width / 2, 46);
+
+      ctx.fillStyle = '#c8e6d2';
+      ctx.font = '600 22px system-ui, sans-serif';
+      ctx.fillText(activeTitleDef.malayalamSubtitle, canvas.width / 2, 82);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }, [activeTitleDef]);
+
+  useEffect(() => {
+    return () => {
+      titleTexture?.dispose();
+    };
+  }, [titleTexture]);
 
   return (
     <group
@@ -404,55 +920,112 @@ export function PlayerController() {
       position={[PLAYER_SPAWN_POSITION[0], PLAYER_SPAWN_POSITION[1], PLAYER_SPAWN_POSITION[2]]}
       rotation={[0, Math.PI, 0]}
     >
-      {/* Left & Right Legs */}
-      <mesh ref={leftLegRef} position={[-0.13, 0.42, 0]} castShadow>
-        <boxGeometry args={[0.16, 0.56, 0.18]} />
-        <meshStandardMaterial color="#2f3f4f" roughness={0.85} />
-      </mesh>
-      <mesh ref={rightLegRef} position={[0.13, 0.42, 0]} castShadow>
-        <boxGeometry args={[0.16, 0.56, 0.18]} />
-        <meshStandardMaterial color="#2f3f4f" roughness={0.85} />
-      </mesh>
-
-      {/* Casual Shirt Torso */}
-      <mesh position={[0, 1.0, 0]} castShadow>
-        <boxGeometry args={[0.48, 0.62, 0.28]} />
-        <meshStandardMaterial color="#e09f3e" roughness={0.78} />
-      </mesh>
-
-      {/* Arms */}
-      <mesh ref={leftArmRef} position={[-0.32, 0.98, 0]} castShadow>
-        <boxGeometry args={[0.14, 0.52, 0.15]} />
-        <meshStandardMaterial color="#a9714b" roughness={0.75} />
-      </mesh>
-      <mesh ref={rightArmRef} position={[0.32, 0.98, 0]} castShadow>
-        <boxGeometry args={[0.14, 0.52, 0.15]} />
-        <meshStandardMaterial color="#a9714b" roughness={0.75} />
-      </mesh>
-
-      {/* Head & Hair */}
-      <mesh position={[0, 1.5, 0]} castShadow>
-        <sphereGeometry args={[0.2, 14, 14]} />
-        <meshStandardMaterial color="#a9714b" roughness={0.75} />
-      </mesh>
-      <mesh position={[0, 1.61, -0.02]} castShadow>
-        <sphereGeometry args={[0.198, 12, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-        <meshStandardMaterial color="#1f2024" roughness={0.9} />
-      </mesh>
-
-      {/* Held Parcel Visual (when carrying) */}
-      {hasParcel && (
-        <group position={[0, 1.04, 0.34]}>
-          <mesh castShadow>
-            <boxGeometry args={[0.34, 0.28, 0.34]} />
-            <meshStandardMaterial color="#b5834d" roughness={0.8} />
+      {showOverheadTitle && titleTexture && (
+        <sprite position={[0, 2.38, 0]} scale={[2.25, 0.5, 1]}>
+          <spriteMaterial map={titleTexture} transparent depthTest={false} />
+        </sprite>
+      )}
+      <group ref={bodyTiltRef}>
+        {/* Left & Right Legs + Sandals (revealed when mundu is folded in madakki-kuthal) */}
+        <group ref={leftLegRef} position={[-0.13, 0.72, 0]}>
+          <mesh position={[0, -0.32, 0]} castShadow>
+            <boxGeometry args={[0.14, 0.56, 0.15]} />
+            <meshStandardMaterial color="#a9714b" roughness={0.78} />
           </mesh>
-          <mesh>
-            <boxGeometry args={[0.36, 0.3, 0.05]} />
-            <meshStandardMaterial color="#e7d6a6" roughness={0.7} />
+          <mesh position={[0, -0.66, 0.03]} castShadow>
+            <boxGeometry args={[0.16, 0.08, 0.24]} />
+            <meshStandardMaterial color="#59351f" roughness={0.88} />
           </mesh>
         </group>
-      )}
+        <group ref={rightLegRef} position={[0.13, 0.72, 0]}>
+          <mesh position={[0, -0.32, 0]} castShadow>
+            <boxGeometry args={[0.14, 0.56, 0.15]} />
+            <meshStandardMaterial color="#a9714b" roughness={0.78} />
+          </mesh>
+          <mesh position={[0, -0.66, 0.03]} castShadow>
+            <boxGeometry args={[0.16, 0.08, 0.24]} />
+            <meshStandardMaterial color="#59351f" roughness={0.88} />
+          </mesh>
+        </group>
+
+        {/* Traditional Kerala Mundu with Kasavu Gold/Equipped Border */}
+        <group ref={munduRef} position={[0, 0.44, 0]}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.25, 0.27, 0.62, 12]} />
+            <meshStandardMaterial color={state.equippedCosmetics.munduColor} roughness={0.85} />
+          </mesh>
+          <mesh position={[0, -0.25, 0]}>
+            <cylinderGeometry args={[0.268, 0.272, 0.09, 12]} />
+            <meshStandardMaterial color={state.equippedCosmetics.kasavuColor} roughness={0.55} />
+          </mesh>
+        </group>
+
+        {/* Waist knot / fold band (expands on madakki-kuthal sprint) */}
+        <mesh ref={munduFoldRef} position={[0, 0.74, 0]} castShadow>
+          <cylinderGeometry args={[0.265, 0.265, 0.11, 12]} />
+          <meshStandardMaterial color="#ece8da" roughness={0.85} />
+        </mesh>
+
+        {/* Casual Kerala Shirt + Shoulder Thorthu (Cosmetic-aware) */}
+        <mesh position={[0, 1.06, 0]} castShadow>
+          <boxGeometry args={[0.48, 0.58, 0.28]} />
+          <meshStandardMaterial color={state.equippedCosmetics.shirtColor} roughness={0.78} />
+        </mesh>
+        <mesh position={[0.17, 1.09, 0.01]} castShadow>
+          <boxGeometry args={[0.12, 0.56, 0.31]} />
+          <meshStandardMaterial color={state.equippedCosmetics.thorthuColor} roughness={0.85} />
+        </mesh>
+
+        {/* Arms */}
+        <mesh ref={leftArmRef} position={[-0.32, 1.02, 0]} castShadow>
+          <boxGeometry args={[0.14, 0.5, 0.15]} />
+          <meshStandardMaterial color="#a9714b" roughness={0.75} />
+        </mesh>
+        <mesh ref={rightArmRef} position={[0.32, 1.02, 0]} castShadow>
+          <boxGeometry args={[0.14, 0.5, 0.15]} />
+          <meshStandardMaterial color="#a9714b" roughness={0.75} />
+        </mesh>
+
+        {/* Head, Hair & Optional Aviator Shades Cosmetic */}
+        <mesh position={[0, 1.54, 0]} castShadow>
+          <sphereGeometry args={[0.2, 14, 14]} />
+          <meshStandardMaterial color="#a9714b" roughness={0.75} />
+        </mesh>
+        <mesh position={[0, 1.65, -0.02]} castShadow>
+          <sphereGeometry args={[0.198, 12, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+          <meshStandardMaterial color="#1f2024" roughness={0.9} />
+        </mesh>
+        {state.equippedCosmetics.hasShades && (
+          <group position={[0, 1.56, 0.19]}>
+            <mesh position={[-0.065, 0, 0]}>
+              <boxGeometry args={[0.095, 0.055, 0.03]} />
+              <meshStandardMaterial color="#111317" metalness={0.65} roughness={0.2} />
+            </mesh>
+            <mesh position={[0.065, 0, 0]}>
+              <boxGeometry args={[0.095, 0.055, 0.03]} />
+              <meshStandardMaterial color="#111317" metalness={0.65} roughness={0.2} />
+            </mesh>
+            <mesh position={[0, 0.01, 0]}>
+              <boxGeometry args={[0.06, 0.015, 0.025]} />
+              <meshStandardMaterial color="#d4a23d" metalness={0.8} roughness={0.25} />
+            </mesh>
+          </group>
+        )}
+
+        {/* Held Parcel Visual (when carrying) */}
+        {hasParcel && (
+          <group position={[0, 1.08, 0.34]}>
+            <mesh castShadow>
+              <boxGeometry args={[0.34, 0.28, 0.34]} />
+              <meshStandardMaterial color="#b5834d" roughness={0.8} />
+            </mesh>
+            <mesh>
+              <boxGeometry args={[0.36, 0.3, 0.05]} />
+              <meshStandardMaterial color="#e7d6a6" roughness={0.7} />
+            </mesh>
+          </group>
+        )}
+      </group>
     </group>
   );
 }

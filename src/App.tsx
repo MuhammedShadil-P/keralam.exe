@@ -1,8 +1,15 @@
 import { GameScene } from './components/canvas/GameScene';
+import { CarromMiniGame } from './components/minigames/CarromMiniGame';
+import { CrowDefenseOverlay } from './components/minigames/CrowDefenseOverlay';
+import { MicCheckMiniGame } from './components/minigames/MicCheckMiniGame';
+import { BlackboardModal } from './components/ui/BlackboardModal';
 import { DialogueModal } from './components/ui/DialogueModal';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { HudOverlay } from './components/ui/HudOverlay';
 import { PauseMenu } from './components/ui/PauseMenu';
+import { PhoneModal } from './components/ui/PhoneModal';
+import { ShopModal } from './components/ui/ShopModal';
+import { TeaBenchOverlay } from './components/ui/TeaBenchOverlay';
 import { GameStoreProvider } from './state/gameStore';
 
 export function App() {
@@ -14,7 +21,14 @@ export function App() {
             <GameScene />
           </ErrorBoundary>
           <HudOverlay />
+          <TeaBenchOverlay />
+          <BlackboardModal />
           <DialogueModal />
+          <PhoneModal />
+          <ShopModal />
+          <CarromMiniGame />
+          <MicCheckMiniGame />
+          <CrowDefenseOverlay />
           <PauseMenu />
         </main>
       </GameStoreProvider>

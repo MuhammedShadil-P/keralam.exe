@@ -1,6 +1,8 @@
 export type Vec3Tuple = readonly [number, number, number];
 
-export type TimeOfDay = 'day' | 'evening';
+export type TimeOfDay = 'day' | 'evening' | 'night';
+
+export type WeatherMode = 'clear' | 'light_rain' | 'heavy_rain';
 
 export type MissionStage =
   | 'not_started'
@@ -8,13 +10,87 @@ export type MissionStage =
   | 'deliver_parcel'
   | 'completed';
 
-export type InventoryItemId = 'tea_shop_parcel';
+export type DamageControlStage =
+  | 'inactive'
+  | 'investigate_speaker'
+  | 'prove_innocence'
+  | 'completed';
+
+export type InventoryCategory =
+  | 'parcel'
+  | 'snack'
+  | 'collectible'
+  | 'mission'
+  | 'festival'
+  | 'cosmetic';
+
+export type InventoryItemId =
+  | 'tea_shop_parcel'
+  | 'snack_parcel'
+  | 'item_chaya'
+  | 'item_kattan'
+  | 'item_parippu_vada'
+  | 'item_banana_chips'
+  | 'carrom_striker'
+  | 'festival_brass_badge'
+  | 'item_vintage_cassette'
+  | 'item_crow_evidence'
+  | 'item_chenda_sticks'
+  | 'item_vilakku_oil'
+  | 'cosmetic_royal_kasavu'
+  | 'cosmetic_blue_shirt'
+  | 'cosmetic_crimson_thorthu'
+  | 'cosmetic_aviators';
+
+export type CosmeticSlot = 'mundu' | 'shirt' | 'thorthu' | 'shades';
+
+export interface EquippedCosmetics {
+  readonly munduColor: string;
+  readonly kasavuColor: string;
+  readonly shirtColor: string;
+  readonly thorthuColor: string;
+  readonly hasShades: boolean;
+}
 
 export interface InventoryItem {
   readonly id: InventoryItemId;
   readonly name: string;
+  readonly category: InventoryCategory;
   readonly description: string;
   readonly quantity: number;
+  readonly actionLabel?: string;
+}
+
+export interface WalletTransaction {
+  readonly id: number;
+  readonly kind: 'earned' | 'spent' | 'credit_taken' | 'credit_repaid';
+  readonly amount: number;
+  readonly label: string;
+  readonly timeLabel: string;
+}
+
+export interface PattupettiWallet {
+  readonly currentMoney: number;
+  readonly moneyEarned: number;
+  readonly moneySpent: number;
+  readonly outstandingCredit: number;
+  readonly history: readonly WalletTransaction[];
+  readonly nextTxId: number;
+}
+
+export type ShopId = 'chaya_kada' | 'market_stall';
+
+export interface ShopItemDef {
+  readonly id: InventoryItemId;
+  readonly shopId: ShopId;
+  readonly name: string;
+  readonly malayalamName: string;
+  readonly category: InventoryCategory;
+  readonly price: number;
+  readonly supportsCredit: boolean;
+  readonly description: string;
+  readonly cosmeticSlot?: CosmeticSlot;
+  readonly cosmeticValue?: string;
 }
 
 export interface MissionDefinition {
@@ -26,28 +102,87 @@ export interface MissionDefinition {
   readonly stageObjectives: Readonly<Record<MissionStage, string>>;
 }
 
-export type DialogueAction = 'accept_parcel_mission' | 'complete_delivery';
+export type DialogueAction =
+  | 'accept_parcel_mission'
+  | 'complete_delivery'
+  | 'complete_damage_control';
+
+export interface DialogueCondition {
+  readonly missionStages?: readonly MissionStage[];
+  readonly damageControlStages?: readonly DamageControlStage[];
+  readonly weathers?: readonly WeatherMode[];
+  readonly timesOfDay?: readonly TimeOfDay[];
+  readonly minReputation?: number;
+  readonly maxReputation?: number;
+  readonly minFame?: number;
+  readonly minGossip?: number;
+  readonly requiresWetPlayer?: boolean;
+  readonly requiresPowerCut?: boolean;
+}
 
 export interface DialogueChoice {
   readonly label: string;
   readonly nextNodeId: string | null;
   readonly action?: DialogueAction;
+  readonly condition?: DialogueCondition;
 }
 
 export interface DialogueNode {
   readonly id: string;
   readonly speaker: string;
   readonly speakerRole: string;
-  readonly text: string;
+  readonly malayalamText: string;
+  readonly englishSubtitle: string;
   readonly choices: readonly DialogueChoice[];
 }
 
-export type DialogueTreeId =
-  | 'kunjuettan_intro'
-  | 'kunjuettan_waiting_pickup'
-  | 'kunjuettan_carrying_parcel'
-  | 'kunjuettan_after_delivery'
-  | 'delivery_house_complete';
+export interface ConversationRule {
+  readonly id: string;
+  readonly entryNodeId: string;
+  readonly priority: number;
+  readonly condition?: DialogueCondition;
+}
+
+export type NpcRoleType =
+  | 'tea_shop_owner'
+  | 'local_gossip_uncle'
+  | 'auto_driver'
+  | 'football_player'
+  | 'carrom_champion'
+  | 'panchayat_worker'
+  | 'neighbour'
+  | 'shopkeeper'
+  | 'college_student'
+  | 'club_member';
+
+export interface NpcAppearance {
+  readonly skinColor: string;
+  readonly shirtColor: string;
+  readonly lowerColor: string;
+  readonly lowerStyle: 'mundu' | 'pants' | 'sari';
+  readonly kasavuColor?: string;
+  readonly thorthuColor?: string;
+  readonly hairColor: string;
+  readonly hasMustache?: boolean;
+  readonly prop?: 'clipboard' | 'book' | 'carrom_powder' | 'football' | 'tea_glass';
+}
+
+export interface NpcDefinition {
+  readonly id: string;
+  readonly name: string;
+  readonly roleType: NpcRoleType;
+  readonly roleTitle: string;
+  readonly homeLocationName: string;
+  readonly personality: string;
+  readonly interactionRange: number;
+  readonly walkSpeed: number;
+  readonly missionConnection?: string;
+  readonly appearance: NpcAppearance;
+  readonly dayRoute: readonly Vec3Tuple[];
+  readonly eveningSpot: Vec3Tuple;
+  readonly nightSpot: Vec3Tuple;
+  readonly conversations: readonly ConversationRule[];
+}
 
 export interface BoxCollider {
   readonly id: string;
@@ -65,7 +200,21 @@ export interface CylinderCollider {
   readonly radius: number;
 }
 
-export type InteractableKind = 'npc' | 'parcel' | 'delivery_door';
+export type InteractableKind =
+  | 'npc'
+  | 'parcel'
+  | 'delivery_door'
+  | 'wrong_delivery_door'
+  | 'landmark'
+  | 'blackboard'
+  | 'tea_bench'
+  | 'loudspeaker'
+  | 'collectible'
+  | 'carrom_board'
+  | 'football_pitch'
+  | 'festival_lamp'
+  | 'mic_check'
+  | 'shop';
 
 export interface InteractableInfo {
   readonly id: string;
@@ -73,16 +222,83 @@ export interface InteractableInfo {
   readonly label: string;
   readonly position: Vec3Tuple;
   readonly radius: number;
+  readonly npcId?: string;
+  readonly collectibleId?: string;
+  readonly shopId?: ShopId;
+  readonly inspectionMessage?: string;
+}
+
+export type KavalaTitleId =
+  | 'parambu_messi'
+  | 'kavala_detective'
+  | 'current_kambi'
+  | 'parcel_king'
+  | 'chaya_champion'
+  | 'panchayat_problem_solver';
+
+export interface KavalaTitleDef {
+  readonly id: KavalaTitleId;
+  readonly label: string;
+  readonly malayalamSubtitle: string;
+  readonly requirementText: string;
+}
+
+export interface ReputationChangePopup {
+  readonly id: number;
+  readonly respectDelta: number;
+  readonly fameDelta: number;
+  readonly gossipDelta: number;
+  readonly label: string;
+}
+
+export interface TownZone {
+  readonly id: string;
+  readonly name: string;
+  readonly malayalamName: string;
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+}
+
+export interface SlipperyMossZone {
+  readonly id: string;
+  readonly position: Vec3Tuple;
+  readonly radius: number;
+}
+
+export interface RumorHeadline {
+  readonly id: string;
+  readonly malayalamHeadline: string;
+  readonly englishHeadline: string;
+  readonly sourceEvent: string;
+}
+
+export type ClueCategory = 'shortcut' | 'collectible' | 'mission' | 'lost_item' | 'event';
+
+export interface EavesdropConversation {
+  readonly id: string;
+  readonly speakers: string;
+  readonly malayalamText: string;
+  readonly englishSubtitle: string;
+  readonly clueId: string;
+  readonly clueTitle: string;
+  readonly clueDetail: string;
+  readonly clueCategory: ClueCategory;
+}
+
+export interface WorldCollectibleDef {
+  readonly id: InventoryItemId;
+  readonly name: string;
+  readonly description: string;
+  readonly position: Vec3Tuple;
+  readonly rewardMoney: number;
+  readonly rewardReputation: number;
+  readonly requiredClueId: string;
 }
 
 export interface GameNotification {
   readonly id: number;
   readonly text: string;
   readonly tone: 'info' | 'success' | 'comedy';
-}
-
-export interface PlayerSnapshot {
-  readonly position: Vec3Tuple;
-  readonly isSprinting: boolean;
-  readonly isGrounded: boolean;
 }

@@ -1,16 +1,35 @@
+import { KAVALA_TITLES } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
+import { isEventActive } from '../../systems/eventManager';
+import type { WeatherMode } from '../../types/game';
+
+const WEATHER_OPTIONS: readonly { readonly id: WeatherMode; readonly label: string }[] = [
+  { id: 'clear', label: '🌤 Clear' },
+  { id: 'light_rain', label: '🌦 Light Rain' },
+  { id: 'heavy_rain', label: '⛈ Monsoon' },
+];
 
 export function PauseMenu() {
   const {
     state,
     setPaused,
     setTimeOfDay,
+    setWeather,
     setMouseSensitivity,
+    setActiveTitle,
+    setShowTitleAbovePlayer,
+    triggerEventDebug,
+    stopEventDebug,
+    toggleAutoEvents,
+    triggerCrowAttack,
     resetPlayerPosition,
     resetMission,
   } = useGameStore();
 
   if (!state.isPaused) return null;
+
+  const isPowerCutActive = isEventActive(state.eventManager, 'power_cut');
+  const isBusActive = isEventActive(state.eventManager, 'ksrtc_bus');
 
   return (
     <div
@@ -31,15 +50,17 @@ export function PauseMenu() {
         aria-label="Pause Menu"
         style={{
           width: '100%',
-          maxWidth: 440,
+          maxWidth: 480,
+          maxHeight: '90vh',
+          overflowY: 'auto',
           background: 'rgba(17, 27, 21, 0.96)',
           border: '1px solid var(--panel-border)',
           borderRadius: 18,
-          padding: 24,
+          padding: 22,
           boxShadow: '0 24px 60px rgba(0,0,0,0.6)',
           display: 'flex',
           flexDirection: 'column',
-          gap: 16,
+          gap: 12,
         }}
       >
         <div>
@@ -50,7 +71,7 @@ export function PauseMenu() {
             PAUSED
           </div>
           <h2 style={{ fontSize: 22, fontWeight: 800, marginTop: 2 }}>
-            KERALAM.EXE — The Last Local
+            KERALAM.EXE — Kavala Town
           </h2>
         </div>
 
@@ -67,8 +88,82 @@ export function PauseMenu() {
             fontWeight: 700,
           }}
         >
-          Resume Village Walk
+          Resume Town Walk
         </button>
+
+        {/* Kavala Titles Selector */}
+        <div
+          style={{
+            background: 'rgba(255,255,255,0.04)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: 12,
+            padding: 12,
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 8,
+            }}
+          >
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              Kavala Titles ({state.unlockedTitleIds.length}/{KAVALA_TITLES.length})
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowTitleAbovePlayer(!state.showTitleAbovePlayer)}
+              style={{
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.16)',
+                color: 'var(--text-main)',
+                borderRadius: 6,
+                padding: '3px 8px',
+                fontSize: 11,
+              }}
+            >
+              Overhead Badge: {state.showTitleAbovePlayer ? 'ON' : 'OFF'}
+            </button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+            {KAVALA_TITLES.map((title) => {
+              const unlocked = state.unlockedTitleIds.includes(title.id);
+              const selected = state.activeTitleId === title.id;
+              return (
+                <button
+                  key={title.id}
+                  type="button"
+                  disabled={!unlocked}
+                  title={title.requirementText}
+                  onClick={() => setActiveTitle(selected ? null : title.id)}
+                  style={{
+                    padding: '6px 8px',
+                    borderRadius: 8,
+                    textAlign: 'left',
+                    border: selected
+                      ? '1px solid var(--accent-gold)'
+                      : '1px solid rgba(255,255,255,0.12)',
+                    background: selected
+                      ? 'rgba(245, 185, 66, 0.2)'
+                      : unlocked
+                        ? 'rgba(72, 199, 116, 0.1)'
+                        : 'rgba(255,255,255,0.02)',
+                    color: unlocked ? 'var(--text-main)' : 'rgba(255,255,255,0.35)',
+                    fontSize: 12,
+                    cursor: unlocked ? 'pointer' : 'not-allowed',
+                  }}
+                >
+                  <div style={{ fontWeight: 700 }}>
+                    {unlocked ? '★ ' : '🔒 '}
+                    {title.label}
+                  </div>
+                  <div style={{ fontSize: 10, opacity: 0.78 }}>{title.requirementText}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Lighting Preset */}
         <div
@@ -80,14 +175,14 @@ export function PauseMenu() {
           }}
         >
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>
-            Lighting / Time of Day
+            Lighting / Time of Day [T]
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
             <button
               type="button"
               onClick={() => setTimeOfDay('day')}
               style={{
-                padding: '8px 10px',
+                padding: '8px 6px',
                 borderRadius: 8,
                 border:
                   state.timeOfDay === 'day'
@@ -96,17 +191,17 @@ export function PauseMenu() {
                 background:
                   state.timeOfDay === 'day' ? 'rgba(245, 185, 66, 0.2)' : 'transparent',
                 color: 'var(--text-main)',
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: 600,
               }}
             >
-              ☀ Kerala Morning
+              ☀ Morning
             </button>
             <button
               type="button"
               onClick={() => setTimeOfDay('evening')}
               style={{
-                padding: '8px 10px',
+                padding: '8px 6px',
                 borderRadius: 8,
                 border:
                   state.timeOfDay === 'evening'
@@ -115,13 +210,162 @@ export function PauseMenu() {
                 background:
                   state.timeOfDay === 'evening' ? 'rgba(245, 185, 66, 0.2)' : 'transparent',
                 color: 'var(--text-main)',
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: 600,
               }}
             >
-              🌇 Golden Evening
+              🌇 Evening
+            </button>
+            <button
+              type="button"
+              onClick={() => setTimeOfDay('night')}
+              style={{
+                padding: '8px 6px',
+                borderRadius: 8,
+                border:
+                  state.timeOfDay === 'night'
+                    ? '1px solid var(--accent-gold)'
+                    : '1px solid rgba(255,255,255,0.14)',
+                background:
+                  state.timeOfDay === 'night' ? 'rgba(245, 185, 66, 0.2)' : 'transparent',
+                color: 'var(--text-main)',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              🌙 Night
             </button>
           </div>
+        </div>
+
+        {/* Weather Preset */}
+        <div
+          style={{
+            background: 'rgba(255,255,255,0.04)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: 12,
+            padding: 12,
+          }}
+        >
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>
+            Kerala Weather [R]
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+            {WEATHER_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setWeather(opt.id)}
+                style={{
+                  padding: '8px 6px',
+                  borderRadius: 8,
+                  border:
+                    state.weather === opt.id
+                      ? '1px solid var(--accent-gold)'
+                      : '1px solid rgba(255,255,255,0.14)',
+                  background:
+                    state.weather === opt.id ? 'rgba(245, 185, 66, 0.2)' : 'transparent',
+                  color: 'var(--text-main)',
+                  fontSize: 12,
+                  fontWeight: 600,
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Environmental Events (Debug Triggers) */}
+        <div
+          style={{
+            background: 'rgba(255,255,255,0.04)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: 12,
+            padding: 12,
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 8,
+            }}
+          >
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              Environmental Events (Debug)
+            </span>
+            <button
+              type="button"
+              onClick={toggleAutoEvents}
+              style={{
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.16)',
+                color: 'var(--text-main)',
+                borderRadius: 6,
+                padding: '3px 8px',
+                fontSize: 11,
+              }}
+            >
+              Auto-Events: {state.eventManager.autoEventsEnabled ? 'ON' : 'OFF'}
+            </button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <button
+              type="button"
+              onClick={() => triggerEventDebug('ksrtc_bus')}
+              style={{
+                padding: '8px 10px',
+                borderRadius: 8,
+                border: '1px solid rgba(245, 185, 66, 0.38)',
+                background: isBusActive ? 'rgba(184, 34, 30, 0.3)' : 'rgba(255,255,255,0.05)',
+                color: 'var(--text-main)',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              {isBusActive ? '🚌 Restart KSRTC Bus' : '🚌 Trigger KSRTC Bus'}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                isPowerCutActive
+                  ? stopEventDebug('power_cut')
+                  : triggerEventDebug('power_cut')
+              }
+              style={{
+                padding: '8px 10px',
+                borderRadius: 8,
+                border: '1px solid rgba(255, 157, 59, 0.45)',
+                background: isPowerCutActive
+                  ? 'rgba(72, 199, 116, 0.22)'
+                  : 'rgba(255, 157, 59, 0.16)',
+                color: 'var(--text-main)',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              {isPowerCutActive ? '💡 Restore Electricity' : '⚡ Trigger Power Cut'}
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => triggerCrowAttack(true)}
+            style={{
+              marginTop: 8,
+              width: '100%',
+              padding: '8px 10px',
+              borderRadius: 8,
+              border: '1px solid rgba(196, 181, 253, 0.4)',
+              background: 'rgba(139, 92, 246, 0.16)',
+              color: 'var(--text-main)',
+              fontSize: 12,
+              fontWeight: 600,
+            }}
+          >
+            🐦 Trigger Crow Swoop (Snack Defense Test)
+          </button>
         </div>
 
         {/* Mouse Sensitivity */}
@@ -202,8 +446,8 @@ export function PauseMenu() {
           }}
         >
           Controls: <strong>WASD</strong> Move · <strong>Shift</strong> Sprint ·{' '}
-          <strong>Space</strong> Jump · <strong>Mouse</strong> Orbit Camera · <strong>E</strong>{' '}
-          Interact · <strong>T</strong> Day/Evening
+          <strong>Space</strong> Jump · <strong>Mouse</strong> Orbit · <strong>E</strong> Interact
+          · <strong>T</strong> Lighting · <strong>R</strong> Rain
         </div>
       </div>
     </div>

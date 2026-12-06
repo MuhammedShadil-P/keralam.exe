@@ -1,91 +1,275 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { KUNJUETTAN_POS } from '../../data/worldData';
+import { NPCS } from '../../data/npcs';
 import { useGameStore } from '../../state/gameStore';
+import { isEventActive } from '../../systems/eventManager';
+import { LIVE_NPC_POSITIONS } from '../../systems/npcPositions';
+import { getGroundHeight } from '../../systems/terrain';
+import type { NpcDefinition } from '../../types/game';
 
-export function NpcCharacter() {
+const FLASHLIGHT_NPC_IDS = new Set([
+  'kunjuettan',
+  'npc_saji',
+  'npc_kuttappan',
+  'npc_meera',
+  'npc_appu',
+]);
+
+function shortestAngleLerp(current: number, target: number, alpha: number): number {
+  let diff = (target - current) % (Math.PI * 2);
+  if (diff > Math.PI) diff -= Math.PI * 2;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return current + diff * alpha;
+}
+
+function NpcAgent({ npc }: { readonly npc: NpcDefinition }) {
   const { state } = useGameStore();
-  const groupRef = useRef<THREE.Group>(null);
+  const rootRef = useRef<THREE.Group>(null);
+  const leftLegRef = useRef<THREE.Mesh>(null);
+  const rightLegRef = useRef<THREE.Mesh>(null);
+  const leftArmRef = useRef<THREE.Mesh>(null);
+  const rightArmRef = useRef<THREE.Mesh>(null);
   const badgeRef = useRef<THREE.Mesh>(null);
 
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-    if (groupRef.current) {
-      groupRef.current.position.y = Math.sin(t * 2.2) * 0.025;
+  const initialPos = npc.dayRoute[0] ?? [0, 0, 0];
+  const posRef = useRef({ x: initialPos[0], y: initialPos[1], z: initialPos[2] });
+  const yawRef = useRef(0);
+  const waypointIdxRef = useRef(npc.dayRoute.length > 1 ? 1 : 0);
+  const waitTimerRef = useRef(1.5);
+  const walkPhaseRef = useRef(0);
+
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  useFrame(({ clock }, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    const current = stateRef.current;
+    const isTalkingToMe = current.activeNpcId === npc.id && current.activeDialogueNodeId !== null;
+    const isFrozen = current.isPaused || isTalkingToMe;
+
+    let isMoving = false;
+
+    if (!isFrozen) {
+      let targetX = posRef.current.x;
+      let targetZ = posRef.current.z;
+
+      if (current.timeOfDay === 'day') {
+        const wp = npc.dayRoute[waypointIdxRef.current] ?? initialPos;
+        targetX = wp[0];
+        targetZ = wp[2];
+      } else if (current.timeOfDay === 'evening') {
+        targetX = npc.eveningSpot[0];
+        targetZ = npc.eveningSpot[2];
+      } else {
+        targetX = npc.nightSpot[0];
+        targetZ = npc.nightSpot[2];
+      }
+
+      const dx = targetX - posRef.current.x;
+      const dz = targetZ - posRef.current.z;
+      const dist = Math.hypot(dx, dz);
+
+      if (dist > 0.25) {
+        if (current.timeOfDay === 'day' && waitTimerRef.current > 0) {
+          waitTimerRef.current = Math.max(0, waitTimerRef.current - dt);
+        } else {
+          isMoving = true;
+          const step = Math.min(dist, npc.walkSpeed * dt);
+          posRef.current.x += (dx / dist) * step;
+          posRef.current.z += (dz / dist) * step;
+          const desiredYaw = Math.atan2(dx, dz);
+          yawRef.current = shortestAngleLerp(yawRef.current, desiredYaw, Math.min(1, dt * 8));
+        }
+      } else if (current.timeOfDay === 'day' && npc.dayRoute.length > 1) {
+        waypointIdxRef.current = (waypointIdxRef.current + 1) % npc.dayRoute.length;
+        waitTimerRef.current = 3.2;
+      }
     }
+
+    posRef.current.y = getGroundHeight(posRef.current.x, posRef.current.z);
+    LIVE_NPC_POSITIONS.set(npc.id, {
+      x: posRef.current.x,
+      y: posRef.current.y,
+      z: posRef.current.z,
+    });
+
+    if (rootRef.current) {
+      const bob = isMoving ? Math.abs(Math.sin(walkPhaseRef.current)) * 0.04 : Math.sin(clock.getElapsedTime() * 2) * 0.015;
+      rootRef.current.position.set(posRef.current.x, posRef.current.y + bob, posRef.current.z);
+      rootRef.current.rotation.y = yawRef.current;
+    }
+
+    if (isMoving) {
+      walkPhaseRef.current += dt * 7.5;
+    } else {
+      walkPhaseRef.current = 0;
+    }
+    const swing = isMoving ? Math.sin(walkPhaseRef.current) * 0.45 : 0;
+
+    if (leftLegRef.current && rightLegRef.current) {
+      leftLegRef.current.rotation.x = swing;
+      rightLegRef.current.rotation.x = -swing;
+    }
+    if (leftArmRef.current && rightArmRef.current) {
+      leftArmRef.current.rotation.x = -swing * 0.7;
+      rightArmRef.current.rotation.x = swing * 0.7;
+    }
+
     if (badgeRef.current) {
-      badgeRef.current.position.y = 2.25 + Math.sin(t * 3.2) * 0.08;
-      badgeRef.current.rotation.y = t * 1.4;
+      badgeRef.current.position.y = 2.25 + Math.sin(clock.getElapsedTime() * 3.0) * 0.07;
+      badgeRef.current.rotation.y = clock.getElapsedTime() * 1.4;
     }
   });
 
-  const isQuestWaiting = state.missionStage === 'not_started';
-  const isCompleted = state.missionStage === 'completed';
-  const badgeColor = isQuestWaiting ? '#f5b942' : isCompleted ? '#48c774' : '#7ec8e3';
+  const { appearance } = npc;
+  const isMissionNpc =
+    (npc.id === 'kunjuettan' && state.missionStage === 'not_started') ||
+    (npc.id === 'npc_saraswathi' && state.missionStage === 'deliver_parcel');
+  const badgeColor = isMissionNpc ? '#f5b942' : '#7ec8e3';
+  const isPowerCut = isEventActive(state.eventManager, 'power_cut');
+  const usePhoneFlashlight = isPowerCut && FLASHLIGHT_NPC_IDS.has(npc.id);
 
   return (
-    <group position={[KUNJUETTAN_POS[0], KUNJUETTAN_POS[1], KUNJUETTAN_POS[2]]}>
-      <group ref={groupRef}>
-        {/* White Kerala Mundu */}
-        <mesh position={[0, 0.48, 0]} castShadow>
-          <cylinderGeometry args={[0.25, 0.28, 0.88, 12]} />
-          <meshStandardMaterial color="#f5f2e8" roughness={0.85} />
-        </mesh>
-        {/* Gold kasavu border on mundu */}
-        <mesh position={[0, 0.12, 0]}>
-          <cylinderGeometry args={[0.278, 0.282, 0.1, 12]} />
-          <meshStandardMaterial color="#d4a23d" roughness={0.6} />
-        </mesh>
+    <group ref={rootRef} position={[initialPos[0], initialPos[1], initialPos[2]]}>
+      {/* Lower body: Mundu, Sari, or Pants */}
+      {appearance.lowerStyle === 'pants' ? (
+        <>
+          <mesh ref={leftLegRef} position={[-0.12, 0.42, 0]} castShadow>
+            <boxGeometry args={[0.16, 0.78, 0.17]} />
+            <meshStandardMaterial color={appearance.lowerColor} roughness={0.85} />
+          </mesh>
+          <mesh ref={rightLegRef} position={[0.12, 0.42, 0]} castShadow>
+            <boxGeometry args={[0.16, 0.78, 0.17]} />
+            <meshStandardMaterial color={appearance.lowerColor} roughness={0.85} />
+          </mesh>
+        </>
+      ) : (
+        <>
+          <mesh position={[0, 0.48, 0]} castShadow>
+            <cylinderGeometry args={[0.25, 0.28, 0.88, 12]} />
+            <meshStandardMaterial color={appearance.lowerColor} roughness={0.85} />
+          </mesh>
+          {appearance.kasavuColor && (
+            <mesh position={[0, 0.12, 0]}>
+              <cylinderGeometry args={[0.278, 0.282, 0.1, 12]} />
+              <meshStandardMaterial color={appearance.kasavuColor} roughness={0.6} />
+            </mesh>
+          )}
+          <mesh ref={leftLegRef} position={[-0.1, 0.12, 0]}>
+            <boxGeometry args={[0.12, 0.16, 0.18]} />
+            <meshStandardMaterial color={appearance.skinColor} roughness={0.8} />
+          </mesh>
+          <mesh ref={rightLegRef} position={[0.1, 0.12, 0]}>
+            <boxGeometry args={[0.12, 0.16, 0.18]} />
+            <meshStandardMaterial color={appearance.skinColor} roughness={0.8} />
+          </mesh>
+        </>
+      )}
 
-        {/* Shirt torso */}
-        <mesh position={[0, 1.15, 0]} castShadow>
-          <boxGeometry args={[0.52, 0.58, 0.32]} />
-          <meshStandardMaterial color="#4e8a7c" roughness={0.8} />
-        </mesh>
+      {/* Torso */}
+      <mesh position={[0, 1.15, 0]} castShadow>
+        <boxGeometry args={[0.5, 0.58, 0.3]} />
+        <meshStandardMaterial color={appearance.shirtColor} roughness={0.8} />
+      </mesh>
 
-        {/* Draped Thorthu (shoulder towel) */}
+      {/* Optional Thorthu shoulder towel */}
+      {appearance.thorthuColor && (
         <mesh position={[-0.19, 1.18, 0.02]} castShadow>
-          <boxGeometry args={[0.14, 0.62, 0.36]} />
-          <meshStandardMaterial color="#faf7ee" roughness={0.85} />
+          <boxGeometry args={[0.13, 0.6, 0.34]} />
+          <meshStandardMaterial color={appearance.thorthuColor} roughness={0.85} />
         </mesh>
+      )}
 
-        {/* Arms */}
-        <mesh position={[-0.33, 1.12, 0]} castShadow>
-          <boxGeometry args={[0.14, 0.52, 0.15]} />
-          <meshStandardMaterial color="#9c6644" roughness={0.75} />
-        </mesh>
-        <mesh position={[0.33, 1.12, 0]} castShadow>
-          <boxGeometry args={[0.14, 0.52, 0.15]} />
-          <meshStandardMaterial color="#9c6644" roughness={0.75} />
-        </mesh>
+      {/* Arms */}
+      <mesh ref={leftArmRef} position={[-0.32, 1.12, 0]} castShadow>
+        <boxGeometry args={[0.13, 0.5, 0.14]} />
+        <meshStandardMaterial color={appearance.skinColor} roughness={0.75} />
+      </mesh>
+      <mesh ref={rightArmRef} position={[0.32, 1.12, 0]} castShadow>
+        <boxGeometry args={[0.13, 0.5, 0.14]} />
+        <meshStandardMaterial color={appearance.skinColor} roughness={0.75} />
+      </mesh>
 
-        {/* Head */}
-        <mesh position={[0, 1.62, 0]} castShadow>
-          <sphereGeometry args={[0.21, 14, 14]} />
-          <meshStandardMaterial color="#9c6644" roughness={0.75} />
+      {/* Optional Held Prop */}
+      {appearance.prop === 'clipboard' && (
+        <mesh position={[0.34, 0.94, 0.18]} rotation={[0.4, 0, 0]} castShadow>
+          <boxGeometry args={[0.24, 0.32, 0.04]} />
+          <meshStandardMaterial color="#8c6239" roughness={0.8} />
         </mesh>
-        {/* Hair & classic mustache */}
-        <mesh position={[0, 1.74, -0.03]} castShadow>
-          <sphereGeometry args={[0.205, 12, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-          <meshStandardMaterial color="#2a2a2e" roughness={0.9} />
+      )}
+      {appearance.prop === 'book' && (
+        <mesh position={[-0.34, 0.94, 0.16]} rotation={[0.25, 0, 0]} castShadow>
+          <boxGeometry args={[0.22, 0.28, 0.06]} />
+          <meshStandardMaterial color="#2f6690" roughness={0.75} />
         </mesh>
+      )}
+      {appearance.prop === 'tea_glass' && (
+        <mesh position={[0.32, 0.92, 0.16]} castShadow>
+          <cylinderGeometry args={[0.06, 0.05, 0.14, 8]} />
+          <meshStandardMaterial color="#d98e3b" roughness={0.35} />
+        </mesh>
+      )}
+      {appearance.prop === 'football' && (
+        <mesh position={[0.34, 0.9, 0.16]} castShadow>
+          <sphereGeometry args={[0.15, 10, 10]} />
+          <meshStandardMaterial color="#f5f5ef" roughness={0.5} />
+        </mesh>
+      )}
+
+      {/* Handheld Phone Flashlight during Evening Power Cut */}
+      {isPowerCut && (
+        <group position={[-0.33, 1.04, 0.24]}>
+          <mesh rotation={[0.5, 0, 0]}>
+            <boxGeometry args={[0.08, 0.14, 0.025]} />
+            <meshStandardMaterial
+              color="#d8f3ff"
+              emissive="#cceeff"
+              emissiveIntensity={2.6}
+            />
+          </mesh>
+          {usePhoneFlashlight && (
+            <pointLight position={[0, 0.05, 0.45]} color="#d8f0ff" intensity={1.6} distance={7.5} />
+          )}
+        </group>
+      )}
+
+      {/* Head, Hair & Mustache */}
+      <mesh position={[0, 1.62, 0]} castShadow>
+        <sphereGeometry args={[0.2, 12, 12]} />
+        <meshStandardMaterial color={appearance.skinColor} roughness={0.75} />
+      </mesh>
+      <mesh position={[0, 1.73, -0.02]} castShadow>
+        <sphereGeometry args={[0.198, 10, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+        <meshStandardMaterial color={appearance.hairColor} roughness={0.9} />
+      </mesh>
+      {appearance.hasMustache && (
         <mesh position={[0, 1.56, 0.19]}>
-          <boxGeometry args={[0.16, 0.04, 0.05]} />
-          <meshStandardMaterial color="#252528" roughness={0.9} />
+          <boxGeometry args={[0.15, 0.04, 0.04]} />
+          <meshStandardMaterial color={appearance.hairColor} roughness={0.9} />
         </mesh>
-      </group>
+      )}
 
-      {/* Floating quest status diamond */}
+      {/* Quest or Conversation Badge */}
       <mesh ref={badgeRef} position={[0, 2.25, 0]}>
-        <octahedronGeometry args={[0.16, 0]} />
+        <octahedronGeometry args={[isMissionNpc ? 0.16 : 0.11, 0]} />
         <meshStandardMaterial
           color={badgeColor}
           emissive={badgeColor}
-          emissiveIntensity={0.65}
+          emissiveIntensity={isMissionNpc ? 0.75 : 0.35}
           roughness={0.3}
         />
       </mesh>
+    </group>
+  );
+}
+
+export function NpcCharacter() {
+  return (
+    <group>
+      {NPCS.map((npc) => (
+        <NpcAgent key={npc.id} npc={npc} />
+      ))}
     </group>
   );
 }

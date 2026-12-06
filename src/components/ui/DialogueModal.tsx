@@ -1,10 +1,27 @@
 import { useEffect } from 'react';
 import { DIALOGUE_NODES } from '../../data/dialogue';
 import { useGameStore } from '../../state/gameStore';
+import { getVisibleChoices } from '../../systems/dialogueEngine';
 
 export function DialogueModal() {
   const { state, selectDialogueChoice, closeDialogue } = useGameStore();
   const node = state.activeDialogueNodeId ? DIALOGUE_NODES[state.activeDialogueNodeId] : undefined;
+
+  const visibleChoices = node
+    ? getVisibleChoices(node, {
+        missionStage: state.missionStage,
+        damageControlStage: state.damageControlStage,
+        weather: state.weather,
+        timeOfDay: state.timeOfDay,
+        reputation: state.reputation,
+        fame: state.fame,
+        gossip: state.gossip,
+        isPlayerWet: state.playerWetSeconds > 0,
+        isPowerCutActive: (state.eventManager.activeEvents.power_cut ?? 0) > 0,
+        talkCount: state.activeNpcId ? (state.npcTalkCounts[state.activeNpcId] ?? 0) : 0,
+        lastEntryId: state.activeNpcId ? state.lastNpcEntryIds[state.activeNpcId] : undefined,
+      })
+    : [];
 
   useEffect(() => {
     if (!node) return;
@@ -15,7 +32,7 @@ export function DialogueModal() {
         return;
       }
       if (e.code === 'Enter' || e.code === 'Space') {
-        if (node.choices.length === 1) {
+        if (visibleChoices.length === 1) {
           e.preventDefault();
           selectDialogueChoice(0);
         }
@@ -24,7 +41,7 @@ export function DialogueModal() {
       const match = /^Digit([1-9])$/.exec(e.code);
       if (match?.[1]) {
         const index = Number(match[1]) - 1;
-        if (index < node.choices.length) {
+        if (index < visibleChoices.length) {
           e.preventDefault();
           selectDialogueChoice(index);
         }
@@ -33,7 +50,7 @@ export function DialogueModal() {
 
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [node, selectDialogueChoice, closeDialogue]);
+  }, [node, visibleChoices.length, selectDialogueChoice, closeDialogue]);
 
   if (!node) return null;
 
@@ -42,7 +59,7 @@ export function DialogueModal() {
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(6, 10, 8, 0.45)',
+        background: 'rgba(6, 10, 8, 0.48)',
         display: 'flex',
         alignItems: 'flex-end',
         justifyContent: 'center',
@@ -55,7 +72,7 @@ export function DialogueModal() {
         aria-label={`Dialogue with ${node.speaker}`}
         style={{
           width: '100%',
-          maxWidth: 680,
+          maxWidth: 700,
           background: 'rgba(16, 26, 20, 0.96)',
           border: '1px solid var(--panel-border)',
           borderRadius: 16,
@@ -69,7 +86,7 @@ export function DialogueModal() {
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'baseline',
-            marginBottom: 10,
+            marginBottom: 12,
             gap: 12,
           }}
         >
@@ -95,19 +112,35 @@ export function DialogueModal() {
           </button>
         </div>
 
+        {/* Malayalam Dialogue Line */}
         <p
           style={{
-            fontSize: 16,
+            fontSize: 17,
+            fontWeight: 600,
             lineHeight: 1.55,
-            color: 'var(--text-main)',
+            color: '#fff6de',
+            marginBottom: 8,
+          }}
+        >
+          “{node.malayalamText}”
+        </p>
+
+        {/* English Subtitle */}
+        <p
+          style={{
+            fontSize: 14,
+            lineHeight: 1.5,
+            color: '#b8cbbd',
+            paddingLeft: 10,
+            borderLeft: '2px solid rgba(245, 185, 66, 0.55)',
             marginBottom: 18,
           }}
         >
-          “{node.text}”
+          {node.englishSubtitle}
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {node.choices.map((choice, idx) => (
+          {visibleChoices.map((choice, idx) => (
             <button
               key={`${node.id}_choice_${idx}`}
               type="button"

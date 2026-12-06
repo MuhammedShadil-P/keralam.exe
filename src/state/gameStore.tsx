@@ -6,69 +6,289 @@ import {
   useReducer,
   type ReactNode,
 } from 'react';
-import { DIALOGUE_ENTRY_POINTS, DIALOGUE_NODES } from '../data/dialogue';
+import { DIALOGUE_NODES } from '../data/dialogue';
 import { FIRST_MISSION } from '../data/missions';
+import { NPC_MAP } from '../data/npcs';
+import { EAVESDROP_CONVERSATIONS, WORLD_COLLECTIBLES } from '../data/rumors';
+import { evaluateUnlockedTitles, KAVALA_TITLE_MAP } from '../data/titles';
+import {
+  DEFAULT_EQUIPPED_COSMETICS,
+  makeInventoryItem,
+  SHOP_CATALOG,
+} from '../data/items';
+import { BOX_COLLIDERS, CYLINDER_COLLIDERS, VILLAGE_HALF_SIZE } from '../data/worldData';
+import {
+  playBusHornSound,
+  playCrowSound,
+  playParcelSound,
+  playPowerCutSound,
+  playPuddleSplashSound,
+} from '../systems/audio';
+import { resolvePlayerMovement } from '../systems/collision';
+import {
+  addItemToInventory,
+  applyShopPurchase,
+  consumeItemFromInventory,
+  CREDIT_AUDIT_INTERVAL_SECONDS,
+  createInitialWallet,
+  recordEarnings,
+  repayCreditAmount,
+} from '../systems/economy';
+import { LIVE_PLAYER_POS } from '../systems/playerPosition';
+import { getGroundHeight } from '../systems/terrain';
+import {
+  getVisibleChoices,
+  selectConversationEntry,
+  type DialogueContext,
+} from '../systems/dialogueEngine';
+import {
+  advanceEventManager,
+  createInitialEventManagerState,
+  ENVIRONMENTAL_EVENTS,
+  isEventActive,
+  stopEventManually,
+  triggerEventManually,
+  type EnvironmentalEventId,
+  type EventManagerState,
+} from '../systems/eventManager';
+import {
+  applyReputationEvent,
+  type ReputationEventId,
+} from '../systems/reputation';
+import { generateMorningHeadlines } from '../systems/rumorEngine';
 import type {
+  DamageControlStage,
   DialogueAction,
+  EavesdropConversation,
+  EquippedCosmetics,
   GameNotification,
   InteractableInfo,
   InventoryItem,
+  InventoryItemId,
+  KavalaTitleId,
   MissionStage,
+  PattupettiWallet,
+  ReputationChangePopup,
+  RumorHeadline,
+  ShopId,
   TimeOfDay,
+  Vec3Tuple,
+  WeatherMode,
 } from '../types/game';
+
+export const GOSSIP_RUMOR_THRESHOLD = 35;
+export const CHAYA_PRICE = 12;
+export const KATTAN_PRICE = 10;
+export const SNACK_PARCEL_PRICE = 15;
 
 export interface CentralGameState {
   readonly money: number;
   readonly reputation: number;
+  readonly fame: number;
+  readonly gossip: number;
+  readonly unlockedTitleIds: readonly KavalaTitleId[];
+  readonly activeTitleId: KavalaTitleId | null;
+  readonly showTitleAbovePlayer: boolean;
+  readonly reputationPopups: readonly ReputationChangePopup[];
+  readonly nextPopupId: number;
+  readonly dayNumber: number;
   readonly inventory: readonly InventoryItem[];
   readonly missionStage: MissionStage;
+  readonly damageControlStage: DamageControlStage;
+  readonly droppedParcelPosition: Vec3Tuple | null;
+  readonly hasDroppedParcelInRain: boolean;
+  readonly unpaidTeaCount: number;
+  readonly teaPurchasedCount: number;
+  readonly footballGoalsScored: number;
+  readonly carromWins: number;
+  readonly festivalTasksCompleted: number;
+  readonly morningHeadlines: readonly RumorHeadline[];
+  readonly discoveredClueIds: readonly string[];
+  readonly collectedItemIds: readonly string[];
+  readonly eavesdropCount: number;
+  readonly lastEavesdrop: EavesdropConversation | null;
+  readonly isBlackboardOpen: boolean;
+  readonly isSittingAtBench: boolean;
+  readonly eventManager: EventManagerState;
+  readonly playerWetSeconds: number;
   readonly activeDialogueNodeId: string | null;
+  readonly activeNpcId: string | null;
+  readonly npcTalkCounts: Readonly<Record<string, number>>;
+  readonly lastNpcEntryIds: Readonly<Record<string, string>>;
   readonly isPaused: boolean;
   readonly isPointerLocked: boolean;
   readonly timeOfDay: TimeOfDay;
+  readonly weather: WeatherMode;
+  readonly currentZoneName: string;
   readonly mouseSensitivity: number;
   readonly nearbyInteractable: InteractableInfo | null;
   readonly notifications: readonly GameNotification[];
   readonly nextNotificationId: number;
   readonly playerResetTick: number;
+  readonly activeMiniGame: 'carrom' | 'mic_check' | null;
+  readonly crowAttackActive: boolean;
+  readonly droppedSnackPosition: Vec3Tuple | null;
+  readonly wallet: PattupettiWallet;
+  readonly creditAuditTimerSeconds: number;
+  readonly ownedCosmeticIds: readonly InventoryItemId[];
+  readonly equippedCosmeticIds: readonly InventoryItemId[];
+  readonly equippedCosmetics: EquippedCosmetics;
+  readonly isPhoneOpen: boolean;
+  readonly activePhoneTab: 'wallet' | 'inventory';
+  readonly activeShopId: ShopId | null;
 }
 
 const INITIAL_MONEY = 40;
 const INITIAL_REPUTATION = 0;
 
-const PARCEL_ITEM: InventoryItem = {
-  id: 'tea_shop_parcel',
-  name: 'Mystery Parcel',
-  description: 'Heavy brown-paper bundle tied with coir twine for Menon House.',
-  quantity: 1,
+const PARCEL_ITEM: InventoryItem = makeInventoryItem('tea_shop_parcel', 1);
+const SNACK_PARCEL_ITEM: InventoryItem = makeInventoryItem('snack_parcel', 1);
+
+const WEATHER_ORDER: readonly WeatherMode[] = ['clear', 'light_rain', 'heavy_rain'];
+const TIME_ORDER: readonly TimeOfDay[] = ['day', 'evening', 'night'];
+
+const TIME_LABELS: Readonly<Record<TimeOfDay, string>> = {
+  day: 'Morning — New Chaya Kada Blackboard Edition posted!',
+  evening: 'Golden Kerala Evening — lamps lit & townsfolk gathering.',
+  night: 'Kerala Night — townsfolk returning home or chatting at late tea.',
 };
+
+const WEATHER_LABELS: Readonly<Record<WeatherMode, string>> = {
+  clear: 'Clear Tropical Skies',
+  light_rain: 'Light Drizzle — watch out for wet moss & puddles!',
+  heavy_rain: 'Heavy Kerala Monsoon — glossy roads, puddles & slippery moss!',
+};
+
+function computeHeadlinesForState(state: {
+  readonly dayNumber: number;
+  readonly missionStage: MissionStage;
+  readonly hasDroppedParcelInRain: boolean;
+  readonly unpaidTeaCount: number;
+  readonly teaPurchasedCount: number;
+  readonly damageControlStage: DamageControlStage;
+  readonly discoveredClueIds: readonly string[];
+  readonly collectedItemIds: readonly string[];
+}): readonly RumorHeadline[] {
+  return generateMorningHeadlines(state);
+}
 
 const initialState: CentralGameState = {
   money: INITIAL_MONEY,
   reputation: INITIAL_REPUTATION,
+  fame: 0,
+  gossip: 0,
+  unlockedTitleIds: [],
+  activeTitleId: null,
+  showTitleAbovePlayer: true,
+  reputationPopups: [],
+  nextPopupId: 1,
+  dayNumber: 1,
   inventory: [],
   missionStage: 'not_started',
+  damageControlStage: 'inactive',
+  droppedParcelPosition: null,
+  hasDroppedParcelInRain: false,
+  unpaidTeaCount: 0,
+  teaPurchasedCount: 0,
+  footballGoalsScored: 0,
+  carromWins: 0,
+  festivalTasksCompleted: 0,
+  morningHeadlines: computeHeadlinesForState({
+    dayNumber: 1,
+    missionStage: 'not_started',
+    hasDroppedParcelInRain: false,
+    unpaidTeaCount: 0,
+    teaPurchasedCount: 0,
+    damageControlStage: 'inactive',
+    discoveredClueIds: [],
+    collectedItemIds: [],
+  }),
+  discoveredClueIds: [],
+  collectedItemIds: [],
+  eavesdropCount: 0,
+  lastEavesdrop: null,
+  isBlackboardOpen: false,
+  isSittingAtBench: false,
+  eventManager: createInitialEventManagerState(),
+  playerWetSeconds: 0,
   activeDialogueNodeId: null,
+  activeNpcId: null,
+  npcTalkCounts: {},
+  lastNpcEntryIds: {},
   isPaused: false,
   isPointerLocked: false,
   timeOfDay: 'day',
+  weather: 'clear',
+  currentZoneName: 'Residential Streets',
   mouseSensitivity: 1.0,
   nearbyInteractable: null,
   notifications: [],
   nextNotificationId: 1,
   playerResetTick: 0,
+  activeMiniGame: null,
+  crowAttackActive: false,
+  droppedSnackPosition: null,
+  wallet: createInitialWallet(INITIAL_MONEY),
+  creditAuditTimerSeconds: 0,
+  ownedCosmeticIds: [],
+  equippedCosmeticIds: [],
+  equippedCosmetics: DEFAULT_EQUIPPED_COSMETICS,
+  isPhoneOpen: false,
+  activePhoneTab: 'wallet',
+  activeShopId: null,
 };
 
 type GameAction =
-  | { type: 'OPEN_DIALOGUE'; nodeId: string }
+  | { type: 'OPEN_DIALOGUE'; nodeId: string; npcId?: string | null; entryId?: string }
   | { type: 'CLOSE_DIALOGUE' }
   | { type: 'APPLY_DIALOGUE_ACTION'; action: DialogueAction }
   | { type: 'PICKUP_PARCEL' }
+  | { type: 'DROP_PARCEL'; position: Vec3Tuple }
+  | { type: 'RECOVER_DROPPED_PARCEL' }
+  | { type: 'WRONG_PARCEL_DELIVERY'; houseName: string }
+  | { type: 'OPEN_BLACKBOARD' }
+  | { type: 'CLOSE_BLACKBOARD' }
+  | { type: 'SET_SITTING_BENCH'; sitting: boolean }
+  | { type: 'ORDER_TEA'; drink: 'chaya' | 'kattan'; onCredit: boolean }
+  | { type: 'PAY_CREDIT_TAB' }
+  | { type: 'COMPLETE_EAVESDROP' }
+  | { type: 'COLLECT_WORLD_ITEM'; collectibleId: string }
+  | { type: 'INSPECT_LOUDSPEAKER' }
+  | { type: 'PLAY_CARROM_MATCH' }
+  | { type: 'SCORE_FOOTBALL_GOAL' }
+  | { type: 'COMPLETE_FESTIVAL_TASK' }
+  | { type: 'OPEN_MINI_GAME'; game: 'carrom' | 'mic_check' }
+  | { type: 'CLOSE_MINI_GAME' }
+  | { type: 'COMPLETE_CARROM_MINIGAME' }
+  | { type: 'COMPLETE_MIC_CHECK_MINIGAME' }
+  | { type: 'BUY_SNACK_PARCEL' }
+  | { type: 'TRIGGER_CROW_ATTACK'; isDebug?: boolean }
+  | { type: 'RESOLVE_CROW_ATTACK'; defended: boolean }
+  | { type: 'RECOVER_DROPPED_SNACK' }
+  | { type: 'OPEN_PHONE'; tab?: 'wallet' | 'inventory' }
+  | { type: 'CLOSE_PHONE' }
+  | { type: 'SET_PHONE_TAB'; tab: 'wallet' | 'inventory' }
+  | { type: 'OPEN_SHOP'; shopId: ShopId }
+  | { type: 'CLOSE_SHOP' }
+  | { type: 'BUY_SHOP_ITEM'; itemId: InventoryItemId; useCredit: boolean }
+  | { type: 'REPAY_CREDIT'; amount: number | 'all' }
+  | { type: 'USE_INVENTORY_ITEM'; itemId: InventoryItemId }
+  | { type: 'TICK_EVENTS'; dt: number }
+  | { type: 'TRIGGER_EVENT_DEBUG'; eventId: EnvironmentalEventId }
+  | { type: 'STOP_EVENT_DEBUG'; eventId: EnvironmentalEventId }
+  | { type: 'TOGGLE_AUTO_EVENTS' }
+  | { type: 'SPLASH_PLAYER_FROM_BUS' }
+  | { type: 'SET_ACTIVE_TITLE'; titleId: KavalaTitleId | null }
+  | { type: 'SET_SHOW_TITLE_ABOVE_PLAYER'; show: boolean }
+  | { type: 'DISMISS_REPUTATION_POPUP'; id: number }
   | { type: 'SET_PAUSED'; paused: boolean }
   | { type: 'TOGGLE_PAUSED' }
   | { type: 'SET_POINTER_LOCKED'; locked: boolean }
   | { type: 'SET_TIME_OF_DAY'; timeOfDay: TimeOfDay }
   | { type: 'TOGGLE_TIME_OF_DAY' }
+  | { type: 'SET_WEATHER'; weather: WeatherMode }
+  | { type: 'CYCLE_WEATHER' }
+  | { type: 'SET_CURRENT_ZONE'; zoneName: string }
   | { type: 'SET_MOUSE_SENSITIVITY'; sensitivity: number }
   | { type: 'SET_NEARBY_INTERACTABLE'; target: InteractableInfo | null }
   | { type: 'PUSH_NOTIFICATION'; text: string; tone: GameNotification['tone'] }
@@ -90,19 +310,203 @@ function withNotification(
   };
 }
 
+function syncUnlockedTitles(state: CentralGameState): CentralGameState {
+  const evaluated = evaluateUnlockedTitles({
+    missionStage: state.missionStage,
+    damageControlStage: state.damageControlStage,
+    teaPurchasedCount: state.teaPurchasedCount,
+    unpaidTeaCount: state.unpaidTeaCount,
+    discoveredClueIds: state.discoveredClueIds,
+    footballGoalsScored: state.footballGoalsScored,
+    festivalTasksCompleted: state.festivalTasksCompleted,
+    fame: state.fame,
+  });
+
+  const newlyUnlocked = evaluated.filter((id) => !state.unlockedTitleIds.includes(id));
+  if (newlyUnlocked.length === 0) {
+    return state;
+  }
+
+  const merged = [...state.unlockedTitleIds, ...newlyUnlocked];
+  const latestTitleId = newlyUnlocked[newlyUnlocked.length - 1] ?? state.activeTitleId;
+  const titleLabel = latestTitleId ? KAVALA_TITLE_MAP[latestTitleId].label : '';
+
+  return withNotification(
+    {
+      ...state,
+      unlockedTitleIds: merged,
+      activeTitleId: latestTitleId,
+    },
+    `Title Unlocked: "${titleLabel}"!`,
+    'success',
+  );
+}
+
+function triggerReputationEvent(
+  state: CentralGameState,
+  eventId: ReputationEventId,
+): CentralGameState {
+  const res = applyReputationEvent(
+    { reputation: state.reputation, fame: state.fame, gossip: state.gossip },
+    eventId,
+  );
+
+  let nextState: CentralGameState = {
+    ...state,
+    reputation: res.stats.reputation,
+    fame: res.stats.fame,
+    gossip: res.stats.gossip,
+  };
+
+  if (
+    res.actualRespectDelta !== 0 ||
+    res.actualFameDelta !== 0 ||
+    res.actualGossipDelta !== 0
+  ) {
+    const popupId = nextState.nextPopupId;
+    nextState = {
+      ...nextState,
+      reputationPopups: [
+        ...nextState.reputationPopups.slice(-2),
+        {
+          id: popupId,
+          respectDelta: res.actualRespectDelta,
+          fameDelta: res.actualFameDelta,
+          gossipDelta: res.actualGossipDelta,
+          label: res.label,
+        },
+      ],
+      nextPopupId: popupId + 1,
+    };
+  }
+
+  if (
+    nextState.gossip >= GOSSIP_RUMOR_THRESHOLD &&
+    nextState.damageControlStage === 'inactive'
+  ) {
+    nextState = withNotification(
+      {
+        ...nextState,
+        damageControlStage: 'investigate_speaker',
+      },
+      'GOSSIP ALERT: Rumor blames YOU for breaking the Kavala Junction loudspeaker! Inspect the pole [E].',
+      'comedy',
+    );
+  }
+
+  return syncUnlockedTitles(nextState);
+}
+
+function withWallet(state: CentralGameState, nextWallet: PattupettiWallet): CentralGameState {
+  return {
+    ...state,
+    wallet: nextWallet,
+    money: nextWallet.currentMoney,
+  };
+}
+
+function computeEquippedCosmetics(ids: readonly InventoryItemId[]): EquippedCosmetics {
+  return {
+    munduColor: DEFAULT_EQUIPPED_COSMETICS.munduColor,
+    kasavuColor: ids.includes('cosmetic_royal_kasavu')
+      ? '#6d28d9'
+      : DEFAULT_EQUIPPED_COSMETICS.kasavuColor,
+    shirtColor: ids.includes('cosmetic_blue_shirt')
+      ? '#28588f'
+      : DEFAULT_EQUIPPED_COSMETICS.shirtColor,
+    thorthuColor: ids.includes('cosmetic_crimson_thorthu')
+      ? '#b82828'
+      : DEFAULT_EQUIPPED_COSMETICS.thorthuColor,
+    hasShades: ids.includes('cosmetic_aviators'),
+  };
+}
+
+function applyMorningTransition(
+  state: CentralGameState,
+  nextTime: TimeOfDay,
+): CentralGameState {
+  const isNewMorning = state.timeOfDay === 'night' && nextTime === 'day';
+  const nextDay = isNewMorning ? state.dayNumber + 1 : state.dayNumber;
+  const nextHeadlines = isNewMorning
+    ? computeHeadlinesForState({
+        ...state,
+        dayNumber: nextDay,
+      })
+    : state.morningHeadlines;
+
+  // Switching to morning ends an evening power cut cleanly
+  const eventManager =
+    nextTime === 'day' && isEventActive(state.eventManager, 'power_cut')
+      ? stopEventManually(state.eventManager, 'power_cut')
+      : state.eventManager;
+
+  const text = isNewMorning
+    ? `Day ${nextDay} Morning — Chaya Kada Blackboard updated!`
+    : TIME_LABELS[nextTime];
+
+  let next = withNotification(
+    {
+      ...state,
+      timeOfDay: nextTime,
+      dayNumber: nextDay,
+      morningHeadlines: nextHeadlines,
+      eventManager,
+    },
+    text,
+    'comedy',
+  );
+
+  if (isNewMorning && state.wallet.outstandingCredit > 0) {
+    next = triggerReputationEvent(next, 'kadam_overdue');
+  }
+
+  return next;
+}
+
+function buildDialogueContext(state: CentralGameState, npcId?: string): DialogueContext {
+  return {
+    missionStage: state.missionStage,
+    damageControlStage: state.damageControlStage,
+    weather: state.weather,
+    timeOfDay: state.timeOfDay,
+    reputation: state.reputation,
+    fame: state.fame,
+    gossip: state.gossip,
+    isPlayerWet: state.playerWetSeconds > 0,
+    isPowerCutActive: isEventActive(state.eventManager, 'power_cut'),
+    talkCount: npcId ? (state.npcTalkCounts[npcId] ?? 0) : 0,
+    lastEntryId: npcId ? state.lastNpcEntryIds[npcId] : undefined,
+  };
+}
+
 function gameReducer(state: CentralGameState, action: GameAction): CentralGameState {
   switch (action.type) {
-    case 'OPEN_DIALOGUE':
+    case 'OPEN_DIALOGUE': {
+      const npcId = action.npcId !== undefined ? action.npcId : state.activeNpcId;
+      const nextTalkCounts =
+        npcId && action.entryId
+          ? { ...state.npcTalkCounts, [npcId]: (state.npcTalkCounts[npcId] ?? 0) + 1 }
+          : state.npcTalkCounts;
+      const nextLastEntries =
+        npcId && action.entryId
+          ? { ...state.lastNpcEntryIds, [npcId]: action.entryId }
+          : state.lastNpcEntryIds;
+
       return {
         ...state,
         activeDialogueNodeId: action.nodeId,
+        activeNpcId: npcId,
+        npcTalkCounts: nextTalkCounts,
+        lastNpcEntryIds: nextLastEntries,
         isPaused: false,
       };
+    }
 
     case 'CLOSE_DIALOGUE':
       return {
         ...state,
         activeDialogueNodeId: null,
+        activeNpcId: null,
       };
 
     case 'APPLY_DIALOGUE_ACTION': {
@@ -119,18 +523,43 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
       }
 
       if (action.action === 'complete_delivery') {
-        if (state.missionStage !== 'deliver_parcel') return state;
-        return withNotification(
-          {
-            ...state,
-            missionStage: 'completed',
-            inventory: state.inventory.filter((item) => item.id !== 'tea_shop_parcel'),
-            money: state.money + FIRST_MISSION.rewardMoney,
-            reputation: state.reputation + FIRST_MISSION.rewardReputation,
-          },
-          `Delivered! +₹${FIRST_MISSION.rewardMoney} & +${FIRST_MISSION.rewardReputation} Village Respect`,
+        if (state.missionStage !== 'deliver_parcel' || state.droppedParcelPosition !== null) {
+          return state;
+        }
+        const nextWallet = recordEarnings(
+          state.wallet,
+          FIRST_MISSION.rewardMoney,
+          'Menon House Parcel Delivery',
+          state.dayNumber,
+          state.timeOfDay,
+        );
+        const completed = withNotification(
+          withWallet(
+            {
+              ...state,
+              missionStage: 'completed',
+              inventory: consumeItemFromInventory(state.inventory, 'tea_shop_parcel', 1),
+            },
+            nextWallet,
+          ),
+          `Delivered! +₹${FIRST_MISSION.rewardMoney} earned at Menon House!`,
           'success',
         );
+        return triggerReputationEvent(completed, 'parcel_delivered_clean');
+      }
+
+      if (action.action === 'complete_damage_control') {
+        if (state.damageControlStage !== 'prove_innocence') return state;
+        const cleared = withNotification(
+          {
+            ...state,
+            damageControlStage: 'completed',
+            inventory: consumeItemFromInventory(state.inventory, 'item_crow_evidence', 1),
+          },
+          'Name Cleared! Crow blamed officially — Respect restored & Gossip cooled!',
+          'success',
+        );
+        return triggerReputationEvent(cleared, 'damage_control_cleared');
       }
       return state;
     }
@@ -145,12 +574,890 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
         {
           ...state,
           missionStage: 'deliver_parcel',
+          droppedParcelPosition: null,
           inventory: nextInventory,
         },
         'Picked up Mystery Parcel! Deliver it to Menon House (SE).',
         'info',
       );
     }
+
+    case 'DROP_PARCEL': {
+      if (state.missionStage !== 'deliver_parcel') return state;
+      const hasParcel = state.inventory.some((item) => item.id === 'tea_shop_parcel');
+      if (!hasParcel) return state;
+      const dropped = withNotification(
+        {
+          ...state,
+          droppedParcelPosition: action.position,
+          hasDroppedParcelInRain: true,
+          inventory: state.inventory.filter((item) => item.id !== 'tea_shop_parcel'),
+        },
+        'Ayyo! Slipped on wet laterite moss! Pick up your dropped parcel nearby [E].',
+        'comedy',
+      );
+      return triggerReputationEvent(dropped, 'parcel_dropped_rain');
+    }
+
+    case 'RECOVER_DROPPED_PARCEL': {
+      if (state.missionStage !== 'deliver_parcel' || !state.droppedParcelPosition) return state;
+      const alreadyHasParcel = state.inventory.some((item) => item.id === 'tea_shop_parcel');
+      const nextInventory = alreadyHasParcel
+        ? state.inventory
+        : [...state.inventory, PARCEL_ITEM];
+      return withNotification(
+        {
+          ...state,
+          droppedParcelPosition: null,
+          inventory: nextInventory,
+        },
+        'Parcel recovered! Watch your madakki-kuthal sprint on wet moss!',
+        'success',
+      );
+    }
+
+    case 'WRONG_PARCEL_DELIVERY': {
+      const warned = withNotification(
+        state,
+        `Wrong house! ${action.houseName} is NOT Menon House—neighbors noticed (+Gossip)!`,
+        'comedy',
+      );
+      return triggerReputationEvent(warned, 'parcel_delivered_wrong');
+    }
+
+    case 'OPEN_BLACKBOARD':
+      return {
+        ...state,
+        isBlackboardOpen: true,
+        isPaused: false,
+      };
+
+    case 'CLOSE_BLACKBOARD':
+      return {
+        ...state,
+        isBlackboardOpen: false,
+      };
+
+    case 'SET_SITTING_BENCH':
+      return {
+        ...state,
+        isSittingAtBench: action.sitting,
+        lastEavesdrop: action.sitting ? state.lastEavesdrop : null,
+      };
+
+    case 'ORDER_TEA': {
+      const targetId: InventoryItemId =
+        action.drink === 'chaya' ? 'item_chaya' : 'item_kattan';
+      const catalogItem = SHOP_CATALOG.find((entry) => entry.id === targetId)!;
+      const purchase = applyShopPurchase(
+        state.wallet,
+        catalogItem,
+        action.onCredit,
+        state.dayNumber,
+        state.timeOfDay,
+      );
+      if (!purchase.ok) {
+        return withNotification(
+          state,
+          purchase.reason ?? 'Could not complete order.',
+          'comedy',
+        );
+      }
+
+      const nextInventory = addItemToInventory(state.inventory, catalogItem.id, 1);
+      if (action.onCredit) {
+        const credited = withNotification(
+          withWallet(
+            {
+              ...state,
+              unpaidTeaCount: state.unpaidTeaCount + 1,
+              inventory: nextInventory,
+            },
+            purchase.wallet,
+          ),
+          `Ordered ${catalogItem.name} on Kadam credit (₹${catalogItem.price} added to tab)!`,
+          'comedy',
+        );
+        return triggerReputationEvent(credited, 'tea_credit_borrowed');
+      }
+
+      const paid = withNotification(
+        withWallet(
+          {
+            ...state,
+            teaPurchasedCount: state.teaPurchasedCount + 1,
+            inventory: nextInventory,
+          },
+          purchase.wallet,
+        ),
+        `Bought ${catalogItem.name} for ₹${catalogItem.price}! Added to Inventory.`,
+        'success',
+      );
+      return triggerReputationEvent(paid, 'tea_paid');
+    }
+
+    case 'PAY_CREDIT_TAB': {
+      const repay = repayCreditAmount(
+        state.wallet,
+        'all',
+        state.dayNumber,
+        state.timeOfDay,
+      );
+      if (!repay.ok) {
+        return withNotification(
+          state,
+          repay.reason ?? 'No Kadam balance due.',
+          'info',
+        );
+      }
+      const settled = withNotification(
+        withWallet(
+          {
+            ...state,
+            teaPurchasedCount: state.teaPurchasedCount + state.unpaidTeaCount,
+            unpaidTeaCount: 0,
+            creditAuditTimerSeconds: 0,
+          },
+          repay.wallet,
+        ),
+        `Settled full ₹${repay.paidAmount} Kadam balance! Chandrettan crossed your name off the debt list.`,
+        'success',
+      );
+      return triggerReputationEvent(settled, 'tea_credit_settled');
+    }
+
+    case 'COMPLETE_EAVESDROP': {
+      const undiscovered = EAVESDROP_CONVERSATIONS.filter(
+        (conv) => !state.discoveredClueIds.includes(conv.clueId),
+      );
+      const chosen =
+        undiscovered.length > 0
+          ? undiscovered[0]!
+          : EAVESDROP_CONVERSATIONS[state.eavesdropCount % EAVESDROP_CONVERSATIONS.length]!;
+
+      const isNewClue = !state.discoveredClueIds.includes(chosen.clueId);
+      const nextClues = isNewClue
+        ? [...state.discoveredClueIds, chosen.clueId]
+        : state.discoveredClueIds;
+      const powerCutStealth = isEventActive(state.eventManager, 'power_cut');
+
+      const updated = withNotification(
+        {
+          ...state,
+          discoveredClueIds: nextClues,
+          eavesdropCount: state.eavesdropCount + 1,
+          lastEavesdrop: chosen,
+        },
+        powerCutStealth
+          ? `Stealth Power-Cut Clue: ${chosen.clueTitle} (+0 Gossip!)`
+          : isNewClue
+            ? `Clue Discovered: ${chosen.clueTitle}`
+            : `Overheard again: ${chosen.speakers}`,
+        isNewClue ? 'success' : 'info',
+      );
+      return powerCutStealth
+        ? syncUnlockedTitles(updated)
+        : triggerReputationEvent(updated, 'eavesdrop_clue');
+    }
+
+    case 'COLLECT_WORLD_ITEM': {
+      if (state.collectedItemIds.includes(action.collectibleId)) return state;
+      const def = WORLD_COLLECTIBLES.find((c) => c.id === action.collectibleId);
+      if (!def) return state;
+
+      const nextInventory = addItemToInventory(state.inventory, def.id, 1);
+      const nextWallet = recordEarnings(
+        state.wallet,
+        def.rewardMoney,
+        `Recovered ${def.name}`,
+        state.dayNumber,
+        state.timeOfDay,
+      );
+
+      const collected = withNotification(
+        withWallet(
+          {
+            ...state,
+            collectedItemIds: [...state.collectedItemIds, def.id],
+            inventory: nextInventory,
+          },
+          nextWallet,
+        ),
+        `Found ${def.name}! +₹${def.rewardMoney} reward!`,
+        'success',
+      );
+      return triggerReputationEvent(collected, 'collectible_recovered');
+    }
+
+    case 'INSPECT_LOUDSPEAKER': {
+      if (state.damageControlStage === 'investigate_speaker') {
+        const nextClues = state.discoveredClueIds.includes('clue_loudspeaker_crow')
+          ? state.discoveredClueIds
+          : [...state.discoveredClueIds, 'clue_loudspeaker_crow'];
+        return syncUnlockedTitles(
+          withNotification(
+            {
+              ...state,
+              damageControlStage: 'prove_innocence',
+              discoveredClueIds: nextClues,
+              inventory: addItemToInventory(state.inventory, 'item_crow_evidence', 1),
+            },
+            'Evidence collected: Crow feathers & snapped wire! Show Kuttappan or Kunjuettan [E].',
+            'success',
+          ),
+        );
+      }
+      if (state.damageControlStage === 'prove_innocence') {
+        return withNotification(
+          state,
+          'You already have the crow-feather evidence—talk to Kuttappan or Kunjuettan!',
+          'info',
+        );
+      }
+      if (state.damageControlStage === 'completed') {
+        return withNotification(
+          state,
+          'Kavala Panchayat Loudspeaker is fixed and crow-proofed now.',
+          'info',
+        );
+      }
+      return withNotification(
+        state,
+        'Kavala Panchayat Loudspeaker Pole — playing old Malayalam film announcements.',
+        'comedy',
+      );
+    }
+
+    case 'PLAY_CARROM_MATCH': {
+      const nextWallet = recordEarnings(
+        state.wallet,
+        25,
+        'Vayanashala Carrom Practice',
+        state.dayNumber,
+        state.timeOfDay,
+      );
+      const won = withNotification(
+        withWallet(
+          {
+            ...state,
+            carromWins: state.carromWins + 1,
+          },
+          nextWallet,
+        ),
+        'Pocketed the Red Queen in Vayanashala Carrom! (+₹25 & +18 Fame)',
+        'success',
+      );
+      return triggerReputationEvent(won, 'carrom_match_won');
+    }
+
+    case 'SCORE_FOOTBALL_GOAL': {
+      const scored = withNotification(
+        {
+          ...state,
+          footballGoalsScored: state.footballGoalsScored + 1,
+        },
+        'GOOOAL! Curled it past the Panchayat Sevens post! (+16 Fame)',
+        'success',
+      );
+      return triggerReputationEvent(scored, 'football_goal_scored');
+    }
+
+    case 'COMPLETE_FESTIVAL_TASK': {
+      const duringPowerCut = isEventActive(state.eventManager, 'power_cut');
+      const bonusCash = duringPowerCut ? 40 : 0;
+      const nextWallet =
+        bonusCash > 0
+          ? recordEarnings(
+              state.wallet,
+              bonusCash,
+              'Power-Cut Nilavilakku Bonus',
+              state.dayNumber,
+              state.timeOfDay,
+            )
+          : state.wallet;
+      const lit = withNotification(
+        withWallet(
+          {
+            ...state,
+            festivalTasksCompleted: state.festivalTasksCompleted + 1,
+          },
+          nextWallet,
+        ),
+        duringPowerCut
+          ? 'Power-Cut Hero! Lit the Utsava Nilavilakku in the blackout (+₹40 club bonus & +18 Fame)!'
+          : 'Lit the Utsava Ground Nilavilakku & tuned the Chenda drums! (+18 Fame)',
+        'success',
+      );
+      return triggerReputationEvent(lit, 'festival_task_completed');
+    }
+
+    case 'OPEN_MINI_GAME':
+      return {
+        ...state,
+        activeMiniGame: action.game,
+        isPaused: false,
+        isSittingAtBench: false,
+        isBlackboardOpen: false,
+        isPhoneOpen: false,
+        activeShopId: null,
+      };
+
+    case 'CLOSE_MINI_GAME':
+      return {
+        ...state,
+        activeMiniGame: null,
+      };
+
+    case 'COMPLETE_CARROM_MINIGAME': {
+      const nextWallet = recordEarnings(
+        state.wallet,
+        40,
+        'Vayanashala Carrom Victory',
+        state.dayNumber,
+        state.timeOfDay,
+      );
+      const won = withNotification(
+        withWallet(
+          {
+            ...state,
+            activeMiniGame: null,
+            carromWins: state.carromWins + 1,
+          },
+          nextWallet,
+        ),
+        'Won Vayanashala Carrom! Unniyettan tips his cap (+₹40 & +18 Fame).',
+        'success',
+      );
+      return triggerReputationEvent(won, 'carrom_match_won');
+    }
+
+    case 'COMPLETE_MIC_CHECK_MINIGAME': {
+      const duringPowerCut = isEventActive(state.eventManager, 'power_cut');
+      const totalPay = 35 + (duringPowerCut ? 25 : 0);
+      const nextWallet = recordEarnings(
+        state.wallet,
+        totalPay,
+        'Festival Mic Check Honorarium',
+        state.dayNumber,
+        state.timeOfDay,
+      );
+      const passed = withNotification(
+        withWallet(
+          {
+            ...state,
+            activeMiniGame: null,
+            festivalTasksCompleted: state.festivalTasksCompleted + 1,
+          },
+          nextWallet,
+        ),
+        duringPowerCut
+          ? `Generator Mic Check Hero! Crisp Kavala audio (+₹${totalPay}, +16 Fame & +8 Respect)!`
+          : `Loudspeaker Mic Check passed! Vasu is thrilled (+₹${totalPay}, +16 Fame & +8 Respect)!`,
+        'success',
+      );
+      return triggerReputationEvent(passed, 'mic_check_passed');
+    }
+
+    case 'BUY_SNACK_PARCEL': {
+      const alreadyCarrying = state.inventory.some((item) => item.id === 'snack_parcel');
+      if (alreadyCarrying) {
+        return withNotification(
+          state,
+          'You are already carrying a fresh Pazhampori & Fish Parcel!',
+          'info',
+        );
+      }
+      const snackDef = SHOP_CATALOG.find((entry) => entry.id === 'snack_parcel')!;
+      const purchase = applyShopPurchase(
+        state.wallet,
+        snackDef,
+        false,
+        state.dayNumber,
+        state.timeOfDay,
+      );
+      if (!purchase.ok) {
+        return withNotification(
+          state,
+          purchase.reason ?? `Need ₹${SNACK_PARCEL_PRICE} for Pazhampori & Fish Parcel.`,
+          'comedy',
+        );
+      }
+      return withNotification(
+        withWallet(
+          {
+            ...state,
+            droppedSnackPosition: null,
+            inventory: addItemToInventory(state.inventory, 'snack_parcel', 1),
+          },
+          purchase.wallet,
+        ),
+        `Bought Pazhampori & Fish Parcel (-₹${SNACK_PARCEL_PRICE})! Guard it from Kavala crows outside!`,
+        'success',
+      );
+    }
+
+    case 'TRIGGER_CROW_ATTACK': {
+      if (state.crowAttackActive) return state;
+      const hasSnack = state.inventory.some((item) => item.id === 'snack_parcel');
+      const hasParcel = state.inventory.some((item) => item.id === 'tea_shop_parcel');
+      if (!hasSnack && !hasParcel) {
+        if (!action.isDebug) return state;
+        return withNotification(
+          {
+            ...state,
+            isPaused: false,
+            crowAttackActive: true,
+            inventory: [...state.inventory, SNACK_PARCEL_ITEM],
+          },
+          'Kaa! A greedy crow spotted your sample Pazhampori Parcel — press [F] to shoo it!',
+          'comedy',
+        );
+      }
+      return withNotification(
+        {
+          ...state,
+          isPaused: false,
+          crowAttackActive: true,
+        },
+        'Kaa-Kaa! A Kavala crow is diving for your parcel — press [F] in the green zone!',
+        'comedy',
+      );
+    }
+
+    case 'RESOLVE_CROW_ATTACK': {
+      if (!state.crowAttackActive) return state;
+      if (action.defended) {
+        const defendedState = withNotification(
+          {
+            ...state,
+            crowAttackActive: false,
+          },
+          'Shooed Kaka away cleanly! Parcel & snacks safe (+3 Respect, +2 Fame)!',
+          'success',
+        );
+        return triggerReputationEvent(defendedState, 'crow_defended');
+      }
+
+      const safeDrop = resolvePlayerMovement(
+        LIVE_PLAYER_POS.x + 1.25,
+        LIVE_PLAYER_POS.z + 1.05,
+        0.42,
+        BOX_COLLIDERS,
+        CYLINDER_COLLIDERS,
+        VILLAGE_HALF_SIZE,
+      );
+      const dropPos: Vec3Tuple = [
+        safeDrop.x,
+        getGroundHeight(safeDrop.x, safeDrop.z) + 0.14,
+        safeDrop.z,
+      ];
+
+      const hasSnack = state.inventory.some((item) => item.id === 'snack_parcel');
+      if (hasSnack) {
+        return withNotification(
+          {
+            ...state,
+            crowAttackActive: false,
+            droppedSnackPosition: dropPos,
+            inventory: state.inventory.filter((item) => item.id !== 'snack_parcel'),
+          },
+          'Kaka knocked your Pazhampori & Fish Parcel loose! Pick it up nearby [E].',
+          'comedy',
+        );
+      }
+
+      const hasParcel =
+        state.missionStage === 'deliver_parcel' &&
+        state.inventory.some((item) => item.id === 'tea_shop_parcel');
+      if (hasParcel) {
+        return withNotification(
+          {
+            ...state,
+            crowAttackActive: false,
+            droppedParcelPosition: dropPos,
+            inventory: state.inventory.filter((item) => item.id !== 'tea_shop_parcel'),
+          },
+          'Ayyo! Crow startled you and the Mystery Parcel tumbled nearby! Recover it [E].',
+          'comedy',
+        );
+      }
+
+      return {
+        ...state,
+        crowAttackActive: false,
+      };
+    }
+
+    case 'RECOVER_DROPPED_SNACK': {
+      if (!state.droppedSnackPosition) return state;
+      const alreadyHas = state.inventory.some((item) => item.id === 'snack_parcel');
+      return withNotification(
+        {
+          ...state,
+          droppedSnackPosition: null,
+          inventory: alreadyHas ? state.inventory : [...state.inventory, SNACK_PARCEL_ITEM],
+        },
+        'Recovered your Pazhampori & Fish Parcel! Keep an eye on the sky.',
+        'success',
+      );
+    }
+
+    case 'OPEN_PHONE':
+      return {
+        ...state,
+        isPhoneOpen: true,
+        activePhoneTab: action.tab ?? state.activePhoneTab,
+        isPaused: false,
+        isBlackboardOpen: false,
+        activeShopId: null,
+      };
+
+    case 'CLOSE_PHONE':
+      return {
+        ...state,
+        isPhoneOpen: false,
+      };
+
+    case 'SET_PHONE_TAB':
+      return {
+        ...state,
+        activePhoneTab: action.tab,
+      };
+
+    case 'OPEN_SHOP':
+      return {
+        ...state,
+        activeShopId: action.shopId,
+        isPaused: false,
+        isPhoneOpen: false,
+        isBlackboardOpen: false,
+      };
+
+    case 'CLOSE_SHOP':
+      return {
+        ...state,
+        activeShopId: null,
+      };
+
+    case 'BUY_SHOP_ITEM': {
+      const catalogItem = SHOP_CATALOG.find((entry) => entry.id === action.itemId);
+      if (!catalogItem) return state;
+
+      if (catalogItem.category === 'cosmetic' && state.ownedCosmeticIds.includes(catalogItem.id)) {
+        return withNotification(
+          state,
+          `You already own ${catalogItem.name}! Equip or toggle it inside Phone Inventory [P].`,
+          'info',
+        );
+      }
+
+      const purchase = applyShopPurchase(
+        state.wallet,
+        catalogItem,
+        action.useCredit,
+        state.dayNumber,
+        state.timeOfDay,
+      );
+      if (!purchase.ok) {
+        return withNotification(
+          state,
+          purchase.reason ?? 'Insufficient balance.',
+          'comedy',
+        );
+      }
+
+      let nextInventory = addItemToInventory(state.inventory, catalogItem.id, 1);
+      let nextOwnedCosmetics = state.ownedCosmeticIds;
+      let nextEquippedCosmetics = state.equippedCosmeticIds;
+      if (catalogItem.category === 'cosmetic') {
+        nextOwnedCosmetics = [...state.ownedCosmeticIds, catalogItem.id];
+        if (!nextEquippedCosmetics.includes(catalogItem.id)) {
+          nextEquippedCosmetics = [...nextEquippedCosmetics, catalogItem.id];
+        }
+      }
+
+      const nextState = withWallet(
+        {
+          ...state,
+          inventory: nextInventory,
+          ownedCosmeticIds: nextOwnedCosmetics,
+          equippedCosmeticIds: nextEquippedCosmetics,
+          equippedCosmetics: computeEquippedCosmetics(nextEquippedCosmetics),
+          droppedSnackPosition:
+            catalogItem.id === 'snack_parcel' ? null : state.droppedSnackPosition,
+          unpaidTeaCount: action.useCredit ? state.unpaidTeaCount + 1 : state.unpaidTeaCount,
+          teaPurchasedCount:
+            !action.useCredit && (catalogItem.id === 'item_chaya' || catalogItem.id === 'item_kattan')
+              ? state.teaPurchasedCount + 1
+              : state.teaPurchasedCount,
+        },
+        purchase.wallet,
+      );
+
+      if (action.useCredit) {
+        const credited = withNotification(
+          nextState,
+          `Added ${catalogItem.name} to Kadam tab (₹${catalogItem.price} owed).`,
+          'comedy',
+        );
+        return triggerReputationEvent(credited, 'tea_credit_borrowed');
+      }
+
+      const purchased = withNotification(
+        nextState,
+        catalogItem.category === 'cosmetic'
+          ? `Purchased & equipped ${catalogItem.name} (-₹${catalogItem.price})!`
+          : `Purchased ${catalogItem.name} (-₹${catalogItem.price})! Added to Inventory.`,
+        'success',
+      );
+      return catalogItem.shopId === 'chaya_kada'
+        ? triggerReputationEvent(purchased, 'tea_paid')
+        : purchased;
+    }
+
+    case 'REPAY_CREDIT': {
+      const repay = repayCreditAmount(
+        state.wallet,
+        action.amount,
+        state.dayNumber,
+        state.timeOfDay,
+      );
+      if (!repay.ok) {
+        return withNotification(
+          state,
+          repay.reason ?? 'Could not process credit repayment.',
+          'comedy',
+        );
+      }
+
+      const updated = withNotification(
+        withWallet(
+          {
+            ...state,
+            unpaidTeaCount: repay.clearedAll ? 0 : state.unpaidTeaCount,
+            creditAuditTimerSeconds: repay.clearedAll ? 0 : state.creditAuditTimerSeconds,
+          },
+          repay.wallet,
+        ),
+        repay.clearedAll
+          ? `Cleared entire ₹${repay.paidAmount} Kadam credit tab! Town trust restored!`
+          : `Paid ₹${repay.paidAmount} toward Kadam tab (₹${repay.wallet.outstandingCredit} remaining).`,
+        'success',
+      );
+      return repay.clearedAll ? triggerReputationEvent(updated, 'tea_credit_settled') : updated;
+    }
+
+    case 'USE_INVENTORY_ITEM': {
+      const item = state.inventory.find((entry) => entry.id === action.itemId);
+      if (!item) return state;
+
+      if (item.category === 'cosmetic') {
+        const isEquipped = state.equippedCosmeticIds.includes(item.id);
+        const nextEquipped = isEquipped
+          ? state.equippedCosmeticIds.filter((id) => id !== item.id)
+          : [...state.equippedCosmeticIds, item.id];
+        return withNotification(
+          {
+            ...state,
+            equippedCosmeticIds: nextEquipped,
+            equippedCosmetics: computeEquippedCosmetics(nextEquipped),
+          },
+          isEquipped ? `Unequipped ${item.name}.` : `Equipped ${item.name} on character!`,
+          'info',
+        );
+      }
+
+      if (item.category === 'snack') {
+        const nextInv = consumeItemFromInventory(state.inventory, item.id, 1);
+        const warmsUp = item.id === 'item_chaya' || item.id === 'item_kattan';
+        return withNotification(
+          {
+            ...state,
+            inventory: nextInv,
+            playerWetSeconds: warmsUp ? 0 : state.playerWetSeconds,
+          },
+          warmsUp
+            ? `Sipped ${item.name}! Warmed right up (monsoon chill cleared).`
+            : `Enjoyed ${item.name}! Tasty Kavala fuel.`,
+          'success',
+        );
+      }
+
+      if (item.category === 'parcel') {
+        return withNotification(
+          state,
+          `${item.name}: Deliver safely to Saraswathi Teacher at Menon House (SE Residential Lane).`,
+          'info',
+        );
+      }
+
+      if (item.category === 'mission') {
+        return withNotification(
+          state,
+          `${item.name}: Show this proof to Kuttappan or Kunjuettan [E] to clear your name!`,
+          'info',
+        );
+      }
+
+      if (item.category === 'festival') {
+        return withNotification(
+          state,
+          `${item.name}: Ready for Utsava Festival Ground ceremonies!`,
+          'info',
+        );
+      }
+
+      return withNotification(state, `${item.name}: ${item.description}`, 'info');
+    }
+
+    case 'TICK_EVENTS': {
+      const { nextState: nextEvents, startedEvents, endedEvents } = advanceEventManager(
+        state.eventManager,
+        action.dt,
+        { timeOfDay: state.timeOfDay, weather: state.weather },
+      );
+
+      const nextAuditTimer =
+        state.wallet.outstandingCredit > 0 ? state.creditAuditTimerSeconds + action.dt : 0;
+      const shouldAuditCredit =
+        state.wallet.outstandingCredit > 0 && nextAuditTimer >= CREDIT_AUDIT_INTERVAL_SECONDS;
+
+      let working: CentralGameState = {
+        ...state,
+        eventManager: nextEvents,
+        playerWetSeconds: Math.max(0, state.playerWetSeconds - action.dt),
+        creditAuditTimerSeconds: shouldAuditCredit ? 0 : nextAuditTimer,
+      };
+
+      if (shouldAuditCredit) {
+        working = triggerReputationEvent(
+          withNotification(
+            working,
+            `Chaya Kada Whisper: Your unpaid ₹${state.wallet.outstandingCredit} Kadam balance got noticed (+Gossip)!`,
+            'comedy',
+          ),
+          'kadam_overdue',
+        );
+      }
+
+      for (const id of startedEvents) {
+        if (id === 'ksrtc_bus') {
+          playBusHornSound();
+          working = withNotification(
+            working,
+            '🚌 KSRTC Fast Passenger approaching Kavala Bus Stop!',
+            'info',
+          );
+        } else if (id === 'power_cut') {
+          playPowerCutSound(true);
+          working = withNotification(
+            working,
+            '⚡ KSEB Power Cut! Streetlights off — Tea Shop switched to emergency lamp!',
+            'comedy',
+          );
+        }
+      }
+
+      for (const id of endedEvents) {
+        if (id === 'power_cut') {
+          playPowerCutSound(false);
+          working = withNotification(
+            working,
+            '💡 Electricity restored by KSEB! Streetlights & shops back online.',
+            'success',
+          );
+        }
+      }
+
+      return working;
+    }
+
+    case 'TRIGGER_EVENT_DEBUG': {
+      const eventId = action.eventId;
+      let nextTime = state.timeOfDay;
+      if (eventId === 'power_cut' && state.timeOfDay === 'day') {
+        nextTime = 'evening';
+      }
+      const updatedMgr = triggerEventManually(state.eventManager, eventId);
+      const cfg = ENVIRONMENTAL_EVENTS[eventId];
+      if (eventId === 'ksrtc_bus') {
+        playBusHornSound();
+      } else {
+        playPowerCutSound(true);
+      }
+
+      return withNotification(
+        {
+          ...state,
+          timeOfDay: nextTime,
+          eventManager: updatedMgr,
+          isPaused: false,
+        },
+        eventId === 'power_cut'
+          ? `⚡ ${cfg.title} active! Streetlights off, emergency lamp & phone flashlights on!`
+          : `🚌 ${cfg.title} rolling down Kavala road!`,
+        eventId === 'power_cut' ? 'comedy' : 'info',
+      );
+    }
+
+    case 'STOP_EVENT_DEBUG': {
+      const updatedMgr = stopEventManually(state.eventManager, action.eventId);
+      if (action.eventId === 'power_cut') {
+        playPowerCutSound(false);
+      }
+      return withNotification(
+        {
+          ...state,
+          eventManager: updatedMgr,
+          isPaused: false,
+        },
+        action.eventId === 'power_cut'
+          ? '💡 Electricity restored manually!'
+          : '🚌 KSRTC Bus route cleared.',
+        'info',
+      );
+    }
+
+    case 'TOGGLE_AUTO_EVENTS':
+      return withNotification(
+        {
+          ...state,
+          eventManager: {
+            ...state.eventManager,
+            autoEventsEnabled: !state.eventManager.autoEventsEnabled,
+          },
+        },
+        `Automatic Environmental Events: ${!state.eventManager.autoEventsEnabled ? 'ON' : 'OFF'}`,
+        'info',
+      );
+
+    case 'SPLASH_PLAYER_FROM_BUS':
+      return withNotification(
+        {
+          ...state,
+          playerWetSeconds: 35,
+        },
+        '💦 SPLASH! The KSRTC bus soaked your mundu from a puddle! Talk to an NPC for reactions!',
+        'comedy',
+      );
+
+    case 'SET_ACTIVE_TITLE':
+      return {
+        ...state,
+        activeTitleId: action.titleId,
+      };
+
+    case 'SET_SHOW_TITLE_ABOVE_PLAYER':
+      return {
+        ...state,
+        showTitleAbovePlayer: action.show,
+      };
+
+    case 'DISMISS_REPUTATION_POPUP':
+      return {
+        ...state,
+        reputationPopups: state.reputationPopups.filter((p) => p.id !== action.id),
+      };
 
     case 'SET_PAUSED':
       return {
@@ -171,30 +1478,45 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
       };
 
     case 'SET_TIME_OF_DAY':
-      return withNotification(
-        {
-          ...state,
-          timeOfDay: action.timeOfDay,
-        },
-        action.timeOfDay === 'evening'
-          ? 'Golden Kerala Evening — street lamps glowing!'
-          : 'Bright Kerala Morning — clear skies ahead.',
-        'comedy',
-      );
+      if (state.timeOfDay === action.timeOfDay) return state;
+      return applyMorningTransition(state, action.timeOfDay);
 
     case 'TOGGLE_TIME_OF_DAY': {
-      const nextMode: TimeOfDay = state.timeOfDay === 'day' ? 'evening' : 'day';
+      const idx = TIME_ORDER.indexOf(state.timeOfDay);
+      const nextMode = TIME_ORDER[(idx + 1) % TIME_ORDER.length] ?? 'day';
+      return applyMorningTransition(state, nextMode);
+    }
+
+    case 'SET_WEATHER':
+      if (state.weather === action.weather) return state;
       return withNotification(
         {
           ...state,
-          timeOfDay: nextMode,
+          weather: action.weather,
         },
-        nextMode === 'evening'
-          ? 'Golden Kerala Evening — street lamps glowing!'
-          : 'Bright Kerala Morning — clear skies ahead.',
-        'comedy',
+        WEATHER_LABELS[action.weather],
+        'info',
+      );
+
+    case 'CYCLE_WEATHER': {
+      const currentIdx = WEATHER_ORDER.indexOf(state.weather);
+      const nextWeather = WEATHER_ORDER[(currentIdx + 1) % WEATHER_ORDER.length] ?? 'clear';
+      return withNotification(
+        {
+          ...state,
+          weather: nextWeather,
+        },
+        WEATHER_LABELS[nextWeather],
+        'info',
       );
     }
+
+    case 'SET_CURRENT_ZONE':
+      if (state.currentZoneName === action.zoneName) return state;
+      return {
+        ...state,
+        currentZoneName: action.zoneName,
+      };
 
     case 'SET_MOUSE_SENSITIVITY':
       return {
@@ -231,28 +1553,68 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
       return withNotification(
         {
           ...state,
+          isSittingAtBench: false,
           playerResetTick: state.playerResetTick + 1,
           isPaused: false,
         },
-        'Returned to the Junction road.',
+        'Returned to Kavala Junction road.',
         'info',
       );
 
-    case 'RESET_MISSION':
+    case 'RESET_MISSION': {
+      const baseReset = {
+        money: INITIAL_MONEY,
+        reputation: INITIAL_REPUTATION,
+        fame: 0,
+        gossip: 0,
+        unlockedTitleIds: [],
+        activeTitleId: null,
+        reputationPopups: [],
+        dayNumber: 1,
+        inventory: [],
+        missionStage: 'not_started' as const,
+        damageControlStage: 'inactive' as const,
+        droppedParcelPosition: null,
+        hasDroppedParcelInRain: false,
+        unpaidTeaCount: 0,
+        teaPurchasedCount: 0,
+        footballGoalsScored: 0,
+        carromWins: 0,
+        festivalTasksCompleted: 0,
+        discoveredClueIds: [],
+        collectedItemIds: [],
+        eavesdropCount: 0,
+        lastEavesdrop: null,
+        isBlackboardOpen: false,
+        isSittingAtBench: false,
+        eventManager: createInitialEventManagerState(),
+        playerWetSeconds: 0,
+        activeDialogueNodeId: null,
+        activeNpcId: null,
+        isPaused: false,
+        playerResetTick: state.playerResetTick + 1,
+        activeMiniGame: null,
+        crowAttackActive: false,
+        droppedSnackPosition: null,
+        wallet: createInitialWallet(INITIAL_MONEY),
+        creditAuditTimerSeconds: 0,
+        ownedCosmeticIds: [],
+        equippedCosmeticIds: [],
+        equippedCosmetics: DEFAULT_EQUIPPED_COSMETICS,
+        isPhoneOpen: false,
+        activePhoneTab: 'wallet' as const,
+        activeShopId: null,
+      };
       return withNotification(
         {
           ...state,
-          money: INITIAL_MONEY,
-          reputation: INITIAL_REPUTATION,
-          inventory: [],
-          missionStage: 'not_started',
-          activeDialogueNodeId: null,
-          isPaused: false,
-          playerResetTick: state.playerResetTick + 1,
+          ...baseReset,
+          morningHeadlines: computeHeadlinesForState(baseReset),
         },
-        'Mission reset. Talk to Kunjuettan at the Chaya Kada!',
+        "Mission & town events reset. Talk to Kunjuettan at Chandran's Tea Shop!",
         'info',
       );
+    }
 
     default:
       return state;
@@ -264,16 +1626,48 @@ export interface GameStoreContextValue {
   readonly interactWith: (target: InteractableInfo) => void;
   readonly selectDialogueChoice: (choiceIndex: number) => void;
   readonly closeDialogue: () => void;
+  readonly closeBlackboard: () => void;
+  readonly standUpFromBench: () => void;
+  readonly orderTea: (drink: 'chaya' | 'kattan', onCredit: boolean) => void;
+  readonly payCreditTab: () => void;
+  readonly completeEavesdrop: () => void;
+  readonly dropParcelAt: (position: Vec3Tuple) => void;
+  readonly notifySlipWithoutParcel: () => void;
+  readonly tickEvents: (dt: number) => void;
+  readonly triggerEventDebug: (eventId: EnvironmentalEventId) => void;
+  readonly stopEventDebug: (eventId: EnvironmentalEventId) => void;
+  readonly toggleAutoEvents: () => void;
+  readonly splashPlayerFromBus: () => void;
+  readonly setActiveTitle: (titleId: KavalaTitleId | null) => void;
+  readonly setShowTitleAbovePlayer: (show: boolean) => void;
+  readonly dismissReputationPopup: (id: number) => void;
   readonly setPaused: (paused: boolean) => void;
   readonly togglePaused: () => void;
   readonly setPointerLocked: (locked: boolean) => void;
   readonly setTimeOfDay: (mode: TimeOfDay) => void;
   readonly toggleTimeOfDay: () => void;
+  readonly setWeather: (weather: WeatherMode) => void;
+  readonly cycleWeather: () => void;
+  readonly setCurrentZoneName: (zoneName: string) => void;
   readonly setMouseSensitivity: (value: number) => void;
   readonly setNearbyInteractable: (target: InteractableInfo | null) => void;
   readonly dismissNotification: (id: number) => void;
   readonly resetPlayerPosition: () => void;
   readonly resetMission: () => void;
+  readonly closeMiniGame: () => void;
+  readonly completeCarromMiniGame: () => void;
+  readonly completeMicCheckMiniGame: () => void;
+  readonly buySnackParcel: () => void;
+  readonly triggerCrowAttack: (isDebug?: boolean) => void;
+  readonly resolveCrowAttack: (defended: boolean) => void;
+  readonly openPhone: (tab?: 'wallet' | 'inventory') => void;
+  readonly closePhone: () => void;
+  readonly setPhoneTab: (tab: 'wallet' | 'inventory') => void;
+  readonly openShop: (shopId: ShopId) => void;
+  readonly closeShop: () => void;
+  readonly buyShopItem: (itemId: InventoryItemId, useCredit: boolean) => void;
+  readonly repayCredit: (amount: number | 'all') => void;
+  readonly useInventoryItem: (itemId: InventoryItemId) => void;
 }
 
 const GameStoreContext = createContext<GameStoreContextValue | null>(null);
@@ -283,26 +1677,124 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
 
   const interactWith = useCallback(
     (target: InteractableInfo) => {
-      if (state.isPaused || state.activeDialogueNodeId !== null) return;
+      if (
+        state.isPaused ||
+        state.activeDialogueNodeId !== null ||
+        state.isBlackboardOpen ||
+        state.activeMiniGame !== null ||
+        state.isPhoneOpen ||
+        state.activeShopId !== null
+      ) {
+        return;
+      }
 
-      if (target.kind === 'npc' && target.id === 'kunjuettan') {
-        const entryMap: Record<MissionStage, string> = {
-          not_started: DIALOGUE_ENTRY_POINTS.kunjuettan_intro,
-          collect_parcel: DIALOGUE_ENTRY_POINTS.kunjuettan_waiting_pickup,
-          deliver_parcel: DIALOGUE_ENTRY_POINTS.kunjuettan_carrying_parcel,
-          completed: DIALOGUE_ENTRY_POINTS.kunjuettan_after_delivery,
-        };
-        dispatch({ type: 'OPEN_DIALOGUE', nodeId: entryMap[state.missionStage] });
+      if (target.kind === 'shop' && target.shopId) {
+        dispatch({ type: 'OPEN_SHOP', shopId: target.shopId });
+        return;
+      }
+
+      if (target.kind === 'blackboard') {
+        dispatch({ type: 'OPEN_BLACKBOARD' });
+        return;
+      }
+
+      if (target.kind === 'tea_bench') {
+        dispatch({ type: 'SET_SITTING_BENCH', sitting: true });
+        return;
+      }
+
+      if (target.kind === 'loudspeaker') {
+        dispatch({ type: 'INSPECT_LOUDSPEAKER' });
+        return;
+      }
+
+      if (target.kind === 'carrom_board') {
+        playParcelSound('pickup');
+        dispatch({ type: 'OPEN_MINI_GAME', game: 'carrom' });
+        return;
+      }
+
+      if (target.kind === 'mic_check') {
+        playParcelSound('pickup');
+        dispatch({ type: 'OPEN_MINI_GAME', game: 'mic_check' });
+        return;
+      }
+
+      if (target.kind === 'football_pitch') {
+        playParcelSound('pickup');
+        dispatch({ type: 'SCORE_FOOTBALL_GOAL' });
+        return;
+      }
+
+      if (target.kind === 'festival_lamp') {
+        playParcelSound('pickup');
+        dispatch({ type: 'COMPLETE_FESTIVAL_TASK' });
+        return;
+      }
+
+      if (target.kind === 'wrong_delivery_door') {
+        dispatch({
+          type: 'WRONG_PARCEL_DELIVERY',
+          houseName: target.inspectionMessage ?? 'This house',
+        });
+        return;
+      }
+
+      if (target.kind === 'collectible' && target.collectibleId) {
+        playParcelSound('pickup');
+        dispatch({ type: 'COLLECT_WORLD_ITEM', collectibleId: target.collectibleId });
+        return;
+      }
+
+      if (target.kind === 'npc') {
+        const npcId = target.npcId ?? target.id;
+        const npc = NPC_MAP[npcId];
+        if (!npc) return;
+
+        if (
+          npc.id === 'npc_saraswathi' &&
+          state.missionStage === 'deliver_parcel' &&
+          state.droppedParcelPosition !== null
+        ) {
+          dispatch({
+            type: 'PUSH_NOTIFICATION',
+            text: 'You dropped the Mystery Parcel! Pick it up first before handing it to Teacher!',
+            tone: 'comedy',
+          });
+          return;
+        }
+
+        const ctx = buildDialogueContext(state, npc.id);
+        const rule = selectConversationEntry(npc, ctx);
+        if (!rule) return;
+
+        dispatch({
+          type: 'OPEN_DIALOGUE',
+          nodeId: rule.entryNodeId,
+          npcId: npc.id,
+          entryId: rule.id,
+        });
         return;
       }
 
       if (target.kind === 'parcel') {
+        if (target.id === 'dropped_snack') {
+          playParcelSound('pickup');
+          dispatch({ type: 'RECOVER_DROPPED_SNACK' });
+          return;
+        }
+        if (target.id === 'dropped_parcel') {
+          playParcelSound('pickup');
+          dispatch({ type: 'RECOVER_DROPPED_PARCEL' });
+          return;
+        }
         if (state.missionStage === 'collect_parcel') {
+          playParcelSound('pickup');
           dispatch({ type: 'PICKUP_PARCEL' });
         } else if (state.missionStage === 'not_started') {
           dispatch({
             type: 'PUSH_NOTIFICATION',
-            text: 'Talk to Kunjuettan first before taking parcels off his counter!',
+            text: 'Talk to Kunjuettan first before taking parcels off the counter!',
             tone: 'comedy',
           });
         }
@@ -311,9 +1803,18 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
 
       if (target.kind === 'delivery_door') {
         if (state.missionStage === 'deliver_parcel') {
+          if (state.droppedParcelPosition !== null) {
+            dispatch({
+              type: 'PUSH_NOTIFICATION',
+              text: 'You dropped the Mystery Parcel! Pick it up first before knocking!',
+              tone: 'comedy',
+            });
+            return;
+          }
           dispatch({
             type: 'OPEN_DIALOGUE',
-            nodeId: DIALOGUE_ENTRY_POINTS.delivery_house_complete,
+            nodeId: 'delivery_house_complete_1',
+            npcId: 'npc_saraswathi',
           });
         } else if (state.missionStage === 'completed') {
           dispatch({
@@ -328,9 +1829,18 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
             tone: 'info',
           });
         }
+        return;
+      }
+
+      if (target.kind === 'landmark' && target.inspectionMessage) {
+        dispatch({
+          type: 'PUSH_NOTIFICATION',
+          text: target.inspectionMessage,
+          tone: 'comedy',
+        });
       }
     },
-    [state.isPaused, state.activeDialogueNodeId, state.missionStage],
+    [state],
   );
 
   const selectDialogueChoice = useCallback(
@@ -341,7 +1851,9 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
         dispatch({ type: 'CLOSE_DIALOGUE' });
         return;
       }
-      const choice = node.choices[choiceIndex];
+      const ctx = buildDialogueContext(state, state.activeNpcId ?? undefined);
+      const visibleChoices = getVisibleChoices(node, ctx);
+      const choice = visibleChoices[choiceIndex];
       if (!choice) return;
 
       if (choice.action) {
@@ -353,10 +1865,62 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
         dispatch({ type: 'CLOSE_DIALOGUE' });
       }
     },
-    [state.activeDialogueNodeId],
+    [state],
   );
 
+  const dropParcelAt = useCallback((position: Vec3Tuple) => {
+    playParcelSound('drop');
+    dispatch({ type: 'DROP_PARCEL', position });
+  }, []);
+
+  const notifySlipWithoutParcel = useCallback(() => {
+    dispatch({
+      type: 'PUSH_NOTIFICATION',
+      text: 'Whoa! Wet laterite moss is slippery—slow down from madakki-kuthal!',
+      tone: 'comedy',
+    });
+  }, []);
+
+  const tickEvents = useCallback((dt: number) => dispatch({ type: 'TICK_EVENTS', dt }), []);
+  const triggerEventDebug = useCallback(
+    (eventId: EnvironmentalEventId) => dispatch({ type: 'TRIGGER_EVENT_DEBUG', eventId }),
+    [],
+  );
+  const stopEventDebug = useCallback(
+    (eventId: EnvironmentalEventId) => dispatch({ type: 'STOP_EVENT_DEBUG', eventId }),
+    [],
+  );
+  const toggleAutoEvents = useCallback(() => dispatch({ type: 'TOGGLE_AUTO_EVENTS' }), []);
+  const splashPlayerFromBus = useCallback(() => {
+    playPuddleSplashSound();
+    dispatch({ type: 'SPLASH_PLAYER_FROM_BUS' });
+  }, []);
+
   const closeDialogue = useCallback(() => dispatch({ type: 'CLOSE_DIALOGUE' }), []);
+  const closeBlackboard = useCallback(() => dispatch({ type: 'CLOSE_BLACKBOARD' }), []);
+  const standUpFromBench = useCallback(
+    () => dispatch({ type: 'SET_SITTING_BENCH', sitting: false }),
+    [],
+  );
+  const orderTea = useCallback(
+    (drink: 'chaya' | 'kattan', onCredit: boolean) =>
+      dispatch({ type: 'ORDER_TEA', drink, onCredit }),
+    [],
+  );
+  const payCreditTab = useCallback(() => dispatch({ type: 'PAY_CREDIT_TAB' }), []);
+  const completeEavesdrop = useCallback(() => dispatch({ type: 'COMPLETE_EAVESDROP' }), []);
+  const setActiveTitle = useCallback(
+    (titleId: KavalaTitleId | null) => dispatch({ type: 'SET_ACTIVE_TITLE', titleId }),
+    [],
+  );
+  const setShowTitleAbovePlayer = useCallback(
+    (show: boolean) => dispatch({ type: 'SET_SHOW_TITLE_ABOVE_PLAYER', show }),
+    [],
+  );
+  const dismissReputationPopup = useCallback(
+    (id: number) => dispatch({ type: 'DISMISS_REPUTATION_POPUP', id }),
+    [],
+  );
   const setPaused = useCallback((paused: boolean) => dispatch({ type: 'SET_PAUSED', paused }), []);
   const togglePaused = useCallback(() => dispatch({ type: 'TOGGLE_PAUSED' }), []);
   const setPointerLocked = useCallback(
@@ -368,6 +1932,15 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
     [],
   );
   const toggleTimeOfDay = useCallback(() => dispatch({ type: 'TOGGLE_TIME_OF_DAY' }), []);
+  const setWeather = useCallback(
+    (weather: WeatherMode) => dispatch({ type: 'SET_WEATHER', weather }),
+    [],
+  );
+  const cycleWeather = useCallback(() => dispatch({ type: 'CYCLE_WEATHER' }), []);
+  const setCurrentZoneName = useCallback(
+    (zoneName: string) => dispatch({ type: 'SET_CURRENT_ZONE', zoneName }),
+    [],
+  );
   const setMouseSensitivity = useCallback(
     (sensitivity: number) => dispatch({ type: 'SET_MOUSE_SENSITIVITY', sensitivity }),
     [],
@@ -382,6 +1955,50 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
   );
   const resetPlayerPosition = useCallback(() => dispatch({ type: 'RESET_PLAYER_POSITION' }), []);
   const resetMission = useCallback(() => dispatch({ type: 'RESET_MISSION' }), []);
+  const closeMiniGame = useCallback(() => dispatch({ type: 'CLOSE_MINI_GAME' }), []);
+  const completeCarromMiniGame = useCallback(
+    () => dispatch({ type: 'COMPLETE_CARROM_MINIGAME' }),
+    [],
+  );
+  const completeMicCheckMiniGame = useCallback(
+    () => dispatch({ type: 'COMPLETE_MIC_CHECK_MINIGAME' }),
+    [],
+  );
+  const buySnackParcel = useCallback(() => {
+    playParcelSound('pickup');
+    dispatch({ type: 'BUY_SNACK_PARCEL' });
+  }, []);
+  const triggerCrowAttack = useCallback((isDebug = false) => {
+    playCrowSound(false);
+    dispatch({ type: 'TRIGGER_CROW_ATTACK', isDebug });
+  }, []);
+  const resolveCrowAttack = useCallback((defended: boolean) => {
+    playCrowSound(true);
+    dispatch({ type: 'RESOLVE_CROW_ATTACK', defended });
+  }, []);
+  const openPhone = useCallback(
+    (tab?: 'wallet' | 'inventory') => dispatch({ type: 'OPEN_PHONE', tab }),
+    [],
+  );
+  const closePhone = useCallback(() => dispatch({ type: 'CLOSE_PHONE' }), []);
+  const setPhoneTab = useCallback(
+    (tab: 'wallet' | 'inventory') => dispatch({ type: 'SET_PHONE_TAB', tab }),
+    [],
+  );
+  const openShop = useCallback((shopId: ShopId) => dispatch({ type: 'OPEN_SHOP', shopId }), []);
+  const closeShop = useCallback(() => dispatch({ type: 'CLOSE_SHOP' }), []);
+  const buyShopItem = useCallback((itemId: InventoryItemId, useCredit: boolean) => {
+    playParcelSound('pickup');
+    dispatch({ type: 'BUY_SHOP_ITEM', itemId, useCredit });
+  }, []);
+  const repayCredit = useCallback((amount: number | 'all') => {
+    playParcelSound('pickup');
+    dispatch({ type: 'REPAY_CREDIT', amount });
+  }, []);
+  const useInventoryItem = useCallback((itemId: InventoryItemId) => {
+    playParcelSound('pickup');
+    dispatch({ type: 'USE_INVENTORY_ITEM', itemId });
+  }, []);
 
   const value = useMemo<GameStoreContextValue>(
     () => ({
@@ -389,32 +2006,96 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       interactWith,
       selectDialogueChoice,
       closeDialogue,
+      closeBlackboard,
+      standUpFromBench,
+      orderTea,
+      payCreditTab,
+      completeEavesdrop,
+      dropParcelAt,
+      notifySlipWithoutParcel,
+      tickEvents,
+      triggerEventDebug,
+      stopEventDebug,
+      toggleAutoEvents,
+      splashPlayerFromBus,
+      setActiveTitle,
+      setShowTitleAbovePlayer,
+      dismissReputationPopup,
       setPaused,
       togglePaused,
       setPointerLocked,
       setTimeOfDay,
       toggleTimeOfDay,
+      setWeather,
+      cycleWeather,
+      setCurrentZoneName,
       setMouseSensitivity,
       setNearbyInteractable,
       dismissNotification,
       resetPlayerPosition,
       resetMission,
+      closeMiniGame,
+      completeCarromMiniGame,
+      completeMicCheckMiniGame,
+      buySnackParcel,
+      triggerCrowAttack,
+      resolveCrowAttack,
+      openPhone,
+      closePhone,
+      setPhoneTab,
+      openShop,
+      closeShop,
+      buyShopItem,
+      repayCredit,
+      useInventoryItem,
     }),
     [
       state,
       interactWith,
       selectDialogueChoice,
       closeDialogue,
+      closeBlackboard,
+      standUpFromBench,
+      orderTea,
+      payCreditTab,
+      completeEavesdrop,
+      dropParcelAt,
+      notifySlipWithoutParcel,
+      tickEvents,
+      triggerEventDebug,
+      stopEventDebug,
+      toggleAutoEvents,
+      splashPlayerFromBus,
+      setActiveTitle,
+      setShowTitleAbovePlayer,
+      dismissReputationPopup,
       setPaused,
       togglePaused,
       setPointerLocked,
       setTimeOfDay,
       toggleTimeOfDay,
+      setWeather,
+      cycleWeather,
+      setCurrentZoneName,
       setMouseSensitivity,
       setNearbyInteractable,
       dismissNotification,
       resetPlayerPosition,
       resetMission,
+      closeMiniGame,
+      completeCarromMiniGame,
+      completeMicCheckMiniGame,
+      buySnackParcel,
+      triggerCrowAttack,
+      resolveCrowAttack,
+      openPhone,
+      closePhone,
+      setPhoneTab,
+      openShop,
+      closeShop,
+      buyShopItem,
+      repayCredit,
+      useInventoryItem,
     ],
   );
 

@@ -1,10 +1,34 @@
 import { useEffect } from 'react';
 import { FIRST_MISSION } from '../../data/missions';
+import { KAVALA_TITLE_MAP } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
+import { isEventActive } from '../../systems/eventManager';
+import { getSocialStandingLabel } from '../../systems/reputation';
+import type { TimeOfDay, WeatherMode } from '../../types/game';
+
+const TIME_BUTTON_LABELS: Readonly<Record<TimeOfDay, string>> = {
+  day: '☀ Day [T]',
+  evening: '🌇 Evening [T]',
+  night: '🌙 Night [T]',
+};
+
+const WEATHER_BUTTON_LABELS: Readonly<Record<WeatherMode, string>> = {
+  clear: '🌤 Clear [R]',
+  light_rain: '🌦 Light Rain [R]',
+  heavy_rain: '⛈ Monsoon [R]',
+};
 
 export function HudOverlay() {
-  const { state, interactWith, togglePaused, toggleTimeOfDay, dismissNotification } =
-    useGameStore();
+  const {
+    state,
+    interactWith,
+    openPhone,
+    togglePaused,
+    toggleTimeOfDay,
+    cycleWeather,
+    dismissNotification,
+    dismissReputationPopup,
+  } = useGameStore();
 
   useEffect(() => {
     if (state.notifications.length === 0) return;
@@ -16,8 +40,47 @@ export function HudOverlay() {
     };
   }, [state.notifications, dismissNotification]);
 
-  const currentObjective = FIRST_MISSION.stageObjectives[state.missionStage];
-  const showUi = !state.isPaused && state.activeDialogueNodeId === null;
+  useEffect(() => {
+    if (state.reputationPopups.length === 0) return;
+    const timers = state.reputationPopups.map((popup) =>
+      window.setTimeout(() => dismissReputationPopup(popup.id), 2600),
+    );
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [state.reputationPopups, dismissReputationPopup]);
+
+  const currentObjective =
+    state.damageControlStage === 'investigate_speaker'
+      ? 'Damage Control: Inspect the Kavala Junction loudspeaker pole [E] to prove your innocence!'
+      : state.damageControlStage === 'prove_innocence'
+        ? 'Damage Control: Show the crow-feather evidence to Kuttappan or Kunjuettan [E]!'
+        : state.missionStage === 'deliver_parcel' && state.droppedParcelPosition !== null
+          ? 'Whoops! Pick up your dropped Mystery Parcel nearby [E], then deliver it to Menon House.'
+          : state.droppedSnackPosition !== null
+            ? 'Ayyo! Kaka dropped your Pazhampori & Fish Parcel nearby — pick it up [E]!'
+            : FIRST_MISSION.stageObjectives[state.missionStage];
+  const showUi =
+    !state.isPaused &&
+    state.activeDialogueNodeId === null &&
+    !state.isBlackboardOpen &&
+    !state.isSittingAtBench &&
+    state.activeMiniGame === null &&
+    !state.isPhoneOpen &&
+    state.activeShopId === null;
+
+  const activeTitle = state.activeTitleId ? KAVALA_TITLE_MAP[state.activeTitleId] : null;
+  const standingLabel = getSocialStandingLabel({
+    reputation: state.reputation,
+    fame: state.fame,
+    gossip: state.gossip,
+  });
+
+  const busRemaining = Math.ceil(state.eventManager.activeEvents.ksrtc_bus ?? 0);
+  const powerCutRemaining = Math.ceil(state.eventManager.activeEvents.power_cut ?? 0);
+  const isBusActive = isEventActive(state.eventManager, 'ksrtc_bus');
+  const isPowerCutActive = isEventActive(state.eventManager, 'power_cut');
+  const isWet = state.playerWetSeconds > 0;
 
   return (
     <div
@@ -32,16 +95,16 @@ export function HudOverlay() {
         zIndex: 10,
       }}
     >
-      {/* Top Row: Mission & Stats */}
+      {/* Top Row: Mission, Location & Unified Social Reputation */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
-        {/* Mission & Inventory Panel */}
+        {/* Mission, Zone & Inventory Panel */}
         <div
           style={{
             background: 'var(--panel-bg)',
             border: '1px solid var(--panel-border)',
             borderRadius: 12,
             padding: '12px 16px',
-            maxWidth: 340,
+            maxWidth: 360,
             backdropFilter: 'blur(8px)',
             boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
           }}
@@ -72,9 +135,22 @@ export function HudOverlay() {
 
           <div
             style={{
-              marginTop: 10,
+              marginTop: 8,
               paddingTop: 8,
               borderTop: '1px solid rgba(255,255,255,0.1)',
+              fontSize: 12,
+              color: '#9ad4b0',
+              fontWeight: 600,
+            }}
+          >
+            📍 {state.currentZoneName}
+          </div>
+
+          <div
+            style={{
+              marginTop: 6,
+              paddingTop: 6,
+              borderTop: '1px solid rgba(255,255,255,0.08)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -91,9 +167,64 @@ export function HudOverlay() {
               <span>Empty</span>
             )}
           </div>
+
+          {(isBusActive || isPowerCutActive || isWet) && (
+            <div
+              style={{
+                marginTop: 8,
+                paddingTop: 8,
+                borderTop: '1px solid rgba(255,255,255,0.08)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 6,
+                fontSize: 11,
+                fontWeight: 700,
+              }}
+            >
+              {isBusActive && (
+                <span
+                  style={{
+                    background: 'rgba(184, 34, 30, 0.28)',
+                    border: '1px solid rgba(242, 226, 179, 0.45)',
+                    color: '#ffe8b8',
+                    padding: '2px 8px',
+                    borderRadius: 6,
+                  }}
+                >
+                  🚌 KSRTC Bus ({busRemaining}s)
+                </span>
+              )}
+              {isPowerCutActive && (
+                <span
+                  style={{
+                    background: 'rgba(255, 157, 59, 0.2)',
+                    border: '1px solid rgba(255, 157, 59, 0.55)',
+                    color: '#ffd194',
+                    padding: '2px 8px',
+                    borderRadius: 6,
+                  }}
+                >
+                  ⚡ Power Cut ({powerCutRemaining}s)
+                </span>
+              )}
+              {isWet && (
+                <span
+                  style={{
+                    background: 'rgba(111, 179, 210, 0.2)',
+                    border: '1px solid rgba(111, 179, 210, 0.55)',
+                    color: '#bde7ff',
+                    padding: '2px 8px',
+                    borderRadius: 6,
+                  }}
+                >
+                  💧 Splashed ({Math.ceil(state.playerWetSeconds)}s)
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Center Notifications */}
+        {/* Center Notifications & Animated Reputation Feedback */}
         <div
           style={{
             display: 'flex',
@@ -128,9 +259,48 @@ export function HudOverlay() {
               </div>
             );
           })}
+
+          {state.reputationPopups.map((popup) => (
+            <div
+              key={popup.id}
+              className="rep-pop"
+              style={{
+                background: 'rgba(18, 30, 23, 0.94)',
+                border: '1px solid rgba(245, 185, 66, 0.55)',
+                borderRadius: 999,
+                padding: '5px 14px',
+                fontSize: 12,
+                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                boxShadow: '0 6px 16px rgba(0,0,0,0.4)',
+              }}
+            >
+              <span style={{ color: 'var(--text-muted)' }}>{popup.label}:</span>
+              {popup.respectDelta !== 0 && (
+                <span style={{ color: popup.respectDelta > 0 ? '#5ce089' : '#ff8a6b' }}>
+                  {popup.respectDelta > 0 ? '+' : ''}
+                  {popup.respectDelta} Respect
+                </span>
+              )}
+              {popup.fameDelta !== 0 && (
+                <span style={{ color: '#ffd257' }}>
+                  {popup.fameDelta > 0 ? '+' : ''}
+                  {popup.fameDelta} Fame
+                </span>
+              )}
+              {popup.gossipDelta !== 0 && (
+                <span style={{ color: popup.gossipDelta > 0 ? '#ff7c5c' : '#80d4ff' }}>
+                  {popup.gossipDelta > 0 ? '+' : ''}
+                  {popup.gossipDelta} Gossip
+                </span>
+              )}
+            </div>
+          ))}
         </div>
 
-        {/* Central Stats & Action Buttons */}
+        {/* Central Stats, Social Reputation Meters & Action Buttons */}
         <div
           style={{
             display: 'flex',
@@ -146,32 +316,144 @@ export function HudOverlay() {
               border: '1px solid var(--panel-border)',
               borderRadius: 12,
               padding: '10px 14px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 16,
               backdropFilter: 'blur(8px)',
+              minWidth: 256,
             }}
           >
-            <div>
-              <div style={{ fontSize: 10, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                Cash
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 8,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 10, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                  Pattupetti Cash
+                </div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                  <div className="mono" style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent-gold)' }}>
+                    ₹{state.wallet.currentMoney}
+                  </div>
+                  {state.wallet.outstandingCredit > 0 && (
+                    <span className="mono" style={{ fontSize: 11, fontWeight: 700, color: '#ff8b6e' }}>
+                      (Kadam ₹{state.wallet.outstandingCredit})
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className="mono" style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent-gold)' }}>
-                ₹{state.money}
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: 10, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                  Standing
+                </div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#d7ebe0' }}>
+                  {activeTitle ? `★ ${activeTitle.label}` : standingLabel}
+                </div>
               </div>
             </div>
-            <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.14)' }} />
-            <div>
-              <div style={{ fontSize: 10, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                Respect
+
+            {/* Respect / Fame / Gossip Progress Meters */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Respect</span>
+                  <span className="mono" style={{ color: 'var(--accent-green)', fontWeight: 700 }}>
+                    {state.reputation}
+                  </span>
+                </div>
+                <div style={{ height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 2, marginTop: 3 }}>
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${state.reputation}%`,
+                      background: '#48c774',
+                      borderRadius: 2,
+                      transition: 'width 350ms ease',
+                    }}
+                  />
+                </div>
               </div>
-              <div className="mono" style={{ fontSize: 16, fontWeight: 700, color: 'var(--accent-green)' }}>
-                {state.reputation}
+
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Fame</span>
+                  <span className="mono" style={{ color: '#ffd257', fontWeight: 700 }}>
+                    {state.fame}
+                  </span>
+                </div>
+                <div style={{ height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 2, marginTop: 3 }}>
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${state.fame}%`,
+                      background: '#f5b942',
+                      borderRadius: 2,
+                      transition: 'width 350ms ease',
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Gossip</span>
+                  <span
+                    className="mono"
+                    style={{
+                      color: state.gossip >= 35 ? '#ff7c5c' : '#8fd3f4',
+                      fontWeight: 700,
+                    }}
+                  >
+                    {state.gossip}%
+                  </span>
+                </div>
+                <div style={{ height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 2, marginTop: 3 }}>
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${state.gossip}%`,
+                      background: state.gossip >= 35 ? '#ff7c5c' : '#6fb3d2',
+                      borderRadius: 2,
+                      transition: 'width 350ms ease',
+                    }}
+                  />
+                </div>
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 }}>
+            <button
+              type="button"
+              onClick={() => openPhone('wallet')}
+              style={{
+                background: 'var(--panel-bg)',
+                border: '1px solid rgba(245, 185, 66, 0.5)',
+                color: '#ffd56b',
+                borderRadius: 8,
+                padding: '6px 10px',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              📱 Phone [P]
+            </button>
+            <button
+              type="button"
+              onClick={() => openPhone('inventory')}
+              style={{
+                background: 'var(--panel-bg)',
+                border: '1px solid var(--panel-border)',
+                color: '#bfe8cf',
+                borderRadius: 8,
+                padding: '6px 10px',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              🎒 Bag [I]
+            </button>
             <button
               type="button"
               onClick={toggleTimeOfDay}
@@ -180,12 +462,27 @@ export function HudOverlay() {
                 border: '1px solid var(--panel-border)',
                 color: 'var(--text-main)',
                 borderRadius: 8,
-                padding: '6px 11px',
+                padding: '6px 10px',
                 fontSize: 12,
                 fontWeight: 600,
               }}
             >
-              {state.timeOfDay === 'day' ? '☀ Day [T]' : '🌇 Evening [T]'}
+              {TIME_BUTTON_LABELS[state.timeOfDay]}
+            </button>
+            <button
+              type="button"
+              onClick={cycleWeather}
+              style={{
+                background: 'var(--panel-bg)',
+                border: '1px solid var(--panel-border)',
+                color: 'var(--text-main)',
+                borderRadius: 8,
+                padding: '6px 10px',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              {WEATHER_BUTTON_LABELS[state.weather]}
             </button>
             <button
               type="button"
@@ -195,7 +492,7 @@ export function HudOverlay() {
                 border: '1px solid var(--panel-border)',
                 color: 'var(--text-main)',
                 borderRadius: 8,
-                padding: '6px 11px',
+                padding: '6px 10px',
                 fontSize: 12,
                 fontWeight: 600,
               }}
@@ -285,7 +582,13 @@ export function HudOverlay() {
               <strong style={{ color: 'var(--text-main)' }}>E</strong> Interact
             </span>
             <span>
-              <strong style={{ color: 'var(--text-main)' }}>Esc</strong> Pause
+              <strong style={{ color: 'var(--text-main)' }}>T</strong> Day/Evening
+            </span>
+            <span>
+              <strong style={{ color: 'var(--text-main)' }}>R</strong> Rain
+            </span>
+            <span>
+              <strong style={{ color: 'var(--text-main)' }}>P/I</strong> Phone &amp; Bag
             </span>
           </div>
         </div>
