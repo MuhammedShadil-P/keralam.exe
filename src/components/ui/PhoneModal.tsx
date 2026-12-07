@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { INVENTORY_CATEGORY_LABELS } from '../../data/items';
 import { NPCS } from '../../data/npcs';
-import { EAVESDROP_CONVERSATIONS } from '../../data/rumors';
+import { EAVESDROP_CONVERSATIONS, WORLD_COLLECTIBLES } from '../../data/rumors';
 import { KAVALA_TITLES } from '../../data/titles';
 import {
   BUS_STOP_POS,
@@ -1355,6 +1355,48 @@ export function PhoneModal() {
                           </button>
                         ))}
                       </div>
+
+                      <div
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 800,
+                          background: 'rgba(21,34,16,0.1)',
+                          padding: '3px 6px',
+                          borderRadius: 4,
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                        }}
+                      >
+                        <span>Town Collectibles Found:</span>
+                        <span>
+                          {state.collectedItemIds.length}/{WORLD_COLLECTIBLES.length}
+                        </span>
+                      </div>
+
+                      {inventoryFilter === 'collectible' && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                          {WORLD_COLLECTIBLES.map((c) => {
+                            const found = state.collectedItemIds.includes(c.id);
+                            return (
+                              <div
+                                key={c.id}
+                                style={{
+                                  fontSize: 9.5,
+                                  padding: '3px 5px',
+                                  borderRadius: 4,
+                                  background: found ? lcdDark : 'rgba(21,34,16,0.08)',
+                                  color: found ? lcdBgLight : lcdDark,
+                                }}
+                              >
+                                <strong>
+                                  {found ? '✓' : '○'} {c.name}:
+                                </strong>{' '}
+                                {c.description}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
 
                       {filteredItems.length === 0 ? (
                         <div

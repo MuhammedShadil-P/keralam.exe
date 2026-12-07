@@ -91,11 +91,43 @@ export const ITEM_CATALOG: Readonly<Record<InventoryItemId, ItemCatalogEntry>> =
   },
   festival_brass_badge: {
     id: 'festival_brass_badge',
-    name: 'Utsava Brass Crest',
+    name: 'Utsava Brass Badge',
     category: 'collectible',
     description:
-      'Engraved brass committee crest found near the Chenda stage at Utsava Festival Ground.',
+      'Engraved Navodaya Club festival crest found beside the Chenda drum stage at Utsava Ground.',
     actionLabel: 'Polish Crest',
+  },
+  collectible_bus_ticket: {
+    id: 'collectible_bus_ticket',
+    name: '1994 KSRTC Pink Bus Ticket',
+    category: 'collectible',
+    description:
+      'Stamped Thrissur-to-Kavala ₹2.50 pink paper stub kept dry under the KSRTC shelter bench.',
+    actionLabel: 'Inspect Punch Marks',
+  },
+  collectible_vintage_coin: {
+    id: 'collectible_vintage_coin',
+    name: '1968 Vintage Brass Anna Coin',
+    category: 'collectible',
+    description:
+      'Tarnished square-rimmed brass coin resting neatly on the South Canal laterite steps.',
+    actionLabel: 'Flip Coin',
+  },
+  collectible_football_card: {
+    id: 'collectible_football_card',
+    name: 'Classic Sevens Football Card',
+    category: 'collectible',
+    description:
+      'Laminated matchday card of legendary "Black Pearl" local striker tucked under the turf bench.',
+    actionLabel: 'Check Career Stats',
+  },
+  collectible_phone_charm: {
+    id: 'collectible_phone_charm',
+    name: 'Kasavu Retro Phone Lanyard',
+    category: 'collectible',
+    description:
+      'Woven gold-border strap accessory made for 2000s candybar keypad phones like Kavala 3310.',
+    actionLabel: 'Attach to Kavala 3310',
   },
   item_vintage_cassette: {
     id: 'item_vintage_cassette',
@@ -164,19 +196,34 @@ export const ITEM_CATALOG: Readonly<Record<InventoryItemId, ItemCatalogEntry>> =
 };
 
 export const SHOP_METADATA: Readonly<
-  Record<ShopId, { readonly title: string; readonly malayalamSubtitle: string; readonly ownerName: string }>
+  Record<
+    ShopId,
+    {
+      readonly title: string;
+      readonly malayalamSubtitle: string;
+      readonly ownerName: string;
+      readonly openHoursLabel: string;
+    }
+  >
 > = {
   chaya_kada: {
     title: "Chandran's Chaya Kada",
     malayalamSubtitle: 'ചന്ദ്രേട്ടന്റെ ചായക്കട • Kadam Accepted',
     ownerName: 'Chandrettan',
+    openHoursLabel: 'Open Day, Evening & Late Night',
   },
   market_stall: {
     title: 'Chanthapadi Market & Variety Store',
     malayalamSubtitle: 'ചന്തപ്പടി മാർക്കറ്റ് • Cash Only',
     ownerName: 'Hameedikka',
+    openHoursLabel: 'Open Day & Evening (Closed at Night)',
   },
 };
+
+export function isShopOpenNow(shopId: ShopId, timeOfDay: 'day' | 'evening' | 'night'): boolean {
+  if (shopId === 'chaya_kada') return true;
+  return timeOfDay !== 'night';
+}
 
 export const SHOP_CATALOG: readonly ShopItemDef[] = [
   // Chandran's Tea Shop (supports Kadam credit on tea & selected snacks)

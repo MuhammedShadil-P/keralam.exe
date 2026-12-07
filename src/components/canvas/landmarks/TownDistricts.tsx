@@ -233,6 +233,25 @@ export function FootballGround() {
         bgColor="#183823"
         borderColor="#f5f1e1"
       />
+      {/* Local Navodaya Club Sevens Banner & Match Poster */}
+      <SignBoard
+        position={[-5.4, 1.7, -9.5]}
+        width={2.6}
+        height={0.68}
+        title="നവോദയ സ്പോർട്സ് ക്ലബ്"
+        subtitle="SEVENS TOURNAMENT 2026"
+        bgColor="#7d1f18"
+        borderColor="#ffd24c"
+      />
+      <SignBoard
+        position={[5.4, 1.7, -9.5]}
+        width={2.3}
+        height={0.68}
+        title="കവല ഇലവൻ"
+        subtitle="EVENING MATCH • FREE ENTRY"
+        bgColor="#1e3a5f"
+        borderColor="#f5e6ba"
+      />
     </group>
   );
 }
@@ -352,6 +371,10 @@ export function FestivalGround() {
   const { state } = useGameStore();
   const isPowerCut = (state.eventManager.activeEvents.power_cut ?? 0) > 0;
   const isEvening = state.timeOfDay === 'evening' || state.timeOfDay === 'night';
+  const showFestivalDecor =
+    isEvening ||
+    state.questStates.current_poyee_kavala?.status === 'active' ||
+    state.questStates.festival_mic_disaster?.status === 'active';
   const electricBulbsOn = isEvening && !isPowerCut;
   const bulbColors = ['#ff5a36', '#ffd23f', '#42d674', '#ff7ae2', '#42b8ff'];
 
@@ -510,7 +533,7 @@ export function FestivalGround() {
         </mesh>
       </group>
 
-      {/* Colorful Festival Bunting Bulbs */}
+      {/* Colorful Festival Bunting Bulbs + Respectful Cultural Harmony Lamps & Marigold Thoranam */}
       {Array.from({ length: 10 }).map((_, i) => (
         <mesh
           key={i}
@@ -524,6 +547,52 @@ export function FestivalGround() {
           />
         </mesh>
       ))}
+
+      {/* Twin Laterite Cultural Oil-Lamp Pillars (respectful temple/mosque harmony lighting) */}
+      {[-5.2, 5.2].map((lx, li) => (
+        <group key={`harmony_lamp_${li}`} position={[lx, FESTIVAL_TERRACE_HEIGHT, 6.2]}>
+          <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.22, 0.3, 1.1, 10]} />
+            <meshStandardMaterial color="#8a503a" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 1.25, 0]}>
+            <cylinderGeometry args={[0.18, 0.14, 0.3, 10]} />
+            <meshStandardMaterial color="#d4a23d" metalness={0.75} roughness={0.3} />
+          </mesh>
+          <mesh position={[0, 1.48, 0]}>
+            <sphereGeometry args={[0.09, 8, 8]} />
+            <meshStandardMaterial
+              color="#ffe8a6"
+              emissive="#ff9c2a"
+              emissiveIntensity={showFestivalDecor ? 2.2 : 0.35}
+            />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Dynamic Special-Event Festival Decorations (Marigold Thoranam & Colored Drapes) */}
+      {showFestivalDecor && (
+        <group position={[0, FESTIVAL_TERRACE_HEIGHT, 0]}>
+          {[-2.4, -1.2, 0, 1.2, 2.4].map((gx, gi) => (
+            <mesh key={`marigold_${gi}`} position={[gx, 2.55 - Math.abs(gx) * 0.06, 9.95]}>
+              <sphereGeometry args={[0.16, 8, 8]} />
+              <meshStandardMaterial
+                color={gi % 2 === 0 ? '#f59e0b' : '#f97316'}
+                roughness={0.5}
+              />
+            </mesh>
+          ))}
+          {[-5.5, -2.8, 2.8, 5.5].map((fx, fi) => (
+            <mesh key={`flag_${fi}`} position={[fx, 2.8, -5.2]} castShadow>
+              <coneGeometry args={[0.28, 0.72, 4]} />
+              <meshStandardMaterial
+                color={fi % 2 === 0 ? '#e11d48' : '#eab308'}
+                roughness={0.65}
+              />
+            </mesh>
+          ))}
+        </group>
+      )}
     </group>
   );
 }

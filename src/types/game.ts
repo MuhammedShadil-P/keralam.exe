@@ -33,6 +33,10 @@ export type InventoryItemId =
   | 'item_banana_chips'
   | 'carrom_striker'
   | 'festival_brass_badge'
+  | 'collectible_bus_ticket'
+  | 'collectible_vintage_coin'
+  | 'collectible_football_card'
+  | 'collectible_phone_charm'
   | 'item_vintage_cassette'
   | 'item_crow_evidence'
   | 'item_chenda_sticks'
@@ -277,7 +281,9 @@ export type InteractableKind =
   | 'football_pitch'
   | 'festival_lamp'
   | 'mic_check'
-  | 'shop';
+  | 'shop'
+  | 'comedy_chair'
+  | 'stray_dog';
 
 export interface InteractableInfo {
   readonly id: string;

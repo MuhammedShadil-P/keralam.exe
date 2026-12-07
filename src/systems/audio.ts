@@ -282,3 +282,58 @@ export function playMicFeedbackSound(): void {
   osc.stop(now + 0.19);
 }
 
+export function playChairScrapeSound(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== 'running') return;
+  const now = ctx.currentTime;
+
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(190, now);
+  osc.frequency.linearRampToValueAtTime(620, now + 0.11);
+  osc.frequency.exponentialRampToValueAtTime(140, now + 0.28);
+  gain.gain.setValueAtTime(0.09, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.31);
+}
+
+export function playDogBarkSound(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== 'running') return;
+  const now = ctx.currentTime;
+
+  for (const offset of [0, 0.13]) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(420, now + offset);
+    osc.frequency.exponentialRampToValueAtTime(210, now + offset + 0.08);
+    gain.gain.setValueAtTime(0.09, now + offset);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.09);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now + offset);
+    osc.stop(now + offset + 0.1);
+  }
+}
+
+export function playPaChimeSound(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== 'running') return;
+  const now = ctx.currentTime;
+
+  for (const [idx, freq] of [523, 659, 784].entries()) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+    gain.gain.setValueAtTime(0.055, now + idx * 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.14);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now + idx * 0.08);
+    osc.stop(now + idx * 0.08 + 0.15);
+  }
+}
+

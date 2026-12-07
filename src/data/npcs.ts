@@ -228,6 +228,11 @@ export const NPCS: readonly NpcDefinition[] = [
         condition: { timesOfDay: ['night'] },
       },
       {
+        id: 'saji_mistaken_football',
+        entryNodeId: 'saji_mistaken_footballer_1',
+        priority: 30,
+      },
+      {
         id: 'saji_base_1',
         entryNodeId: 'saji_base_1',
         priority: 20,

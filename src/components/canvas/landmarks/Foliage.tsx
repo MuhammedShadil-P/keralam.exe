@@ -2,17 +2,24 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { CoconutTreeData } from '../../../data/worldData';
+import { useGameStore } from '../../../state/gameStore';
 import type { Vec3Tuple } from '../../../types/game';
 
 export function CoconutTree({ tree }: { readonly tree: CoconutTreeData }) {
+  const { state } = useGameStore();
   const crownRef = useRef<THREE.Group>(null);
   const phase = useMemo(() => tree.rotationY * 1.7, [tree.rotationY]);
 
   useFrame(({ clock }) => {
     if (!crownRef.current) return;
     const t = clock.getElapsedTime();
-    crownRef.current.rotation.z = Math.sin(t * 1.15 + phase) * 0.045;
-    crownRef.current.rotation.x = Math.cos(t * 0.9 + phase) * 0.035;
+    const isHeavy = state.weather === 'heavy_rain';
+    const isRain = state.weather === 'light_rain';
+    const windFreq = isHeavy ? 2.6 : isRain ? 1.75 : 1.15;
+    const windAmp = isHeavy ? 0.115 : isRain ? 0.072 : 0.045;
+    const gust = isHeavy ? Math.sin(t * 0.7 + phase) * 0.035 : 0;
+    crownRef.current.rotation.z = Math.sin(t * windFreq + phase) * windAmp + gust;
+    crownRef.current.rotation.x = Math.cos(t * (windFreq * 0.8) + phase) * (windAmp * 0.75);
   });
 
   const segments = 5;

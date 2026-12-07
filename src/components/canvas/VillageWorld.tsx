@@ -131,6 +131,31 @@ export function VillageWorld() {
       {/* 1. Kavala Junction */}
       <KavalaJunctionProps />
 
+      {/* Roadside Laterite Rainwater Drains (ഓട) along East-West Kavala Spine */}
+      {[
+        [-14.5, -2.95],
+        [-14.5, 2.95],
+        [12.5, -2.95],
+        [12.5, 2.95],
+      ].map(([dx, dz], idx) => (
+        <group key={`drain_${idx}`} position={[dx!, 0.014, dz!]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+            <planeGeometry args={[14.0, 0.42]} />
+            <meshStandardMaterial
+              color={isWet ? '#26444a' : '#3a3833'}
+              roughness={isWet ? 0.14 : 0.92}
+              metalness={isWet ? 0.25 : 0}
+            />
+          </mesh>
+          {[-4.5, 0, 4.5].map((gx, gi) => (
+            <mesh key={gi} position={[gx, 0.01, 0]} receiveShadow>
+              <boxGeometry args={[1.2, 0.025, 0.44]} />
+              <meshStandardMaterial color="#595750" roughness={0.85} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+
       {/* 2. Chandran's Tea Shop */}
       <ChandranTeaShop />
 

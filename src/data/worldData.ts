@@ -323,6 +323,7 @@ export const LANDMARK_INTERACTABLES: readonly InteractableInfo[] = [
 ];
 
 export const VAYANASHALA_CARROM_POS: Vec3Tuple = [-17.4, 0, -30.2];
+export const COMEDY_CHAIR_POS: Vec3Tuple = [-16.0, 0, -29.7];
 export const FESTIVAL_MIC_POS: Vec3Tuple = [18.0, 0.5, -43.0];
 export const MARKET_SHOP_POS: Vec3Tuple = [31.5, 0, -12.5];
 

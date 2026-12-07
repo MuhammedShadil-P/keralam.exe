@@ -129,7 +129,7 @@ export function ChandranTeaShop() {
         <meshStandardMaterial color="#cfb88d" roughness={0.95} />
       </mesh>
 
-      {/* Twin steel tea boilers + jars + yellow radio */}
+      {/* Twin steel tea boilers + jars + ribbed tea glasses + snack tray + yellow radio */}
       <mesh position={[-1.65, 1.56, 2.5]} castShadow>
         <cylinderGeometry args={[0.23, 0.25, 0.56, 12]} />
         <meshStandardMaterial color="#c9d2d6" metalness={0.7} roughness={0.28} />
@@ -138,6 +138,34 @@ export function ChandranTeaShop() {
         <cylinderGeometry args={[0.19, 0.21, 0.48, 12]} />
         <meshStandardMaterial color="#d9a13b" metalness={0.65} roughness={0.3} />
       </mesh>
+      {/* Glass chaya tumblers & banana-leaf vada plate on counter */}
+      {[-0.22, -0.06, 0.48].map((tx, idx) => (
+        <mesh key={`tea_glass_${idx}`} position={[tx, 1.35, 2.66]} castShadow>
+          <cylinderGeometry args={[0.045, 0.036, 0.13, 8]} />
+          <meshStandardMaterial color="#c87a32" transparent opacity={0.85} roughness={0.2} />
+        </mesh>
+      ))}
+      <mesh position={[-0.65, 1.31, 2.68]}>
+        <cylinderGeometry args={[0.16, 0.14, 0.03, 10]} />
+        <meshStandardMaterial color="#3c7a36" roughness={0.7} />
+      </mesh>
+      {[-0.7, -0.6].map((vx, i) => (
+        <mesh key={`cnt_vada_${i}`} position={[vx, 1.35, 2.68]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.038, 0.016, 6, 10]} />
+          <meshStandardMaterial color="#d98c2b" roughness={0.6} />
+        </mesh>
+      ))}
+      {/* Newspaper headlines stack on Tea Bench corner */}
+      <group position={[-2.25, 0.47, 3.8]} rotation={[0, 0.18, 0]}>
+        <mesh castShadow>
+          <boxGeometry args={[0.38, 0.04, 0.28]} />
+          <meshStandardMaterial color="#e8e2d2" roughness={0.92} />
+        </mesh>
+        <mesh position={[0, 0.025, -0.06]}>
+          <boxGeometry args={[0.32, 0.008, 0.08]} />
+          <meshStandardMaterial color="#232924" roughness={0.9} />
+        </mesh>
+      </group>
       <mesh position={[-0.45, 1.47, 2.52]} castShadow>
         <cylinderGeometry args={[0.14, 0.14, 0.38, 10]} />
         <meshStandardMaterial color="#e6f4f7" transparent opacity={0.78} roughness={0.15} />
@@ -362,6 +390,25 @@ export function VayanashalaBuilding() {
         bgColor="#214d48"
         borderColor="#f2d68a"
       />
+      <SignBoard
+        position={[2.55, 2.6, 2.46]}
+        width={2.05}
+        height={0.56}
+        title="ജയലക്ഷ്മി ടൈലേഴ്സ്"
+        subtitle="TAILORING & PRESS"
+        bgColor="#4a2c40"
+        borderColor="#f5c96e"
+      />
+      {/* Vintage Kerala Football Poster mounted on Vayanashala pillar wall */}
+      <SignBoard
+        position={[0.4, 1.85, 2.46]}
+        width={1.1}
+        height={0.82}
+        title="സെവൻസ് കപ്പ്"
+        subtitle="KAVALA FC vs MARKET"
+        bgColor="#1b4332"
+        borderColor="#ffd24c"
+      />
 
       {/* Ground veranda burlap grain sacks & red/green oil drums + reading bench */}
       <mesh position={[1.95, 0.65, 2.65]} castShadow>
@@ -379,6 +426,11 @@ export function VayanashalaBuilding() {
       <mesh position={[-2.9, 0.52, 4.15]} castShadow>
         <boxGeometry args={[2.0, 0.12, 0.48]} />
         <meshStandardMaterial color="#5e3e27" roughness={0.85} />
+      </mesh>
+      {/* Folded Morning Newspaper on Reading Bench */}
+      <mesh position={[-2.4, 0.6, 4.15]} rotation={[0, -0.25, 0]} castShadow>
+        <boxGeometry args={[0.36, 0.03, 0.26]} />
+        <meshStandardMaterial color="#eae4d3" roughness={0.92} />
       </mesh>
 
       {/* Vayanashala Playable Carrom Board on veranda table */}
@@ -561,6 +613,30 @@ export function KeralaHouse({
           </mesh>
         </group>
       )}
+
+      {/* Clothes drying line neatly beside residential side yard */}
+      <group position={[4.55, 0, -0.6]}>
+        {[-1.1, 1.1].map((lz, idx) => (
+          <mesh key={idx} position={[0, 1.05, lz]} castShadow>
+            <cylinderGeometry args={[0.04, 0.045, 2.1, 6]} />
+            <meshStandardMaterial color="#5c3d24" roughness={0.9} />
+          </mesh>
+        ))}
+        <mesh position={[0, 1.95, 0]}>
+          <boxGeometry args={[0.03, 0.03, 2.2]} />
+          <meshStandardMaterial color="#d8d4c8" roughness={0.9} />
+        </mesh>
+        {[
+          { z: -0.55, color: '#2b6cb0', w: 0.45, h: 0.68 },
+          { z: 0.05, color: '#e53e3e', w: 0.4, h: 0.52 },
+          { z: 0.62, color: '#f6f3e8', w: 0.48, h: 0.72 },
+        ].map((cloth, ci) => (
+          <mesh key={ci} position={[0, 1.95 - cloth.h * 0.5, cloth.z]} castShadow>
+            <boxGeometry args={[0.05, cloth.h, cloth.w]} />
+            <meshStandardMaterial color={cloth.color} roughness={0.92} />
+          </mesh>
+        ))}
+      </group>
     </group>
   );
 }

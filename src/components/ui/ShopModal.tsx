@@ -1,4 +1,9 @@
-import { INVENTORY_CATEGORY_LABELS, SHOP_CATALOG, SHOP_METADATA } from '../../data/items';
+import {
+  INVENTORY_CATEGORY_LABELS,
+  isShopOpenNow,
+  SHOP_CATALOG,
+  SHOP_METADATA,
+} from '../../data/items';
 import { useGameStore } from '../../state/gameStore';
 
 export function ShopModal() {
@@ -10,6 +15,7 @@ export function ShopModal() {
 
   const shopId = state.activeShopId;
   const meta = SHOP_METADATA[shopId];
+  const isOpenNow = isShopOpenNow(shopId, state.timeOfDay);
   const items = SHOP_CATALOG.filter((item) => item.shopId === shopId);
   const { wallet } = state;
 
@@ -57,10 +63,24 @@ export function ShopModal() {
         >
           <div>
             <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--accent-gold)' }}>
-              🛍 {meta.title}
+              🛍 {meta.title}{' '}
+              <span
+                style={{
+                  fontSize: 10,
+                  verticalAlign: 'middle',
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  background: isOpenNow
+                    ? 'rgba(72, 199, 116, 0.22)'
+                    : 'rgba(255, 107, 107, 0.22)',
+                  color: isOpenNow ? '#7ee8a6' : '#ff9a9a',
+                }}
+              >
+                {isOpenNow ? 'OPEN' : 'CLOSED (NIGHT)'}
+              </span>
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              {meta.malayalamSubtitle} • Shopkeeper: {meta.ownerName}
+              {meta.malayalamSubtitle} • {meta.ownerName} • {meta.openHoursLabel}
             </div>
           </div>
           <button
@@ -137,6 +157,22 @@ export function ShopModal() {
         </div>
 
         {/* Shop Item Shelf */}
+        {!isOpenNow && (
+          <div
+            style={{
+              background: 'rgba(255, 107, 107, 0.14)',
+              border: '1px solid rgba(255, 107, 107, 0.4)',
+              color: '#ffc9c9',
+              borderRadius: 10,
+              padding: '10px 12px',
+              fontSize: 12.5,
+              fontWeight: 600,
+            }}
+          >
+            🌙 Chanthapadi Market is closed at night! Press [T] to advance to Morning or visit
+            Chandran&apos;s Chaya Kada (open late night).
+          </div>
+        )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto' }}>
           {items.map((item) => {
             const canPayCash = wallet.currentMoney >= item.price;
@@ -200,13 +236,15 @@ export function ShopModal() {
                     <>
                       <button
                         type="button"
-                        disabled={!canPayCash}
+                        disabled={!isOpenNow || !canPayCash}
                         onClick={() => buyShopItem(item.id, false)}
                         style={{
-                          background: canPayCash
-                            ? 'var(--accent-gold)'
-                            : 'rgba(255,255,255,0.08)',
-                          color: canPayCash ? '#101613' : 'var(--text-muted)',
+                          background:
+                            isOpenNow && canPayCash
+                              ? 'var(--accent-gold)'
+                              : 'rgba(255,255,255,0.08)',
+                          color:
+                            isOpenNow && canPayCash ? '#101613' : 'var(--text-muted)',
                           border: 'none',
                           borderRadius: 8,
                           padding: '7px 12px',
@@ -214,12 +252,17 @@ export function ShopModal() {
                           fontWeight: 700,
                         }}
                       >
-                        {canPayCash ? `Buy Cash ₹${item.price}` : `Need ₹${item.price}`}
+                        {!isOpenNow
+                          ? 'Closed'
+                          : canPayCash
+                            ? `Buy Cash ₹${item.price}`
+                            : `Need ₹${item.price}`}
                       </button>
 
                       {item.supportsCredit ? (
                         <button
                           type="button"
+                          disabled={!isOpenNow}
                           onClick={() => buyShopItem(item.id, true)}
                           style={{
                             background: 'rgba(255, 124, 92, 0.16)',

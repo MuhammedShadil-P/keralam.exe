@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   BOX_COLLIDERS,
+  COMEDY_CHAIR_POS,
   CYLINDER_COLLIDERS,
   DELIVERY_DOOR_POS,
   FESTIVAL_GROUND_POS,
@@ -22,12 +23,14 @@ import {
   VILLAGE_HALF_SIZE,
   WRONG_DELIVERY_HOUSES,
 } from '../../data/worldData';
+import { isShopOpenNow } from '../../data/items';
 import { NPCS } from '../../data/npcs';
 import { WORLD_COLLECTIBLES } from '../../data/rumors';
 import { KAVALA_TITLE_MAP } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
 import { playFootstepSound, playJumpSound, playSlipSound, unlockAudio } from '../../systems/audio';
 import { resolveCameraObstruction, resolvePlayerMovement } from '../../systems/collision';
+import { LIVE_DOG_POS } from '../../systems/dogPosition';
 import { LIVE_NPC_POSITIONS } from '../../systems/npcPositions';
 import { LIVE_PLAYER_POS } from '../../systems/playerPosition';
 import { findMossZoneAt, getGroundHeight } from '../../systems/terrain';
@@ -71,6 +74,7 @@ export function PlayerController() {
     closeShop,
     openMissionsModal,
     closeMissionsModal,
+    triggerInconvenientCall,
   } = useGameStore();
 
   const playerGroupRef = useRef<THREE.Group>(null);
@@ -102,6 +106,8 @@ export function PlayerController() {
   const slipCooldownRef = useRef(0);
   const crowTimerRef = useRef(0);
   const crowCooldownRef = useRef(0);
+  const sprintCallTimerRef = useRef(0);
+  const sprintCallCooldownRef = useRef(0);
   const camTargetVecRef = useRef(new THREE.Vector3());
 
   const stateRef = useRef(state);
@@ -128,6 +134,7 @@ export function PlayerController() {
     closeShop,
     openMissionsModal,
     closeMissionsModal,
+    triggerInconvenientCall,
   });
   actionsRef.current = {
     interactWith,
@@ -150,6 +157,7 @@ export function PlayerController() {
     closeShop,
     openMissionsModal,
     closeMissionsModal,
+    triggerInconvenientCall,
   };
 
   useEffect(() => {
@@ -424,6 +432,9 @@ export function PlayerController() {
     if (crowCooldownRef.current > 0) {
       crowCooldownRef.current = Math.max(0, crowCooldownRef.current - dt);
     }
+    if (sprintCallCooldownRef.current > 0) {
+      sprintCallCooldownRef.current = Math.max(0, sprintCallCooldownRef.current - dt);
+    }
 
     let wantsSprint = false;
     let horizSpeed = 0;
@@ -572,7 +583,23 @@ export function PlayerController() {
           } else {
             actionsRef.current.notifySlipWithoutParcel();
           }
+          if (sprintCallCooldownRef.current <= 0) {
+            sprintCallCooldownRef.current = 45;
+            actionsRef.current.triggerInconvenientCall('slip');
+          }
         }
+      }
+
+      // Friend calls right when you are mid madakki-kuthal sprint!
+      if (wantsSprint && horizSpeed > 5.0 && sprintCallCooldownRef.current <= 0) {
+        sprintCallTimerRef.current += dt;
+        if (sprintCallTimerRef.current >= 14.0) {
+          sprintCallTimerRef.current = 0;
+          sprintCallCooldownRef.current = 55;
+          actionsRef.current.triggerInconvenientCall('sprint');
+        }
+      } else {
+        sprintCallTimerRef.current = Math.max(0, sprintCallTimerRef.current - dt * 0.5);
       }
 
       // Outdoor Crow Swoop check while carrying snacks or Mystery Parcel
@@ -724,9 +751,25 @@ export function PlayerController() {
           id: 'shop_market_stall',
           kind: 'shop',
           shopId: 'market_stall',
-          label: 'Browse Chanthapadi Market & Cosmetics Shop',
+          label: isShopOpenNow('market_stall', currentState.timeOfDay)
+            ? 'Browse Chanthapadi Market & Cosmetics Shop'
+            : 'Chanthapadi Market (Closed at Night)',
           position: MARKET_SHOP_POS,
           radius: 3.2,
+        },
+        {
+          id: 'vayanashala_comedy_chair',
+          kind: 'comedy_chair',
+          label: 'Move White Plastic Chair',
+          position: COMEDY_CHAIR_POS,
+          radius: 2.3,
+        },
+        {
+          id: 'pappu_stray_dog',
+          kind: 'stray_dog',
+          label: 'Pet Pappu (Kavala Indie Dog)',
+          position: [LIVE_DOG_POS.x, LIVE_DOG_POS.y, LIVE_DOG_POS.z],
+          radius: 2.3,
         },
       );
 

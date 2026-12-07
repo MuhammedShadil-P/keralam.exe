@@ -13,13 +13,17 @@ import { EAVESDROP_CONVERSATIONS, WORLD_COLLECTIBLES } from '../data/rumors';
 import { evaluateUnlockedTitles, KAVALA_TITLE_MAP } from '../data/titles';
 import {
   DEFAULT_EQUIPPED_COSMETICS,
+  isShopOpenNow,
   makeInventoryItem,
   SHOP_CATALOG,
 } from '../data/items';
 import { BOX_COLLIDERS, CYLINDER_COLLIDERS, VILLAGE_HALF_SIZE } from '../data/worldData';
 import {
   playBusHornSound,
+  playChairScrapeSound,
   playCrowSound,
+  playDogBarkSound,
+  playPaChimeSound,
   playParcelSound,
   playPowerCutSound,
   playPuddleSplashSound,
@@ -151,6 +155,12 @@ export interface CentralGameState {
   readonly questStates: Readonly<Record<string, QuestProgress>>;
   readonly trackedQuestId: string | null;
   readonly isMissionModalOpen: boolean;
+  readonly chairNudgeCount: number;
+  readonly incomingComedyCall: {
+    readonly id: number;
+    readonly caller: string;
+    readonly message: string;
+  } | null;
 }
 
 const INITIAL_MONEY = 40;
@@ -254,6 +264,8 @@ const initialState: CentralGameState = {
   questStates: createInitialQuestStates(),
   trackedQuestId: 'tea_shop_parcel',
   isMissionModalOpen: false,
+  chairNudgeCount: 0,
+  incomingComedyCall: null,
 };
 
 type GameAction =
@@ -299,6 +311,10 @@ type GameAction =
   | { type: 'SET_TRACKED_QUEST'; questId: string | null }
   | { type: 'CHECK_WEDDING_DELIVERY'; houseId: string; houseName: string }
   | { type: 'BUS_STOP_CHECKED' }
+  | { type: 'NUDGE_COMEDY_CHAIR' }
+  | { type: 'PET_STRAY_DOG' }
+  | { type: 'TRIGGER_INCONVENIENT_CALL'; reason: 'slip' | 'sprint' }
+  | { type: 'DISMISS_COMEDY_CALL' }
   | { type: 'TICK_EVENTS'; dt: number }
   | { type: 'TRIGGER_EVENT_DEBUG'; eventId: EnvironmentalEventId }
   | { type: 'STOP_EVENT_DEBUG'; eventId: EnvironmentalEventId }
@@ -978,9 +994,14 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
           'info',
         );
       }
+      const mispronouncedNames = [
+        'Panchayat PA Announcement: "Will Mr. Shakuntalan Poomaram-Kutty please collect his parcel... oh wait, it says Saraswathi Teacher!"',
+        'Panchayat PA Announcement: "Attention Dr. Biju-Babu-Prakashan-Pillai... whoever owns the red scooter, KSRTC wants the lane!"',
+        'Panchayat PA Announcement: "Calling Master Parameshwaran-Junior-Third... uh, Unniyettan says bring the carrom striker!"',
+      ] as const;
       return withNotification(
         state,
-        'Kavala Panchayat Loudspeaker Pole — playing old Malayalam film announcements.',
+        mispronouncedNames[state.nextNotificationId % mispronouncedNames.length]!,
         'comedy',
       );
     }
@@ -1313,6 +1334,14 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
       const catalogItem = SHOP_CATALOG.find((entry) => entry.id === action.itemId);
       if (!catalogItem) return state;
 
+      if (!isShopOpenNow(catalogItem.shopId, state.timeOfDay)) {
+        return withNotification(
+          state,
+          'Shop is currently closed at night! Wait until Morning [T] or visit Chaya Kada.',
+          'comedy',
+        );
+      }
+
       if (catalogItem.category === 'cosmetic' && state.ownedCosmeticIds.includes(catalogItem.id)) {
         return withNotification(
           state,
@@ -1586,6 +1615,57 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
 
     case 'BUS_STOP_CHECKED':
       return processQuestEvent(state, { type: 'bus_stop_checked' });
+
+    case 'NUDGE_COMEDY_CHAIR':
+      return withNotification(
+        {
+          ...state,
+          chairNudgeCount: state.chairNudgeCount + 1,
+        },
+        'KRRREEEK-BOING! The white plastic chair screeched across the veranda!',
+        'comedy',
+      );
+
+    case 'PET_STRAY_DOG':
+      return withNotification(
+        {
+          ...state,
+          reputation: clampReputationStat(
+            state.reputation + 1,
+            REPUTATION_LIMITS.reputation.min,
+            REPUTATION_LIMITS.reputation.max,
+          ),
+        },
+        'Woof! Pappu wagged his tail and trotted along behind your mundu! (+1 Respect)',
+        'success',
+      );
+
+    case 'TRIGGER_INCONVENIENT_CALL': {
+      const callId = state.nextNotificationId;
+      const lines =
+        action.reason === 'slip'
+          ? {
+              caller: 'Kunjuettan',
+              message:
+                '"Monu! Did you just slip in wet moss? Quick—can you check if my newspaper blew away?!"',
+            }
+          : {
+              caller: 'Appu (Club)',
+              message:
+                '"Hello?! Why are you sprinting madakki-kuthal right now—bring safety pins for the stage banner!"',
+            };
+      return {
+        ...state,
+        nextNotificationId: callId + 1,
+        incomingComedyCall: { id: callId, caller: lines.caller, message: lines.message },
+      };
+    }
+
+    case 'DISMISS_COMEDY_CALL':
+      return {
+        ...state,
+        incomingComedyCall: null,
+      };
 
     case 'TICK_EVENTS': {
       const { nextState: nextEvents, startedEvents, endedEvents } = advanceEventManager(
@@ -1954,6 +2034,8 @@ export interface GameStoreContextValue {
   readonly abandonOptionalQuest: (questId: string) => void;
   readonly restartOptionalQuest: (questId: string) => void;
   readonly setTrackedQuest: (questId: string | null) => void;
+  readonly triggerInconvenientCall: (reason: 'slip' | 'sprint') => void;
+  readonly dismissComedyCall: () => void;
 }
 
 const GameStoreContext = createContext<GameStoreContextValue | null>(null);
@@ -1991,7 +2073,26 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       }
 
       if (target.kind === 'loudspeaker') {
+        if (
+          state.damageControlStage !== 'investigate_speaker' &&
+          state.damageControlStage !== 'prove_innocence' &&
+          state.damageControlStage !== 'completed'
+        ) {
+          playPaChimeSound();
+        }
         dispatch({ type: 'INSPECT_LOUDSPEAKER' });
+        return;
+      }
+
+      if (target.kind === 'comedy_chair') {
+        playChairScrapeSound();
+        dispatch({ type: 'NUDGE_COMEDY_CHAIR' });
+        return;
+      }
+
+      if (target.kind === 'stray_dog') {
+        playDogBarkSound();
+        dispatch({ type: 'PET_STRAY_DOG' });
         return;
       }
 
@@ -2308,6 +2409,11 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
     (questId: string | null) => dispatch({ type: 'SET_TRACKED_QUEST', questId }),
     [],
   );
+  const triggerInconvenientCall = useCallback(
+    (reason: 'slip' | 'sprint') => dispatch({ type: 'TRIGGER_INCONVENIENT_CALL', reason }),
+    [],
+  );
+  const dismissComedyCall = useCallback(() => dispatch({ type: 'DISMISS_COMEDY_CALL' }), []);
 
   const value = useMemo<GameStoreContextValue>(
     () => ({
@@ -2363,6 +2469,8 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       abandonOptionalQuest,
       restartOptionalQuest,
       setTrackedQuest,
+      triggerInconvenientCall,
+      dismissComedyCall,
     }),
     [
       state,
@@ -2417,6 +2525,8 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       abandonOptionalQuest,
       restartOptionalQuest,
       setTrackedQuest,
+      triggerInconvenientCall,
+      dismissComedyCall,
     ],
   );
 

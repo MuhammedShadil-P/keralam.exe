@@ -3,12 +3,15 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { WORLD_COLLECTIBLES } from '../../data/rumors';
 import {
+  COMEDY_CHAIR_POS,
   DELIVERY_DOOR_POS,
   KAVALA_LOUDSPEAKER_POS,
   PARCEL_COUNTER_POS,
 } from '../../data/worldData';
 import { useGameStore } from '../../state/gameStore';
+import { LIVE_DOG_POS } from '../../systems/dogPosition';
 import { LIVE_PLAYER_POS } from '../../systems/playerPosition';
+import { getGroundHeight } from '../../systems/terrain';
 
 function ParcelBoxMesh() {
   return (
@@ -38,8 +41,13 @@ export function InteractableMarkers() {
   const crowGroupRef = useRef<THREE.Group>(null);
   const leftWingRef = useRef<THREE.Mesh>(null);
   const rightWingRef = useRef<THREE.Mesh>(null);
+  const dogGroupRef = useRef<THREE.Group>(null);
+  const dogTailRef = useRef<THREE.Mesh>(null);
+  const dogFollowRef = useRef(0);
+  const dogCooldownRef = useRef(0);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
     const t = clock.getElapsedTime();
     if (parcelHaloRef.current) {
       parcelHaloRef.current.rotation.z = t * 1.8;
@@ -70,6 +78,37 @@ export function InteractableMarkers() {
       const flap = Math.sin(t * 18) * 0.68;
       if (leftWingRef.current) leftWingRef.current.rotation.z = flap;
       if (rightWingRef.current) rightWingRef.current.rotation.z = -flap;
+    }
+
+    // Pappu the Stray Dog friendly short follow loop
+    if (dogGroupRef.current && !state.isPaused) {
+      dogCooldownRef.current = Math.max(0, dogCooldownRef.current - dt);
+      const dx = LIVE_PLAYER_POS.x - LIVE_DOG_POS.x;
+      const dz = LIVE_PLAYER_POS.z - LIVE_DOG_POS.z;
+      const dist = Math.hypot(dx, dz);
+
+      if (dogFollowRef.current <= 0 && dogCooldownRef.current <= 0 && dist < 4.8) {
+        dogFollowRef.current = 9.5;
+      }
+
+      if (dogFollowRef.current > 0) {
+        dogFollowRef.current -= dt;
+        if (dogFollowRef.current <= 0) {
+          dogCooldownRef.current = 15.0;
+        } else if (dist > 1.85) {
+          const step = Math.min(dist - 1.75, 4.4 * dt);
+          LIVE_DOG_POS.x += (dx / dist) * step;
+          LIVE_DOG_POS.z += (dz / dist) * step;
+          dogGroupRef.current.rotation.y = Math.atan2(dx, dz);
+        }
+      }
+      LIVE_DOG_POS.y = getGroundHeight(LIVE_DOG_POS.x, LIVE_DOG_POS.z);
+      const trotting = dogFollowRef.current > 0 && dist > 1.9;
+      const bounce = trotting ? Math.abs(Math.sin(t * 14)) * 0.06 : 0;
+      dogGroupRef.current.position.set(LIVE_DOG_POS.x, LIVE_DOG_POS.y + bounce, LIVE_DOG_POS.z);
+      if (dogTailRef.current) {
+        dogTailRef.current.rotation.z = Math.sin(t * (trotting ? 16 : 6)) * 0.45;
+      }
     }
   });
 
@@ -179,10 +218,84 @@ export function InteractableMarkers() {
         </group>
       )}
 
-      {/* Hidden Collectibles (Carrom Striker & Festival Brass Badge) */}
+      {/* Squeaky White Plastic Veranda Chair (moves & squeaks on [E]) */}
+      <group
+        position={[
+          COMEDY_CHAIR_POS[0] + (state.chairNudgeCount % 2) * 0.45,
+          COMEDY_CHAIR_POS[1],
+          COMEDY_CHAIR_POS[2],
+        ]}
+        rotation={[0, state.chairNudgeCount * 0.35, 0]}
+      >
+        <mesh position={[0, 0.42, 0]} castShadow>
+          <boxGeometry args={[0.48, 0.06, 0.48]} />
+          <meshStandardMaterial color="#f2f4f7" roughness={0.55} />
+        </mesh>
+        <mesh position={[0, 0.74, -0.21]} castShadow>
+          <boxGeometry args={[0.48, 0.58, 0.06]} />
+          <meshStandardMaterial color="#f2f4f7" roughness={0.55} />
+        </mesh>
+        {(
+          [
+            [-0.19, -0.19],
+            [0.19, -0.19],
+            [-0.19, 0.19],
+            [0.19, 0.19],
+          ] as const
+        ).map(([lx, lz], li) => (
+          <mesh key={li} position={[lx, 0.21, lz]} castShadow>
+            <cylinderGeometry args={[0.028, 0.022, 0.42, 6]} />
+            <meshStandardMaterial color="#e3e7ed" roughness={0.6} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Pappu the Friendly Kerala Indie Dog */}
+      <group ref={dogGroupRef} position={[LIVE_DOG_POS.x, LIVE_DOG_POS.y, LIVE_DOG_POS.z]}>
+        <mesh position={[0, 0.26, 0]} castShadow>
+          <capsuleGeometry args={[0.14, 0.34, 6, 10]} />
+          <meshStandardMaterial color="#b5773c" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, 0.38, 0.24]} castShadow>
+          <sphereGeometry args={[0.13, 10, 10]} />
+          <meshStandardMaterial color="#b5773c" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, 0.35, 0.36]}>
+          <boxGeometry args={[0.09, 0.07, 0.1]} />
+          <meshStandardMaterial color="#2b2119" roughness={0.7} />
+        </mesh>
+        <mesh position={[-0.08, 0.48, 0.22]} rotation={[0.2, 0, 0.25]}>
+          <boxGeometry args={[0.05, 0.1, 0.06]} />
+          <meshStandardMaterial color="#6e421d" roughness={0.85} />
+        </mesh>
+        <mesh position={[0.08, 0.48, 0.22]} rotation={[0.2, 0, -0.25]}>
+          <boxGeometry args={[0.05, 0.1, 0.06]} />
+          <meshStandardMaterial color="#6e421d" roughness={0.85} />
+        </mesh>
+        <mesh ref={dogTailRef} position={[0, 0.36, -0.24]} rotation={[-0.7, 0, 0]}>
+          <cylinderGeometry args={[0.025, 0.02, 0.22, 6]} />
+          <meshStandardMaterial color="#faf3e3" roughness={0.85} />
+        </mesh>
+        {(
+          [
+            [-0.08, 0.14],
+            [0.08, 0.14],
+            [-0.08, -0.14],
+            [0.08, -0.14],
+          ] as const
+        ).map(([px, pz], pi) => (
+          <mesh key={pi} position={[px, 0.11, pz]} castShadow>
+            <cylinderGeometry args={[0.032, 0.028, 0.22, 6]} />
+            <meshStandardMaterial color="#f5e6cc" roughness={0.85} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Hidden Collectibles (Bus Tickets, Vintage Coins, Football Cards, Festival Badges, Phone Accessories & Striker) */}
       {WORLD_COLLECTIBLES.map((item) => {
         if (state.collectedItemIds.includes(item.id)) return null;
-        const clueDiscovered = state.discoveredClueIds.includes(item.requiredClueId);
+        const clueDiscovered =
+          item.requiredClueId === '' || state.discoveredClueIds.includes(item.requiredClueId);
         return (
           <group
             key={item.id}
@@ -195,6 +308,44 @@ export function InteractableMarkers() {
                   color="#fff8dc"
                   emissive="#f5d77f"
                   emissiveIntensity={clueDiscovered ? 0.9 : 0.25}
+                />
+              </mesh>
+            ) : item.id === 'collectible_bus_ticket' ? (
+              <mesh rotation={[0.3, 0.4, 0]} castShadow>
+                <boxGeometry args={[0.26, 0.03, 0.14]} />
+                <meshStandardMaterial
+                  color="#f472b6"
+                  emissive="#db2777"
+                  emissiveIntensity={0.45}
+                />
+              </mesh>
+            ) : item.id === 'collectible_vintage_coin' ? (
+              <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+                <cylinderGeometry args={[0.16, 0.16, 0.04, 14]} />
+                <meshStandardMaterial
+                  color="#d9a13b"
+                  metalness={0.85}
+                  roughness={0.22}
+                  emissive="#f59e0b"
+                  emissiveIntensity={0.4}
+                />
+              </mesh>
+            ) : item.id === 'collectible_football_card' ? (
+              <mesh rotation={[0.45, 0.25, 0]} castShadow>
+                <boxGeometry args={[0.2, 0.025, 0.28]} />
+                <meshStandardMaterial
+                  color="#f8fafc"
+                  emissive="#48c774"
+                  emissiveIntensity={0.35}
+                />
+              </mesh>
+            ) : item.id === 'collectible_phone_charm' ? (
+              <mesh rotation={[0.2, 0.6, 0]} castShadow>
+                <torusGeometry args={[0.13, 0.035, 8, 16]} />
+                <meshStandardMaterial
+                  color="#f5b942"
+                  emissive="#f59e0b"
+                  emissiveIntensity={0.55}
                 />
               </mesh>
             ) : (
@@ -211,11 +362,11 @@ export function InteractableMarkers() {
             )}
             {clueDiscovered && (
               <mesh position={[0, -0.16, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                <ringGeometry args={[0.32, 0.45, 20]} />
+                <ringGeometry args={[0.3, 0.42, 20]} />
                 <meshStandardMaterial
                   color="#7ee8a6"
                   emissive="#48c774"
-                  emissiveIntensity={1.0}
+                  emissiveIntensity={0.9}
                   side={THREE.DoubleSide}
                 />
               </mesh>

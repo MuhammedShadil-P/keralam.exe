@@ -23,6 +23,26 @@ function shortestAngleLerp(current: number, target: number, alpha: number): numb
   return current + diff * alpha;
 }
 
+const EVENING_TEA_SPOTS: Readonly<Record<string, readonly [number, number]>> = {
+  kunjuettan: [7.6, -6.5],
+  npc_meera: [9.4, -5.3],
+  npc_unniyettan: [11.0, -5.5],
+  npc_saji: [6.3, -5.5],
+};
+
+const FOOTBALL_SPECTATOR_SPOTS: Readonly<Record<string, readonly [number, number]>> = {
+  kunjuettan: [34.4, 11.4],
+  npc_appu: [36.5, 11.2],
+  npc_saji: [38.6, 11.4],
+};
+
+const RAIN_SHELTER_SPOTS: Readonly<Record<string, readonly [number, number]>> = {
+  npc_kuttappan: [-9.2, -5.3], // Bus stop shelter
+  npc_saji: [6.8, -6.1], // Tea shop awning
+  npc_appu: [-14.2, -30.4], // Vayanashala veranda
+  npc_roshith: [35.0, -12.4], // Market awning
+};
+
 function NpcAgent({ npc }: { readonly npc: NpcDefinition }) {
   const { state } = useGameStore();
   const rootRef = useRef<THREE.Group>(null);
@@ -54,7 +74,25 @@ function NpcAgent({ npc }: { readonly npc: NpcDefinition }) {
       let targetX = posRef.current.x;
       let targetZ = posRef.current.z;
 
-      if (current.timeOfDay === 'day') {
+      const isFootballMatch =
+        current.questStates.parambu_messi_final?.status === 'active' ||
+        (current.timeOfDay === 'evening' && current.footballGoalsScored > 0);
+      const footballSpot = isFootballMatch ? FOOTBALL_SPECTATOR_SPOTS[npc.id] : undefined;
+      const rainShelterSpot =
+        current.weather === 'heavy_rain' ? RAIN_SHELTER_SPOTS[npc.id] : undefined;
+      const eveningTeaSpot =
+        current.timeOfDay === 'evening' ? EVENING_TEA_SPOTS[npc.id] : undefined;
+
+      if (footballSpot) {
+        targetX = footballSpot[0];
+        targetZ = footballSpot[1];
+      } else if (rainShelterSpot) {
+        targetX = rainShelterSpot[0];
+        targetZ = rainShelterSpot[1];
+      } else if (eveningTeaSpot) {
+        targetX = eveningTeaSpot[0];
+        targetZ = eveningTeaSpot[1];
+      } else if (current.timeOfDay === 'day') {
         const wp = npc.dayRoute[waypointIdxRef.current] ?? initialPos;
         targetX = wp[0];
         targetZ = wp[2];
@@ -69,19 +107,31 @@ function NpcAgent({ npc }: { readonly npc: NpcDefinition }) {
       const dx = targetX - posRef.current.x;
       const dz = targetZ - posRef.current.z;
       const dist = Math.hypot(dx, dz);
+      const rainPaceMultiplier = current.weather !== 'clear' ? 1.25 : 1.0;
 
       if (dist > 0.25) {
-        if (current.timeOfDay === 'day' && waitTimerRef.current > 0) {
+        if (
+          !footballSpot &&
+          !rainShelterSpot &&
+          current.timeOfDay === 'day' &&
+          waitTimerRef.current > 0
+        ) {
           waitTimerRef.current = Math.max(0, waitTimerRef.current - dt);
         } else {
           isMoving = true;
-          const step = Math.min(dist, npc.walkSpeed * dt);
+          const step = Math.min(dist, npc.walkSpeed * rainPaceMultiplier * dt);
           posRef.current.x += (dx / dist) * step;
           posRef.current.z += (dz / dist) * step;
           const desiredYaw = Math.atan2(dx, dz);
           yawRef.current = shortestAngleLerp(yawRef.current, desiredYaw, Math.min(1, dt * 8));
         }
-      } else if (current.timeOfDay === 'day' && npc.dayRoute.length > 1) {
+      } else if (
+        !footballSpot &&
+        !rainShelterSpot &&
+        !eveningTeaSpot &&
+        current.timeOfDay === 'day' &&
+        npc.dayRoute.length > 1
+      ) {
         waypointIdxRef.current = (waypointIdxRef.current + 1) % npc.dayRoute.length;
         waitTimerRef.current = 3.2;
       }

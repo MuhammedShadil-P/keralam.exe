@@ -25,12 +25,19 @@ export function HudOverlay() {
     interactWith,
     openPhone,
     openMissionsModal,
+    dismissComedyCall,
     togglePaused,
     toggleTimeOfDay,
     cycleWeather,
     dismissNotification,
     dismissReputationPopup,
   } = useGameStore();
+
+  useEffect(() => {
+    if (!state.incomingComedyCall) return;
+    const id = window.setTimeout(() => dismissComedyCall(), 5500);
+    return () => window.clearTimeout(id);
+  }, [state.incomingComedyCall, dismissComedyCall]);
 
   useEffect(() => {
     if (state.notifications.length === 0) return;
@@ -651,6 +658,51 @@ export function HudOverlay() {
             <span>
               <strong style={{ color: 'var(--text-main)' }}>P/I</strong> Phone &amp; Bag
             </span>
+          </div>
+        </div>
+      )}
+
+      {/* Untimely Friend Call Non-Blocking Popup */}
+      {state.incomingComedyCall && (
+        <div
+          style={{
+            position: 'fixed',
+            right: 20,
+            bottom: 84,
+            maxWidth: 320,
+            background: 'rgba(20, 34, 24, 0.96)',
+            border: '2px solid #48c774',
+            borderRadius: 14,
+            padding: '10px 14px',
+            boxShadow: '0 14px 36px rgba(0,0,0,0.55)',
+            pointerEvents: 'auto',
+            zIndex: 25,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#7ee8a6' }}>
+              📞 Incoming Call: {state.incomingComedyCall.caller}
+            </span>
+            <button
+              type="button"
+              onClick={dismissComedyCall}
+              style={{
+                background: 'rgba(255,255,255,0.1)',
+                border: 'none',
+                color: '#fff',
+                borderRadius: 6,
+                padding: '2px 7px',
+                fontSize: 10,
+              }}
+            >
+              Dismiss
+            </button>
+          </div>
+          <div style={{ fontSize: 12, color: '#e6f5ec', lineHeight: 1.35 }}>
+            {state.incomingComedyCall.message}
           </div>
         </div>
       )}

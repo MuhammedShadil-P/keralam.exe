@@ -579,6 +579,19 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
   },
 
   // ================= FAME & HIGH-RESPECT REACTIONS =================
+  saji_mistaken_footballer_1: {
+    id: 'saji_mistaken_footballer_1',
+    speaker: 'Turbo Saji',
+    speakerRole: 'Kavala Auto Driver',
+    malayalamText:
+      'സാറേ!! നിങ്ങൾ എറണാകുളം സെവൻസ് താരം "കവല സിദാൻ ഷാജി" അല്ലേ?! ദയവായി എന്റെ ചായ ഗ്ലാസ്സിൽ ഒരു ഓട്ടോഗ്രാഫ് തരൂ!',
+    englishSubtitle:
+      'SIR!! Wait—aren\'t you "Kavala Zidane Shaji" from the Ernakulam District Sevens finals?! Half the market thinks a pro striker just moved here!',
+    choices: [
+      { label: 'Haha, just delivering parcels around town, Saji chetta!', nextNodeId: null },
+      { label: 'Keep practicing those bicycle kicks!', nextNodeId: 'roshith_fame_1' },
+    ],
+  },
   roshith_fame_1: {
     id: 'roshith_fame_1',
     speaker: 'Roshith',
