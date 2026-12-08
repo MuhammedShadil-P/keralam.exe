@@ -58,6 +58,7 @@ function NpcAgent({ npc }: { readonly npc: NpcDefinition }) {
   const waypointIdxRef = useRef(npc.dayRoute.length > 1 ? 1 : 0);
   const waitTimerRef = useRef(1.5);
   const walkPhaseRef = useRef(0);
+  const moveBlendRef = useRef(0);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -66,7 +67,7 @@ function NpcAgent({ npc }: { readonly npc: NpcDefinition }) {
     const dt = Math.min(rawDelta, 0.05);
     const current = stateRef.current;
     const isTalkingToMe = current.activeNpcId === npc.id && current.activeDialogueNodeId !== null;
-    const isFrozen = current.isPaused || isTalkingToMe;
+    const isFrozen = current.isPaused || current.isMainMenuOpen || isTalkingToMe;
 
     let isMoving = false;
 
@@ -144,26 +145,35 @@ function NpcAgent({ npc }: { readonly npc: NpcDefinition }) {
       z: posRef.current.z,
     });
 
+    const targetBlend = isMoving ? 1 : 0;
+    moveBlendRef.current += (targetBlend - moveBlendRef.current) * Math.min(1, dt * 8.5);
+    const blend = moveBlendRef.current;
+
     if (rootRef.current) {
-      const bob = isMoving ? Math.abs(Math.sin(walkPhaseRef.current)) * 0.04 : Math.sin(clock.getElapsedTime() * 2) * 0.015;
+      const elapsed = clock.getElapsedTime();
+      const bob =
+        Math.abs(Math.sin(walkPhaseRef.current)) * 0.04 * blend +
+        Math.sin(elapsed * 2.0) * 0.014 * (1 - blend);
       rootRef.current.position.set(posRef.current.x, posRef.current.y + bob, posRef.current.z);
       rootRef.current.rotation.y = yawRef.current;
     }
 
-    if (isMoving) {
-      walkPhaseRef.current += dt * 7.5;
-    } else {
-      walkPhaseRef.current = 0;
+    if (blend > 0.02) {
+      walkPhaseRef.current += dt * (4.5 + 3.2 * blend);
     }
-    const swing = isMoving ? Math.sin(walkPhaseRef.current) * 0.45 : 0;
+    const swing = Math.sin(walkPhaseRef.current) * 0.46 * blend;
+    const talkGesture = isTalkingToMe ? Math.sin(clock.getElapsedTime() * 4.8) * 0.28 - 0.35 : 0;
 
     if (leftLegRef.current && rightLegRef.current) {
       leftLegRef.current.rotation.x = swing;
       rightLegRef.current.rotation.x = -swing;
     }
     if (leftArmRef.current && rightArmRef.current) {
-      leftArmRef.current.rotation.x = -swing * 0.7;
-      rightArmRef.current.rotation.x = swing * 0.7;
+      const targetLeftX = -swing * 0.7;
+      const targetRightX = isTalkingToMe ? talkGesture : swing * 0.7;
+      const armLerp = Math.min(1, dt * 10);
+      leftArmRef.current.rotation.x += (targetLeftX - leftArmRef.current.rotation.x) * armLerp;
+      rightArmRef.current.rotation.x += (targetRightX - rightArmRef.current.rotation.x) * armLerp;
     }
 
     if (badgeRef.current) {

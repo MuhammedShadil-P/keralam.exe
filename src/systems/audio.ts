@@ -1,8 +1,13 @@
 let audioCtx: AudioContext | null = null;
 let noiseBuffer: AudioBuffer | null = null;
+let ambienceNoiseBuffer: AudioBuffer | null = null;
 let sfxBus: GainNode | null = null;
 let musicBus: GainNode | null = null;
+let rainGain: GainNode | null = null;
+let rainFilter: BiquadFilterNode | null = null;
+let teaShopGain: GainNode | null = null;
 let musicStarted = false;
+let ambienceStarted = false;
 let currentSfxVolume = 0.85;
 let currentMusicVolume = 0.35;
 
@@ -78,12 +83,94 @@ function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
   return buffer;
 }
 
+function getAmbienceNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (ambienceNoiseBuffer) return ambienceNoiseBuffer;
+  const length = Math.floor(ctx.sampleRate * 2.0);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let lastOut = 0;
+  for (let i = 0; i < length; i++) {
+    const white = Math.random() * 2 - 1;
+    // Soft pink/brown tilt so rain & kettle ambience sounds natural without harsh hiss
+    lastOut = (lastOut + 0.08 * white) / 1.08;
+    data[i] = Math.max(-1, Math.min(1, lastOut * 2.2 + white * 0.25));
+  }
+  ambienceNoiseBuffer = buffer;
+  return buffer;
+}
+
+function ensureAmbienceNodes(ctx: AudioContext): void {
+  if (ambienceStarted || ctx.state !== 'running') return;
+  ambienceStarted = true;
+
+  const bus = getSfxBus(ctx);
+  const buf = getAmbienceNoiseBuffer(ctx);
+
+  // Continuous looping rain bed
+  const rainSrc = ctx.createBufferSource();
+  rainSrc.buffer = buf;
+  rainSrc.loop = true;
+  rainFilter = ctx.createBiquadFilter();
+  rainFilter.type = 'lowpass';
+  rainFilter.frequency.value = 1400;
+  rainGain = ctx.createGain();
+  rainGain.gain.value = 0;
+  rainSrc.connect(rainFilter).connect(rainGain).connect(bus);
+  rainSrc.start();
+
+  // Continuous subtle tea-shop kettle steam bed
+  const teaSrc = ctx.createBufferSource();
+  teaSrc.buffer = buf;
+  teaSrc.loop = true;
+  const teaFilter = ctx.createBiquadFilter();
+  teaFilter.type = 'bandpass';
+  teaFilter.frequency.value = 2350;
+  teaFilter.Q.value = 1.6;
+  teaShopGain = ctx.createGain();
+  teaShopGain.gain.value = 0;
+  teaSrc.connect(teaFilter).connect(teaShopGain).connect(bus);
+  teaSrc.start();
+}
+
 export function unlockAudio(): void {
   const ctx = ensureAudioContext();
   if (ctx) {
     getSfxBus(ctx);
     ensureAmbientMusic(ctx);
+    ensureAmbienceNodes(ctx);
   }
+}
+
+export function updateRainAmbience(
+  weather: 'clear' | 'light_rain' | 'heavy_rain',
+  enabled: boolean,
+  isPaused: boolean,
+): void {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  ensureAmbienceNodes(audioCtx);
+  if (!rainGain || !rainFilter) return;
+
+  const targetGain =
+    !enabled || isPaused
+      ? 0
+      : weather === 'heavy_rain'
+        ? 0.075
+        : weather === 'light_rain'
+          ? 0.028
+          : 0;
+  const targetFreq = weather === 'heavy_rain' ? 1850 : 1200;
+  rainGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.35);
+  rainFilter.frequency.setTargetAtTime(targetFreq, audioCtx.currentTime, 0.35);
+}
+
+export function updateTeaShopAmbience(proximityFactor01: number, isOpenNow: boolean, isPaused: boolean): void {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  ensureAmbienceNodes(audioCtx);
+  if (!teaShopGain) return;
+
+  const clamped = Math.max(0, Math.min(1, proximityFactor01));
+  const targetGain = isPaused || !isOpenNow ? 0 : clamped * 0.022;
+  teaShopGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.25);
 }
 
 export function playFootstepSound(isWet: boolean, isSprinting: boolean): void {
@@ -388,5 +475,154 @@ export function playPaChimeSound(): void {
     osc.start(now + idx * 0.08);
     osc.stop(now + idx * 0.08 + 0.15);
   }
+}
+
+export function playThunderSound(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== 'running') return;
+  const now = ctx.currentTime;
+
+  const src = ctx.createBufferSource();
+  src.buffer = getAmbienceNoiseBuffer(ctx);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(240, now);
+  filter.frequency.exponentialRampToValueAtTime(54, now + 1.9);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.22, now + 0.14);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 2.1);
+
+  src.connect(filter).connect(gain).connect(getSfxBus(ctx));
+  src.start(now);
+  src.stop(now + 2.15);
+}
+
+export function playTeaShopClinkSound(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== 'running') return;
+  const now = ctx.currentTime;
+
+  for (const [offset, freq] of [
+    [0, 1860],
+    [0.09, 2140],
+  ] as const) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now + offset);
+    gain.gain.setValueAtTime(0.025, now + offset);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.09);
+    osc.connect(gain).connect(getSfxBus(ctx));
+    osc.start(now + offset);
+    osc.stop(now + offset + 0.1);
+  }
+}
+
+export function playTeaSipSound(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== 'running') return;
+  const now = ctx.currentTime;
+
+  const src = ctx.createBufferSource();
+  src.buffer = getNoiseBuffer(ctx);
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(1400, now);
+  filter.frequency.linearRampToValueAtTime(2200, now + 0.22);
+  filter.Q.setValueAtTime(2.5, now);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.055, now + 0.05);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+  src.connect(filter).connect(gain).connect(getSfxBus(ctx));
+  src.start(now);
+  src.stop(now + 0.3);
+}
+
+export function playCarromStrikeSound(power01: number): void {
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== 'running') return;
+  const now = ctx.currentTime;
+  const strength = 0.45 + Math.max(0, Math.min(1, power01)) * 0.55;
+
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(480 * strength, now);
+  osc.frequency.exponentialRampToValueAtTime(140, now + 0.055);
+  gain.gain.setValueAtTime(0.11 * strength, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+  osc.connect(gain).connect(getSfxBus(ctx));
+  osc.start(now);
+  osc.stop(now + 0.07);
+}
+
+export function playCarromClackSound(intensity01: number): void {
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== 'running') return;
+  const now = ctx.currentTime;
+  const v = Math.max(0.15, Math.min(1, intensity01));
+
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(920 + Math.random() * 260, now);
+  osc.frequency.exponentialRampToValueAtTime(340, now + 0.032);
+  gain.gain.setValueAtTime(0.095 * v, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+  osc.connect(gain).connect(getSfxBus(ctx));
+  osc.start(now);
+  osc.stop(now + 0.04);
+}
+
+export function playCarromPocketSound(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== 'running') return;
+  const now = ctx.currentTime;
+
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(280, now);
+  osc.frequency.exponentialRampToValueAtTime(95, now + 0.14);
+  gain.gain.setValueAtTime(0.12, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+  osc.connect(gain).connect(getSfxBus(ctx));
+  osc.start(now);
+  osc.stop(now + 0.16);
+}
+
+export function playUiSound(kind: 'click' | 'open' | 'close' | 'confirm' = 'click'): void {
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state !== 'running') return;
+  const now = ctx.currentTime;
+
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+
+  if (kind === 'open') {
+    osc.frequency.setValueAtTime(480, now);
+    osc.frequency.exponentialRampToValueAtTime(720, now + 0.055);
+  } else if (kind === 'close') {
+    osc.frequency.setValueAtTime(580, now);
+    osc.frequency.exponentialRampToValueAtTime(360, now + 0.055);
+  } else if (kind === 'confirm') {
+    osc.frequency.setValueAtTime(560, now);
+    osc.frequency.exponentialRampToValueAtTime(840, now + 0.08);
+  } else {
+    osc.frequency.setValueAtTime(640, now);
+    osc.frequency.exponentialRampToValueAtTime(420, now + 0.03);
+  }
+
+  gain.gain.setValueAtTime(0.04, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+  osc.connect(gain).connect(getSfxBus(ctx));
+  osc.start(now);
+  osc.stop(now + 0.085);
 }
 

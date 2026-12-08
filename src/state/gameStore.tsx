@@ -29,6 +29,9 @@ import {
   playParcelSound,
   playPowerCutSound,
   playPuddleSplashSound,
+  playTeaShopClinkSound,
+  playTeaSipSound,
+  playUiSound,
   setAmbientMusicVolume,
   setSfxMasterVolume,
 } from '../systems/audio';
@@ -178,6 +181,8 @@ export interface CentralGameState {
     readonly message: string;
   } | null;
   readonly settings: GameSettings;
+  readonly isMainMenuOpen: boolean;
+  readonly hasEnteredWorld: boolean;
   readonly isContinuePromptOpen: boolean;
   readonly savedGameSummary: SavedGameDataV2 | null;
   readonly loadedPlayerTransform: SavePlayerTransform | null;
@@ -185,6 +190,8 @@ export interface CentralGameState {
   readonly checkpointSeq: number;
   readonly lastSavedAt: string | null;
   readonly lastSaveReason: 'checkpoint' | 'manual' | null;
+  readonly teaSipTick: number;
+  readonly interactAnimTick: number;
 }
 
 const INITIAL_MONEY = 40;
@@ -291,6 +298,8 @@ const initialState: CentralGameState = {
   chairNudgeCount: 0,
   incomingComedyCall: null,
   settings: DEFAULT_GAME_SETTINGS,
+  isMainMenuOpen: true,
+  hasEnteredWorld: false,
   isContinuePromptOpen: false,
   savedGameSummary: null,
   loadedPlayerTransform: null,
@@ -298,6 +307,8 @@ const initialState: CentralGameState = {
   checkpointSeq: 0,
   lastSavedAt: null,
   lastSaveReason: null,
+  teaSipTick: 0,
+  interactAnimTick: 0,
 };
 
 function clampTransformSafely(raw: SavePlayerTransform): SavePlayerTransform {
@@ -375,7 +386,8 @@ function createInitialStoreState(): CentralGameState {
       settings: storedSettings,
       mouseSensitivity: storedSettings.cameraSensitivity,
       savedGameSummary: parsedSave.data,
-      isContinuePromptOpen: true,
+      isMainMenuOpen: true,
+      isContinuePromptOpen: false,
       lastSavedAt: parsedSave.data.savedAt,
       lastSaveReason: parsedSave.data.reason,
       notifications: parsedSave.migratedFromV1
@@ -396,6 +408,7 @@ function createInitialStoreState(): CentralGameState {
       ...initialState,
       settings: storedSettings,
       mouseSensitivity: storedSettings.cameraSensitivity,
+      isMainMenuOpen: true,
       notifications: [
         {
           id: 1,
@@ -411,6 +424,7 @@ function createInitialStoreState(): CentralGameState {
     ...initialState,
     settings: storedSettings,
     mouseSensitivity: storedSettings.cameraSensitivity,
+    isMainMenuOpen: true,
   };
 }
 
@@ -492,7 +506,10 @@ type GameAction =
     }
   | { type: 'LOAD_SAVED_GAME'; data: SavedGameDataV2 }
   | { type: 'START_NEW_GAME' }
-  | { type: 'DISMISS_CONTINUE_PROMPT' };
+  | { type: 'DISMISS_CONTINUE_PROMPT' }
+  | { type: 'OPEN_MAIN_MENU' }
+  | { type: 'RESUME_FROM_MAIN_MENU' }
+  | { type: 'TRIGGER_INTERACT_ANIM' };
 
 function withNotification(
   state: CentralGameState,
@@ -1043,6 +1060,7 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
               ...state,
               unpaidTeaCount: state.unpaidTeaCount + 1,
               inventory: nextInventory,
+              teaSipTick: state.teaSipTick + 1,
             },
             purchase.wallet,
           ),
@@ -1058,10 +1076,11 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
             ...state,
             teaPurchasedCount: state.teaPurchasedCount + 1,
             inventory: nextInventory,
+            teaSipTick: state.teaSipTick + 1,
           },
           purchase.wallet,
         ),
-        `Bought ${catalogItem.name} for ₹${catalogItem.price}! Added to Inventory.`,
+        `Bought ${catalogItem.name} for ₹${catalogItem.price}! Enjoy your hot sip.`,
         'success',
       );
       return triggerReputationEvent(paid, 'tea_paid');
@@ -1683,6 +1702,7 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
             ...state,
             inventory: nextInv,
             playerWetSeconds: warmsUp ? 0 : state.playerWetSeconds,
+            teaSipTick: warmsUp ? state.teaSipTick + 1 : state.teaSipTick,
           },
           warmsUp
             ? `Sipped ${item.name}! Warmed right up (monsoon chill cleared).`
@@ -2121,6 +2141,33 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         isContinuePromptOpen: false,
       };
 
+    case 'OPEN_MAIN_MENU':
+      return {
+        ...state,
+        isMainMenuOpen: true,
+        isPaused: false,
+        isPhoneOpen: false,
+        activeShopId: null,
+        isMissionModalOpen: false,
+        isBlackboardOpen: false,
+        activeDialogueNodeId: null,
+        activeMiniGame: null,
+      };
+
+    case 'RESUME_FROM_MAIN_MENU':
+      return {
+        ...state,
+        isMainMenuOpen: false,
+        hasEnteredWorld: true,
+        isPaused: false,
+      };
+
+    case 'TRIGGER_INTERACT_ANIM':
+      return {
+        ...state,
+        interactAnimTick: state.interactAnimTick + 1,
+      };
+
     case 'LOAD_SAVED_GAME': {
       const data = action.data;
       const safeTransform = clampTransformSafely(data.playerTransform);
@@ -2172,6 +2219,8 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         settings: data.settings,
         mouseSensitivity: data.settings.cameraSensitivity,
         isContinuePromptOpen: false,
+        isMainMenuOpen: false,
+        hasEnteredWorld: true,
         savedGameSummary: data,
         loadedPlayerTransform: safeTransform,
         playerLoadTick: state.playerLoadTick + 1,
@@ -2213,6 +2262,8 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
           playerResetTick: state.playerResetTick + 1,
           savedGameSummary: null,
           isContinuePromptOpen: false,
+          isMainMenuOpen: false,
+          hasEnteredWorld: true,
           lastSavedAt: null,
           lastSaveReason: null,
           nextNotificationId: state.nextNotificationId,
@@ -2382,6 +2433,8 @@ export interface GameStoreContextValue {
   readonly continueSavedGame: () => void;
   readonly startNewGame: () => void;
   readonly dismissContinuePrompt: () => void;
+  readonly openMainMenu: () => void;
+  readonly resumeFromMainMenu: () => void;
   readonly updateSettings: (partial: Partial<GameSettings>) => void;
 }
 
@@ -2421,6 +2474,7 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
     (target: InteractableInfo) => {
       if (
         state.isPaused ||
+        state.isMainMenuOpen ||
         state.isContinuePromptOpen ||
         state.activeDialogueNodeId !== null ||
         state.isBlackboardOpen ||
@@ -2431,6 +2485,9 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       ) {
         return;
       }
+
+      dispatch({ type: 'TRIGGER_INTERACT_ANIM' });
+      playUiSound('click');
 
       if (target.kind === 'shop' && target.shopId) {
         dispatch({ type: 'OPEN_SHOP', shopId: target.shopId });
@@ -2669,11 +2726,11 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
     () => dispatch({ type: 'SET_SITTING_BENCH', sitting: false }),
     [],
   );
-  const orderTea = useCallback(
-    (drink: 'chaya' | 'kattan', onCredit: boolean) =>
-      dispatch({ type: 'ORDER_TEA', drink, onCredit }),
-    [],
-  );
+  const orderTea = useCallback((drink: 'chaya' | 'kattan', onCredit: boolean) => {
+    playTeaShopClinkSound();
+    playTeaSipSound();
+    dispatch({ type: 'ORDER_TEA', drink, onCredit });
+  }, []);
   const payCreditTab = useCallback(() => dispatch({ type: 'PAY_CREDIT_TAB' }), []);
   const completeEavesdrop = useCallback(() => dispatch({ type: 'COMPLETE_EAVESDROP' }), []);
   const setActiveTitle = useCallback(
@@ -2763,7 +2820,11 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
     dispatch({ type: 'REPAY_CREDIT', amount });
   }, []);
   const useInventoryItem = useCallback((itemId: InventoryItemId) => {
-    playParcelSound('pickup');
+    if (itemId === 'item_chaya' || itemId === 'item_kattan') {
+      playTeaSipSound();
+    } else {
+      playParcelSound('pickup');
+    }
     dispatch({ type: 'USE_INVENTORY_ITEM', itemId });
   }, []);
   const openMissionsModal = useCallback(() => dispatch({ type: 'OPEN_MISSIONS_MODAL' }), []);
@@ -2840,8 +2901,21 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
     [],
   );
 
+  const openMainMenu = useCallback(() => {
+    playUiSound('open');
+    dispatch({ type: 'OPEN_MAIN_MENU' });
+  }, []);
+
+  const resumeFromMainMenu = useCallback(() => {
+    playUiSound('confirm');
+    dispatch({ type: 'RESUME_FROM_MAIN_MENU' });
+  }, []);
+
   const updateSettings = useCallback(
-    (partial: Partial<GameSettings>) => dispatch({ type: 'UPDATE_SETTINGS', partial }),
+    (partial: Partial<GameSettings>) => {
+      playUiSound('click');
+      dispatch({ type: 'UPDATE_SETTINGS', partial });
+    },
     [],
   );
 
@@ -2905,6 +2979,8 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       continueSavedGame,
       startNewGame,
       dismissContinuePrompt,
+      openMainMenu,
+      resumeFromMainMenu,
       updateSettings,
     }),
     [
@@ -2966,6 +3042,8 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       continueSavedGame,
       startNewGame,
       dismissContinuePrompt,
+      openMainMenu,
+      resumeFromMainMenu,
       updateSettings,
     ],
   );

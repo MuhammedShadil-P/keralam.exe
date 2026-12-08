@@ -131,6 +131,35 @@ export function VillageWorld() {
       {/* 1. Kavala Junction */}
       <KavalaJunctionProps />
 
+      {/* Glossy Rainwater Puddle Reflections along Kavala Junction & Market during wet weather */}
+      {isWet && (
+        <group>
+          {[
+            [-6.4, 1.4, 1.35],
+            [5.8, -1.6, 1.55],
+            [-15.2, -0.9, 1.25],
+            [14.4, 1.1, 1.45],
+            [0.8, 7.6, 1.2],
+          ].map(([px, pz, rad], idx) => (
+            <mesh
+              key={`puddle_refl_${idx}`}
+              rotation={[-Math.PI / 2, 0, 0]}
+              position={[px!, 0.017, pz!]}
+              receiveShadow
+            >
+              <circleGeometry args={[rad!, 18]} />
+              <meshStandardMaterial
+                color="#3b5362"
+                roughness={0.04}
+                metalness={0.52}
+                transparent
+                opacity={state.weather === 'heavy_rain' ? 0.78 : 0.56}
+              />
+            </mesh>
+          ))}
+        </group>
+      )}
+
       {/* Roadside Laterite Rainwater Drains (ഓട) along East-West Kavala Spine */}
       {[
         [-14.5, -2.95],

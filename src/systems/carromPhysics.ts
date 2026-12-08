@@ -89,6 +89,7 @@ export function createInitialCarromPieces(): CarromPiece[] {
 export interface StepPhysicsResult {
   readonly anyMoving: boolean;
   readonly pocketedThisStep: readonly CarromPieceKind[];
+  readonly maxCollisionSpeed: number;
 }
 
 /**
@@ -102,6 +103,7 @@ export function stepCarromPhysics(
   const scale60 = dtSeconds * 60;
   const friction = Math.pow(0.968, scale60);
   const pocketedThisStep: CarromPieceKind[] = [];
+  let maxCollisionSpeed = 0;
 
   // Move & bounce off board walls
   const minBound = BOARD_MARGIN;
@@ -122,17 +124,21 @@ export function stepCarromPhysics(
 
     if (p.x - p.radius < minBound) {
       p.x = minBound + p.radius;
+      maxCollisionSpeed = Math.max(maxCollisionSpeed, Math.abs(p.vx));
       p.vx = Math.abs(p.vx) * 0.84;
     } else if (p.x + p.radius > maxBound) {
       p.x = maxBound - p.radius;
+      maxCollisionSpeed = Math.max(maxCollisionSpeed, Math.abs(p.vx));
       p.vx = -Math.abs(p.vx) * 0.84;
     }
 
     if (p.y - p.radius < minBound) {
       p.y = minBound + p.radius;
+      maxCollisionSpeed = Math.max(maxCollisionSpeed, Math.abs(p.vy));
       p.vy = Math.abs(p.vy) * 0.84;
     } else if (p.y + p.radius > maxBound) {
       p.y = maxBound - p.radius;
+      maxCollisionSpeed = Math.max(maxCollisionSpeed, Math.abs(p.vy));
       p.vy = -Math.abs(p.vy) * 0.84;
     }
   }
@@ -173,6 +179,7 @@ export function stepCarromPhysics(
 
       if (velAlongNormal > 0) continue;
 
+      maxCollisionSpeed = Math.max(maxCollisionSpeed, Math.abs(velAlongNormal));
       const restitution = 0.88;
       const impulse = (-(1 + restitution) * velAlongNormal) / (1 / massA + 1 / massB);
 
@@ -201,7 +208,7 @@ export function stepCarromPhysics(
     }
   }
 
-  return { anyMoving, pocketedThisStep };
+  return { anyMoving, pocketedThisStep, maxCollisionSpeed };
 }
 
 export function computeAiStrike(

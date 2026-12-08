@@ -82,6 +82,7 @@ export function HudOverlay() {
               : FIRST_MISSION.stageObjectives[state.missionStage];
   const showUi =
     !state.isPaused &&
+    !state.isMainMenuOpen &&
     state.activeDialogueNodeId === null &&
     !state.isBlackboardOpen &&
     !state.isSittingAtBench &&
@@ -89,6 +90,8 @@ export function HudOverlay() {
     !state.isPhoneOpen &&
     !state.isMissionModalOpen &&
     state.activeShopId === null;
+
+  if (state.isMainMenuOpen) return null;
 
   const activeTitle = state.activeTitleId ? KAVALA_TITLE_MAP[state.activeTitleId] : null;
   const standingLabel = getSocialStandingLabel({
@@ -139,8 +142,8 @@ export function HudOverlay() {
             background: 'var(--panel-bg)',
             border: '1px solid var(--panel-border)',
             borderRadius: 12,
-            padding: '12px 16px',
-            maxWidth: 360,
+            padding: '10px 14px',
+            maxWidth: 'min(360px, 31vw)',
             backdropFilter: 'blur(8px)',
             boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
           }}
@@ -622,13 +625,14 @@ export function HudOverlay() {
               background: 'rgba(12, 18, 15, 0.78)',
               border: '1px solid rgba(255,255,255,0.12)',
               borderRadius: 999,
-              padding: '6px 16px',
+              padding: '6px 14px',
               fontSize: 12,
               color: 'var(--text-muted)',
               display: 'flex',
               flexWrap: 'wrap',
               justifyContent: 'center',
-              gap: 12,
+              maxWidth: 'calc(100vw - 40px)',
+              gap: '6px 12px',
             }}
           >
             <span>

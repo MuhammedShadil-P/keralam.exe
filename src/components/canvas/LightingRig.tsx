@@ -12,6 +12,12 @@ export function LightingRig() {
   const { state } = useGameStore();
   const isPowerCutActive = isEventActive(state.eventManager, 'power_cut');
   const preset = resolveEffectiveLighting(state.timeOfDay, state.weather, isPowerCutActive);
+  const shadowSize =
+    state.settings.graphicsQuality === 'high'
+      ? 2048
+      : state.settings.graphicsQuality === 'medium'
+        ? 1536
+        : 1024;
   const lampsOn =
     !isPowerCutActive &&
     (state.timeOfDay === 'evening' ||
@@ -60,15 +66,16 @@ export function LightingRig() {
         color={preset.sunColor}
         intensity={preset.sunIntensity}
         castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
+        shadow-mapSize-width={shadowSize}
+        shadow-mapSize-height={shadowSize}
         shadow-camera-near={1}
         shadow-camera-far={140}
         shadow-camera-left={-55}
         shadow-camera-right={55}
         shadow-camera-top={55}
         shadow-camera-bottom={-55}
-        shadow-bias={-0.0005}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.03}
       />
 
       {/* Kerala Electric Poles & Street Lamps */}

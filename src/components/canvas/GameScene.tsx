@@ -1,5 +1,6 @@
 import { Canvas } from '@react-three/fiber';
 import { useGameStore } from '../../state/gameStore';
+import { AmbienceAudioController } from './AmbienceAudioController';
 import { InteractableMarkers } from './InteractableMarkers';
 import { KsrtcBusEvent } from './KsrtcBusEvent';
 import { LightingRig } from './LightingRig';
@@ -8,7 +9,7 @@ import { PlayerController } from './PlayerController';
 import { VillageWorld } from './VillageWorld';
 import { WeatherSystem } from './WeatherSystem';
 
-export function GameScene() {
+export function GameScene({ onSceneReady }: { readonly onSceneReady?: () => void }) {
   const { state } = useGameStore();
   const quality = state.settings.graphicsQuality;
   const dpr: number | [number, number] =
@@ -18,8 +19,10 @@ export function GameScene() {
     <Canvas
       shadows={quality !== 'low'}
       dpr={dpr}
+      resize={{ debounce: 0 }}
       camera={{ fov: 55, near: 0.1, far: 260, position: [0, 3.5, 18] }}
       style={{ width: '100%', height: '100%', display: 'block' }}
+      onCreated={() => onSceneReady?.()}
     >
       <LightingRig />
       <VillageWorld />
@@ -27,6 +30,7 @@ export function GameScene() {
       <InteractableMarkers />
       <KsrtcBusEvent />
       <WeatherSystem />
+      <AmbienceAudioController />
       <PlayerController />
     </Canvas>
   );

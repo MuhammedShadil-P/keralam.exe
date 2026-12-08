@@ -257,16 +257,22 @@ export function FootballGround() {
 }
 
 export function CanalAndBridges() {
+  const { state } = useGameStore();
+  const isWet = state.weather !== 'clear';
   const lateriteTex = useMemo(() => getLateriteWallTexture(), []);
 
   const bridges = [CANAL_MAIN_BRIDGE_Z, CANAL_SOUTH_BRIDGE_Z];
 
   return (
     <group>
-      {/* Canal water bed */}
+      {/* Canal water bed with specular sky reflections */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[CANAL_X, 0.02, 0]} receiveShadow>
         <planeGeometry args={[9.2, 114]} />
-        <meshStandardMaterial color="#2b6b66" roughness={0.18} metalness={0.12} />
+        <meshStandardMaterial
+          color={isWet ? '#1f5b58' : '#296e6a'}
+          roughness={0.06}
+          metalness={0.34}
+        />
       </mesh>
 
       {/* Duckweed green mats & wetland reeds (Image 1 foreground vibe) */}

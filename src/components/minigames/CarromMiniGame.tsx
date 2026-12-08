@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../../state/gameStore';
-import { playParcelSound } from '../../systems/audio';
+import {
+  playCarromClackSound,
+  playCarromPocketSound,
+  playCarromStrikeSound,
+} from '../../systems/audio';
 import {
   AI_BASELINE_Y,
   BOARD_MARGIN,
@@ -46,6 +50,7 @@ export function CarromMiniGame() {
 
   const strikerXRef = useRef(strikerX);
   strikerXRef.current = strikerX;
+  const lastClackAtRef = useRef(0);
   const aimAngleRef = useRef(aimAngle);
   aimAngleRef.current = aimAngle;
   const powerRef = useRef(power);
@@ -93,7 +98,7 @@ export function CarromMiniGame() {
       movingRef.current = true;
       setIsMoving(true);
       pocketedInShotRef.current = { white: 0, black: 0, queen: false, striker: false };
-      playParcelSound('pickup');
+      playCarromStrikeSound(Math.min(1, Math.hypot(vx, vy) / 880));
     },
     [],
   );
@@ -167,10 +172,14 @@ export function CarromMiniGame() {
       if (movingRef.current) {
         let remaining = elapsed;
         let lastAnyMoving = true;
+        let stepMaxImpact = 0;
+        let stepPocketedCount = 0;
         while (remaining > 0.0001) {
           const stepDt = Math.min(1 / 60, remaining);
           remaining -= stepDt;
           const res = stepCarromPhysics(piecesRef.current, stepDt);
+          stepMaxImpact = Math.max(stepMaxImpact, res.maxCollisionSpeed);
+          stepPocketedCount += res.pocketedThisStep.length;
           for (const kind of res.pocketedThisStep) {
             if (kind === 'white') pocketedInShotRef.current.white += 1;
             else if (kind === 'black') pocketedInShotRef.current.black += 1;
@@ -179,6 +188,13 @@ export function CarromMiniGame() {
           }
           lastAnyMoving = res.anyMoving;
           if (!lastAnyMoving) break;
+        }
+        if (stepMaxImpact > 35 && now - lastClackAtRef.current >= 38) {
+          lastClackAtRef.current = now;
+          playCarromClackSound(Math.min(1, stepMaxImpact / 620));
+        }
+        if (stepPocketedCount > 0) {
+          playCarromPocketSound();
         }
 
         if (!lastAnyMoving) {
@@ -416,9 +432,11 @@ export function CarromMiniGame() {
           background: 'rgba(17, 27, 21, 0.97)',
           border: '1px solid var(--panel-border)',
           borderRadius: 16,
-          padding: 18,
+          padding: 16,
           maxWidth: 540,
           width: '100%',
+          maxHeight: 'calc(100vh - 24px)',
+          overflowY: 'auto',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -502,8 +520,8 @@ export function CarromMiniGame() {
             dragAimRef.current.active = false;
           }}
           style={{
-            width: 'min(82vw, 370px)',
-            height: 'min(82vw, 370px)',
+            width: 'min(82vw, 370px, 52vh)',
+            height: 'min(82vw, 370px, 52vh)',
             borderRadius: 8,
             cursor: turn === 'player' && matchStatus === 'playing' ? 'crosshair' : 'default',
             boxShadow: '0 8px 24px rgba(0,0,0,0.45)',

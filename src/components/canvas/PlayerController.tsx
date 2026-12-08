@@ -109,6 +109,8 @@ export function PlayerController() {
   const sprintCallTimerRef = useRef(0);
   const sprintCallCooldownRef = useRef(0);
   const sprintToggledRef = useRef(false);
+  const interactAnimTimerRef = useRef(0);
+  const teaSipTimerRef = useRef(0);
   const camTargetVecRef = useRef(new THREE.Vector3());
 
   const stateRef = useRef(state);
@@ -213,8 +215,21 @@ export function PlayerController() {
   }, [state.settings.sprintToggle]);
 
   useEffect(() => {
+    if (state.interactAnimTick > 0) {
+      interactAnimTimerRef.current = 0.44;
+    }
+  }, [state.interactAnimTick]);
+
+  useEffect(() => {
+    if (state.teaSipTick > 0) {
+      teaSipTimerRef.current = 1.9;
+    }
+  }, [state.teaSipTick]);
+
+  useEffect(() => {
     if (
       (state.isPaused ||
+        state.isMainMenuOpen ||
         state.isContinuePromptOpen ||
         state.activeDialogueNodeId !== null ||
         state.isBlackboardOpen ||
@@ -229,6 +244,7 @@ export function PlayerController() {
     }
   }, [
     state.isPaused,
+    state.isMainMenuOpen,
     state.isContinuePromptOpen,
     state.activeDialogueNodeId,
     state.isBlackboardOpen,
@@ -248,7 +264,7 @@ export function PlayerController() {
       keysRef.current.add(code);
 
       if (code === 'Escape') {
-        if (stateRef.current.isContinuePromptOpen) {
+        if (stateRef.current.isContinuePromptOpen || stateRef.current.isMainMenuOpen) {
           return;
         }
         if (stateRef.current.activeShopId !== null) {
@@ -273,6 +289,7 @@ export function PlayerController() {
 
       if (
         stateRef.current.isPaused ||
+        stateRef.current.isMainMenuOpen ||
         stateRef.current.isContinuePromptOpen ||
         stateRef.current.activeDialogueNodeId !== null ||
         stateRef.current.isBlackboardOpen ||
@@ -367,6 +384,7 @@ export function PlayerController() {
       unlockAudio();
       if (
         stateRef.current.isPaused ||
+        stateRef.current.isMainMenuOpen ||
         stateRef.current.isContinuePromptOpen ||
         stateRef.current.activeDialogueNodeId !== null ||
         stateRef.current.isBlackboardOpen ||
@@ -400,6 +418,7 @@ export function PlayerController() {
     const handleMouseMove = (e: MouseEvent) => {
       if (
         stateRef.current.isPaused ||
+        stateRef.current.isMainMenuOpen ||
         stateRef.current.isContinuePromptOpen ||
         stateRef.current.activeDialogueNodeId !== null ||
         stateRef.current.activeMiniGame !== null ||
@@ -428,6 +447,7 @@ export function PlayerController() {
         wasLockedRef.current &&
         !locked &&
         !stateRef.current.isPaused &&
+        !stateRef.current.isMainMenuOpen &&
         !stateRef.current.isContinuePromptOpen &&
         stateRef.current.activeDialogueNodeId === null &&
         !stateRef.current.isBlackboardOpen &&
@@ -462,12 +482,15 @@ export function PlayerController() {
   }, [gl]);
 
   const hasParcel = state.inventory.some((item) => item.id === 'tea_shop_parcel');
+  const hasSnackParcel = state.inventory.some((item) => item.id === 'snack_parcel');
+  const carryingAnyParcel = hasParcel || hasSnackParcel;
 
   useFrame(({ clock }, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const currentState = stateRef.current;
     const controlsFrozen =
       currentState.isPaused ||
+      currentState.isMainMenuOpen ||
       currentState.isContinuePromptOpen ||
       currentState.activeDialogueNodeId !== null ||
       currentState.isBlackboardOpen ||
@@ -880,12 +903,20 @@ export function PlayerController() {
     madakkiFactorRef.current += (targetMadakki - madakkiFactorRef.current) * Math.min(1, dt * 10);
     const madakki = madakkiFactorRef.current;
 
+    if (interactAnimTimerRef.current > 0) {
+      interactAnimTimerRef.current = Math.max(0, interactAnimTimerRef.current - dt);
+    }
+    if (teaSipTimerRef.current > 0) {
+      teaSipTimerRef.current = Math.max(0, teaSipTimerRef.current - dt);
+    }
+
     if (munduRef.current) {
-      munduRef.current.scale.set(1 + madakki * 0.08, 1 - madakki * 0.52, 1 + madakki * 0.08);
-      munduRef.current.position.y = 0.44 + madakki * 0.21;
+      munduRef.current.scale.set(1 + madakki * 0.09, 1 - madakki * 0.54, 1 + madakki * 0.09);
+      munduRef.current.position.y = 0.44 + madakki * 0.22;
+      munduRef.current.rotation.z = Math.sin(walkCycleRef.current) * 0.07 * madakki;
     }
     if (munduFoldRef.current) {
-      munduFoldRef.current.scale.set(1 + madakki * 0.14, 1 + madakki * 0.65, 1 + madakki * 0.14);
+      munduFoldRef.current.scale.set(1 + madakki * 0.16, 1 + madakki * 0.72, 1 + madakki * 0.16);
     }
 
     // Character transform, bench sitting pose, slip tilt, limb animation & footstep triggers
@@ -896,8 +927,14 @@ export function PlayerController() {
       playerYawRef.current = Math.PI; // Facing Tea Shop counter
     }
 
+    const elapsed = clock.getElapsedTime();
+    const isMoving = !controlsFrozen && slipTimerRef.current <= 0 && horizSpeed > 0.35 && groundedRef.current;
+    const walkBob = isMoving
+      ? Math.abs(Math.sin(walkCycleRef.current)) * (wantsSprint ? 0.055 : 0.032)
+      : Math.sin(elapsed * 2.1) * 0.012;
+
     if (playerGroupRef.current) {
-      playerGroupRef.current.position.set(posRef.current.x, posRef.current.y, posRef.current.z);
+      playerGroupRef.current.position.set(posRef.current.x, posRef.current.y + walkBob, posRef.current.z);
       playerGroupRef.current.rotation.y = playerYawRef.current;
     }
 
@@ -907,24 +944,30 @@ export function PlayerController() {
     LIVE_PLAYER_POS.yaw = playerYawRef.current;
 
     const isSlipping = slipTimerRef.current > 0;
+    const interactReach = interactAnimTimerRef.current > 0
+      ? Math.sin((interactAnimTimerRef.current / 0.44) * Math.PI)
+      : 0;
     if (bodyTiltRef.current) {
       if (isSlipping) {
         // Dramatic comedy backwards slip + fast stand-up recovery at end of timer
         const progress = 1 - slipTimerRef.current / 1.05;
         const arc = progress < 0.72 ? Math.sin((progress / 0.72) * Math.PI * 0.85) : (1 - progress) / 0.28;
         bodyTiltRef.current.rotation.x = -1.08 * arc;
-        bodyTiltRef.current.rotation.z = Math.sin(clock.getElapsedTime() * 14) * 0.18 * arc;
+        bodyTiltRef.current.rotation.z = Math.sin(elapsed * 14) * 0.18 * arc;
         bodyTiltRef.current.position.y = -0.24 * arc;
       } else {
-        bodyTiltRef.current.rotation.x *= Math.max(0, 1 - dt * 14);
-        bodyTiltRef.current.rotation.z *= Math.max(0, 1 - dt * 14);
-        bodyTiltRef.current.position.y = 0;
+        const sprintLean = isMoving && wantsSprint ? 0.12 * madakki : 0;
+        const interactNod = interactReach * 0.16;
+        const targetRotX = sprintLean + interactNod;
+        const animLerp = Math.min(1, dt * 12);
+        bodyTiltRef.current.rotation.x += (targetRotX - bodyTiltRef.current.rotation.x) * animLerp;
+        bodyTiltRef.current.rotation.z += (0 - bodyTiltRef.current.rotation.z) * animLerp;
+        bodyTiltRef.current.position.y += (0 - bodyTiltRef.current.position.y) * animLerp;
       }
     }
 
-    const isMoving = !controlsFrozen && !isSlipping && horizSpeed > 0.35 && groundedRef.current;
     if (isMoving) {
-      const strideRate = wantsSprint ? 13.5 : 9.2;
+      const strideRate = wantsSprint ? 13.8 : 9.2;
       walkCycleRef.current += dt * strideRate;
       const halfCycle = Math.floor(walkCycleRef.current / Math.PI);
       if (halfCycle !== lastStepHalfCycleRef.current) {
@@ -932,39 +975,71 @@ export function PlayerController() {
         playFootstepSound(isWet, wantsSprint);
       }
     } else {
-      walkCycleRef.current = 0;
       lastStepHalfCycleRef.current = 0;
     }
 
-    const swingAmp = wantsSprint ? 0.85 : 0.6;
+    const swingAmp = wantsSprint ? 0.9 : 0.6;
     const swing = isMoving ? Math.sin(walkCycleRef.current) * swingAmp : 0;
+    const limbBlend = Math.min(1, dt * 14);
 
     if (leftLegRef.current && rightLegRef.current) {
+      let targetLeftLeg = 0;
+      let targetRightLeg = 0;
       if (currentState.isSittingAtBench) {
-        leftLegRef.current.rotation.x = -1.25;
-        rightLegRef.current.rotation.x = -1.25;
+        targetLeftLeg = -1.25;
+        targetRightLeg = -1.25;
       } else if (isSlipping) {
-        const flail = Math.sin(clock.getElapsedTime() * 20) * 0.5;
-        leftLegRef.current.rotation.x = -0.75 + flail;
-        rightLegRef.current.rotation.x = -0.55 - flail;
+        const flail = Math.sin(elapsed * 20) * 0.5;
+        targetLeftLeg = -0.75 + flail;
+        targetRightLeg = -0.55 - flail;
+      } else if (!groundedRef.current) {
+        targetLeftLeg = 0.4;
+        targetRightLeg = -0.4;
       } else {
-        leftLegRef.current.rotation.x = groundedRef.current ? swing : 0.38;
-        rightLegRef.current.rotation.x = groundedRef.current ? -swing : -0.38;
+        targetLeftLeg = swing;
+        targetRightLeg = -swing;
       }
+      leftLegRef.current.rotation.x += (targetLeftLeg - leftLegRef.current.rotation.x) * limbBlend;
+      rightLegRef.current.rotation.x += (targetRightLeg - rightLegRef.current.rotation.x) * limbBlend;
     }
 
     if (leftArmRef.current && rightArmRef.current) {
+      let targetLeftX = -swing * 0.78 + Math.sin(elapsed * 2.1) * 0.03;
+      let targetRightX = swing * 0.78 - Math.sin(elapsed * 2.1) * 0.03;
+      let targetLeftZ = wantsSprint && isMoving ? 0.12 : 0.04;
+      let targetRightZ = wantsSprint && isMoving ? -0.12 : -0.04;
+
       if (isSlipping) {
-        const wave = Math.sin(clock.getElapsedTime() * 24) * 0.9;
-        leftArmRef.current.rotation.x = -2.2 + wave;
-        rightArmRef.current.rotation.x = -2.2 - wave;
-      } else if (hasParcel) {
-        leftArmRef.current.rotation.x = -0.88;
-        rightArmRef.current.rotation.x = -0.88;
-      } else {
-        leftArmRef.current.rotation.x = -swing * 0.78;
-        rightArmRef.current.rotation.x = swing * 0.78;
+        const wave = Math.sin(elapsed * 24) * 0.9;
+        targetLeftX = -2.2 + wave;
+        targetRightX = -2.2 - wave;
+      } else if (teaSipTimerRef.current > 0) {
+        // Tea drinking sip raise motion on right arm
+        const sipWave = Math.sin((1.9 - teaSipTimerRef.current) * 3.8);
+        targetRightX = -1.35 + sipWave * 0.16;
+        targetRightZ = 0.28;
+        if (currentState.isSittingAtBench) {
+          targetLeftX = -0.35;
+        }
+      } else if (interactReach > 0.02) {
+        // Reaching / offering / knocking interaction gesture
+        targetRightX = -1.15 * interactReach;
+        targetRightZ = 0.1 * interactReach;
+      } else if (carryingAnyParcel) {
+        const carryBob = isMoving ? Math.sin(walkCycleRef.current * 2) * 0.05 : 0;
+        targetLeftX = -0.88 + carryBob;
+        targetRightX = -0.88 + carryBob;
+        targetLeftZ = 0.14;
+        targetRightZ = -0.14;
+      } else if (currentState.isSittingAtBench) {
+        targetLeftX = -0.35;
+        targetRightX = -0.35;
       }
+
+      leftArmRef.current.rotation.x += (targetLeftX - leftArmRef.current.rotation.x) * limbBlend;
+      rightArmRef.current.rotation.x += (targetRightX - rightArmRef.current.rotation.x) * limbBlend;
+      leftArmRef.current.rotation.z += (targetLeftZ - leftArmRef.current.rotation.z) * limbBlend;
+      rightArmRef.current.rotation.z += (targetRightZ - rightArmRef.current.rotation.z) * limbBlend;
     }
 
     // Smooth third-person orbit camera follow with building obstruction check
@@ -998,6 +1073,7 @@ export function PlayerController() {
     activeTitleDef !== null &&
     state.showTitleAbovePlayer &&
     !state.isPaused &&
+    !state.isMainMenuOpen &&
     state.activeDialogueNodeId === null &&
     !state.isBlackboardOpen &&
     !state.isSittingAtBench &&
@@ -1142,16 +1218,36 @@ export function PlayerController() {
           </group>
         )}
 
-        {/* Held Parcel Visual (when carrying) */}
-        {hasParcel && (
+        {/* Held Parcel Visual (Mystery Parcel or Snack Parcel when carrying) */}
+        {carryingAnyParcel && (
           <group position={[0, 1.08, 0.34]}>
             <mesh castShadow>
               <boxGeometry args={[0.34, 0.28, 0.34]} />
-              <meshStandardMaterial color="#b5834d" roughness={0.8} />
+              <meshStandardMaterial
+                color={hasParcel ? '#b5834d' : '#c9883b'}
+                roughness={0.8}
+              />
             </mesh>
             <mesh>
               <boxGeometry args={[0.36, 0.3, 0.05]} />
-              <meshStandardMaterial color="#e7d6a6" roughness={0.7} />
+              <meshStandardMaterial
+                color={hasParcel ? '#e7d6a6' : '#528a46'}
+                roughness={0.7}
+              />
+            </mesh>
+          </group>
+        )}
+
+        {/* Steaming Glass Chaya Cup (shown when drinking tea / kattan) */}
+        {state.isSittingAtBench && (
+          <group position={[0.32, 0.96, 0.24]}>
+            <mesh castShadow>
+              <cylinderGeometry args={[0.055, 0.045, 0.13, 10]} />
+              <meshStandardMaterial color="#d4893b" roughness={0.25} />
+            </mesh>
+            <mesh position={[0, 0.06, 0]}>
+              <cylinderGeometry args={[0.05, 0.05, 0.02, 10]} />
+              <meshStandardMaterial color="#6e3a1e" roughness={0.2} />
             </mesh>
           </group>
         )}
