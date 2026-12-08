@@ -108,6 +108,7 @@ export function PlayerController() {
   const crowCooldownRef = useRef(0);
   const sprintCallTimerRef = useRef(0);
   const sprintCallCooldownRef = useRef(0);
+  const sprintToggledRef = useRef(false);
   const camTargetVecRef = useRef(new THREE.Vector3());
 
   const stateRef = useRef(state);
@@ -172,14 +173,49 @@ export function PlayerController() {
     slipTimerRef.current = 0;
     slipCooldownRef.current = 0;
     madakkiFactorRef.current = 0;
+    sprintToggledRef.current = false;
     playerYawRef.current = Math.PI;
     cameraYawRef.current = 0;
     cameraPitchRef.current = 0.32;
+    LIVE_PLAYER_POS.x = posRef.current.x;
+    LIVE_PLAYER_POS.y = posRef.current.y;
+    LIVE_PLAYER_POS.z = posRef.current.z;
+    LIVE_PLAYER_POS.yaw = playerYawRef.current;
   }, [state.playerResetTick]);
+
+  useEffect(() => {
+    if (state.playerLoadTick === 0 || !state.loadedPlayerTransform) return;
+    const target = state.loadedPlayerTransform;
+    posRef.current = {
+      x: target.x,
+      y: getGroundHeight(target.x, target.z),
+      z: target.z,
+    };
+    velRef.current = { x: 0, y: 0, z: 0 };
+    groundedRef.current = true;
+    slipTimerRef.current = 0;
+    slipCooldownRef.current = 0;
+    madakkiFactorRef.current = 0;
+    sprintToggledRef.current = false;
+    playerYawRef.current = target.yaw;
+    cameraYawRef.current = 0;
+    cameraPitchRef.current = 0.32;
+    LIVE_PLAYER_POS.x = posRef.current.x;
+    LIVE_PLAYER_POS.y = posRef.current.y;
+    LIVE_PLAYER_POS.z = posRef.current.z;
+    LIVE_PLAYER_POS.yaw = target.yaw;
+  }, [state.playerLoadTick, state.loadedPlayerTransform]);
+
+  useEffect(() => {
+    if (!state.settings.sprintToggle) {
+      sprintToggledRef.current = false;
+    }
+  }, [state.settings.sprintToggle]);
 
   useEffect(() => {
     if (
       (state.isPaused ||
+        state.isContinuePromptOpen ||
         state.activeDialogueNodeId !== null ||
         state.isBlackboardOpen ||
         state.isSittingAtBench ||
@@ -193,6 +229,7 @@ export function PlayerController() {
     }
   }, [
     state.isPaused,
+    state.isContinuePromptOpen,
     state.activeDialogueNodeId,
     state.isBlackboardOpen,
     state.isSittingAtBench,
@@ -211,6 +248,9 @@ export function PlayerController() {
       keysRef.current.add(code);
 
       if (code === 'Escape') {
+        if (stateRef.current.isContinuePromptOpen) {
+          return;
+        }
         if (stateRef.current.activeShopId !== null) {
           actionsRef.current.closeShop();
         } else if (stateRef.current.isMissionModalOpen) {
@@ -233,12 +273,19 @@ export function PlayerController() {
 
       if (
         stateRef.current.isPaused ||
+        stateRef.current.isContinuePromptOpen ||
         stateRef.current.activeDialogueNodeId !== null ||
         stateRef.current.isBlackboardOpen ||
         stateRef.current.activeMiniGame !== null ||
         stateRef.current.activeShopId !== null
       ) {
         return;
+      }
+
+      if ((code === 'ShiftLeft' || code === 'ShiftRight') && !e.repeat) {
+        if (stateRef.current.settings.sprintToggle) {
+          sprintToggledRef.current = !sprintToggledRef.current;
+        }
       }
 
       if (code === 'KeyQ') {
@@ -320,6 +367,7 @@ export function PlayerController() {
       unlockAudio();
       if (
         stateRef.current.isPaused ||
+        stateRef.current.isContinuePromptOpen ||
         stateRef.current.activeDialogueNodeId !== null ||
         stateRef.current.isBlackboardOpen ||
         stateRef.current.isSittingAtBench ||
@@ -352,6 +400,7 @@ export function PlayerController() {
     const handleMouseMove = (e: MouseEvent) => {
       if (
         stateRef.current.isPaused ||
+        stateRef.current.isContinuePromptOpen ||
         stateRef.current.activeDialogueNodeId !== null ||
         stateRef.current.activeMiniGame !== null ||
         stateRef.current.isPhoneOpen ||
@@ -363,11 +412,12 @@ export function PlayerController() {
       const locked = document.pointerLockElement === canvas;
       if (!locked && !isDraggingRef.current) return;
 
-      const sens = stateRef.current.mouseSensitivity;
+      const sens = stateRef.current.settings.cameraSensitivity;
+      const pitchSign = stateRef.current.settings.invertCameraY ? -1 : 1;
       cameraYawRef.current -= e.movementX * 0.0024 * sens;
       cameraPitchRef.current = Math.max(
         0.08,
-        Math.min(1.05, cameraPitchRef.current + e.movementY * 0.002 * sens),
+        Math.min(1.05, cameraPitchRef.current + e.movementY * 0.002 * sens * pitchSign),
       );
     };
 
@@ -378,6 +428,7 @@ export function PlayerController() {
         wasLockedRef.current &&
         !locked &&
         !stateRef.current.isPaused &&
+        !stateRef.current.isContinuePromptOpen &&
         stateRef.current.activeDialogueNodeId === null &&
         !stateRef.current.isBlackboardOpen &&
         !stateRef.current.isSittingAtBench &&
@@ -417,6 +468,7 @@ export function PlayerController() {
     const currentState = stateRef.current;
     const controlsFrozen =
       currentState.isPaused ||
+      currentState.isContinuePromptOpen ||
       currentState.activeDialogueNodeId !== null ||
       currentState.isBlackboardOpen ||
       currentState.isSittingAtBench ||
@@ -470,7 +522,9 @@ export function PlayerController() {
         if (dirMag > 0.001) {
           dirX /= dirMag;
           dirZ /= dirMag;
-          wantsSprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
+          wantsSprint = currentState.settings.sprintToggle
+            ? sprintToggledRef.current
+            : keys.has('ShiftLeft') || keys.has('ShiftRight');
           const wetSpeedScale = isWet ? (wantsSprint ? 0.96 : 0.92) : 1.0;
           const targetSpeed = (wantsSprint ? SPRINT_SPEED : WALK_SPEED) * wetSpeedScale;
           const accel = isWet ? 11.0 : 18.0;
@@ -850,6 +904,7 @@ export function PlayerController() {
     LIVE_PLAYER_POS.x = posRef.current.x;
     LIVE_PLAYER_POS.y = posRef.current.y;
     LIVE_PLAYER_POS.z = posRef.current.z;
+    LIVE_PLAYER_POS.yaw = playerYawRef.current;
 
     const isSlipping = slipTimerRef.current > 0;
     if (bodyTiltRef.current) {

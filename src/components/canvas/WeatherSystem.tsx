@@ -36,8 +36,13 @@ export function WeatherSystem() {
     return list;
   }, []);
 
-  const activeCount =
+  const rawCount =
     state.weather === 'heavy_rain' ? 480 : state.weather === 'light_rain' ? 190 : 0;
+  const activeCount = !state.settings.rainEffectsEnabled
+    ? 0
+    : state.settings.graphicsQuality === 'low'
+      ? Math.round(rawCount * 0.45)
+      : rawCount;
 
   useFrame((_, rawDelta) => {
     if (activeCount === 0 || !meshRef.current) return;

@@ -10,6 +10,7 @@ import { MissionTrackerModal } from './components/ui/MissionTrackerModal';
 import { PauseMenu } from './components/ui/PauseMenu';
 import { PhoneModal } from './components/ui/PhoneModal';
 import { ShopModal } from './components/ui/ShopModal';
+import { StartSaveModal } from './components/ui/StartSaveModal';
 import { TeaBenchOverlay } from './components/ui/TeaBenchOverlay';
 import { GameStoreProvider } from './state/gameStore';
 
@@ -31,6 +32,7 @@ export function App() {
           <CarromMiniGame />
           <MicCheckMiniGame />
           <CrowDefenseOverlay />
+          <StartSaveModal />
           <PauseMenu />
         </main>
       </GameStoreProvider>

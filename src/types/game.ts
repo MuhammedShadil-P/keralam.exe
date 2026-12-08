@@ -160,6 +160,62 @@ export interface QuestProgress {
   readonly note?: string;
 }
 
+export type GraphicsQuality = 'low' | 'medium' | 'high';
+
+export interface GameSettings {
+  readonly graphicsQuality: GraphicsQuality;
+  readonly soundVolume: number;
+  readonly musicVolume: number;
+  readonly cameraSensitivity: number;
+  readonly rainEffectsEnabled: boolean;
+  readonly invertCameraY: boolean;
+  readonly sprintToggle: boolean;
+}
+
+export interface SavePlayerTransform {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+}
+
+export interface SavedGameDataV2 {
+  readonly version: 2;
+  readonly savedAt: string;
+  readonly reason: 'checkpoint' | 'manual';
+  readonly playerTransform: SavePlayerTransform;
+  readonly wallet: PattupettiWallet;
+  readonly inventory: readonly InventoryItem[];
+  readonly ownedCosmeticIds: readonly InventoryItemId[];
+  readonly equippedCosmeticIds: readonly InventoryItemId[];
+  readonly reputation: number;
+  readonly fame: number;
+  readonly gossip: number;
+  readonly activeTitleId: KavalaTitleId | null;
+  readonly unlockedTitleIds: readonly KavalaTitleId[];
+  readonly showTitleAbovePlayer: boolean;
+  readonly missionStage: MissionStage;
+  readonly damageControlStage: DamageControlStage;
+  readonly questStates: Readonly<Record<string, QuestProgress>>;
+  readonly trackedQuestId: string | null;
+  readonly droppedParcelPosition: Vec3Tuple | null;
+  readonly hasDroppedParcelInRain: boolean;
+  readonly droppedSnackPosition: Vec3Tuple | null;
+  readonly discoveredClueIds: readonly string[];
+  readonly collectedItemIds: readonly string[];
+  readonly eavesdropCount: number;
+  readonly carromWins: number;
+  readonly footballGoalsScored: number;
+  readonly festivalTasksCompleted: number;
+  readonly chairNudgeCount: number;
+  readonly teaPurchasedCount: number;
+  readonly unpaidTeaCount: number;
+  readonly dayNumber: number;
+  readonly timeOfDay: TimeOfDay;
+  readonly weather: WeatherMode;
+  readonly settings: GameSettings;
+}
+
 export interface MissionDefinition {
   readonly id: string;
   readonly title: string;

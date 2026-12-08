@@ -1,5 +1,10 @@
 let audioCtx: AudioContext | null = null;
 let noiseBuffer: AudioBuffer | null = null;
+let sfxBus: GainNode | null = null;
+let musicBus: GainNode | null = null;
+let musicStarted = false;
+let currentSfxVolume = 0.85;
+let currentMusicVolume = 0.35;
 
 function ensureAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -17,6 +22,50 @@ function ensureAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
+function getSfxBus(ctx: AudioContext): GainNode {
+  if (!sfxBus) {
+    sfxBus = ctx.createGain();
+    sfxBus.gain.value = currentSfxVolume;
+    sfxBus.connect(ctx.destination);
+  }
+  return sfxBus;
+}
+
+function ensureAmbientMusic(ctx: AudioContext): void {
+  if (!musicBus) {
+    musicBus = ctx.createGain();
+    musicBus.gain.value = currentMusicVolume * 0.035;
+    musicBus.connect(ctx.destination);
+  }
+  if (musicStarted || ctx.state !== 'running') return;
+  musicStarted = true;
+  // Soft Kerala tanpura-inspired warm drone (root Sa + fifth Pa + octave)
+  for (const freq of [130.81, 196.0, 261.63]) {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 420;
+    osc.connect(filter).connect(musicBus);
+    osc.start();
+  }
+}
+
+export function setSfxMasterVolume(volume: number): void {
+  currentSfxVolume = Math.max(0, Math.min(1, volume));
+  if (sfxBus && audioCtx) {
+    sfxBus.gain.setTargetAtTime(currentSfxVolume, audioCtx.currentTime, 0.03);
+  }
+}
+
+export function setAmbientMusicVolume(volume: number): void {
+  currentMusicVolume = Math.max(0, Math.min(1, volume));
+  if (musicBus && audioCtx) {
+    musicBus.gain.setTargetAtTime(currentMusicVolume * 0.035, audioCtx.currentTime, 0.05);
+  }
+}
+
 function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
   if (noiseBuffer) return noiseBuffer;
   const length = Math.floor(ctx.sampleRate * 0.25);
@@ -30,7 +79,11 @@ function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
 }
 
 export function unlockAudio(): void {
-  ensureAudioContext();
+  const ctx = ensureAudioContext();
+  if (ctx) {
+    getSfxBus(ctx);
+    ensureAmbientMusic(ctx);
+  }
 }
 
 export function playFootstepSound(isWet: boolean, isSprinting: boolean): void {
@@ -49,7 +102,7 @@ export function playFootstepSound(isWet: boolean, isSprinting: boolean): void {
   osc.frequency.exponentialRampToValueAtTime(48, now + 0.07);
   oscGain.gain.setValueAtTime(baseVol, now);
   oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-  osc.connect(oscGain).connect(ctx.destination);
+  osc.connect(oscGain).connect(getSfxBus(ctx));
   osc.start(now);
   osc.stop(now + 0.085);
 
@@ -67,7 +120,7 @@ export function playFootstepSound(isWet: boolean, isSprinting: boolean): void {
   noiseGain.gain.setValueAtTime(splashVol, now);
   noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
-  src.connect(filter).connect(noiseGain).connect(ctx.destination);
+  src.connect(filter).connect(noiseGain).connect(getSfxBus(ctx));
   src.start(now);
   src.stop(now + duration + 0.01);
 }
@@ -83,7 +136,7 @@ export function playJumpSound(): void {
   osc.frequency.exponentialRampToValueAtTime(320, now + 0.11);
   gain.gain.setValueAtTime(0.08, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-  osc.connect(gain).connect(ctx.destination);
+  osc.connect(gain).connect(getSfxBus(ctx));
   osc.start(now);
   osc.stop(now + 0.13);
 }
@@ -106,7 +159,7 @@ export function playSlipSound(): void {
   lpf.type = 'lowpass';
   lpf.frequency.setValueAtTime(1400, now);
 
-  osc.connect(lpf).connect(gain).connect(ctx.destination);
+  osc.connect(lpf).connect(gain).connect(getSfxBus(ctx));
   osc.start(now);
   osc.stop(now + 0.38);
 
@@ -120,7 +173,7 @@ export function playSlipSound(): void {
   splashGain.gain.setValueAtTime(0.001, now);
   splashGain.gain.linearRampToValueAtTime(0.16, now + 0.16);
   splashGain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-  src.connect(filter).connect(splashGain).connect(ctx.destination);
+  src.connect(filter).connect(splashGain).connect(getSfxBus(ctx));
   src.start(now + 0.1);
   src.stop(now + 0.4);
 }
@@ -141,7 +194,7 @@ export function playParcelSound(action: 'pickup' | 'drop'): void {
   }
   gain.gain.setValueAtTime(0.1, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-  osc.connect(gain).connect(ctx.destination);
+  osc.connect(gain).connect(getSfxBus(ctx));
   osc.start(now);
   osc.stop(now + 0.16);
 }
@@ -168,7 +221,7 @@ export function playBusHornSound(): void {
       gain.gain.setValueAtTime(0.055, now + offset + 0.13);
       gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.17);
 
-      osc.connect(lpf).connect(gain).connect(ctx.destination);
+      osc.connect(lpf).connect(gain).connect(getSfxBus(ctx));
       osc.start(now + offset);
       osc.stop(now + offset + 0.18);
     }
@@ -192,7 +245,7 @@ export function playBusEngineSound(): void {
 
   gain.gain.setValueAtTime(0.04, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-  osc.connect(lpf).connect(gain).connect(ctx.destination);
+  osc.connect(lpf).connect(gain).connect(getSfxBus(ctx));
   osc.start(now);
   osc.stop(now + 0.46);
 }
@@ -214,7 +267,7 @@ export function playPuddleSplashSound(): void {
   gain.gain.setValueAtTime(0.18, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
 
-  src.connect(filter).connect(gain).connect(ctx.destination);
+  src.connect(filter).connect(gain).connect(getSfxBus(ctx));
   src.start(now);
   src.stop(now + 0.26);
 }
@@ -242,7 +295,7 @@ export function playPowerCutSound(isOutage: boolean): void {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
   }
 
-  osc.connect(gain).connect(ctx.destination);
+  osc.connect(gain).connect(getSfxBus(ctx));
   osc.start(now);
   osc.stop(now + 0.6);
 }
@@ -260,7 +313,7 @@ export function playCrowSound(scaredOff: boolean): void {
     osc.frequency.exponentialRampToValueAtTime(340, now + offset + 0.11);
     gain.gain.setValueAtTime(0.08, now + offset);
     gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.12);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(getSfxBus(ctx));
     osc.start(now + offset);
     osc.stop(now + offset + 0.13);
   }
@@ -277,7 +330,7 @@ export function playMicFeedbackSound(): void {
   osc.frequency.linearRampToValueAtTime(2400, now + 0.16);
   gain.gain.setValueAtTime(0.035, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-  osc.connect(gain).connect(ctx.destination);
+  osc.connect(gain).connect(getSfxBus(ctx));
   osc.start(now);
   osc.stop(now + 0.19);
 }
@@ -295,7 +348,7 @@ export function playChairScrapeSound(): void {
   osc.frequency.exponentialRampToValueAtTime(140, now + 0.28);
   gain.gain.setValueAtTime(0.09, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-  osc.connect(gain).connect(ctx.destination);
+  osc.connect(gain).connect(getSfxBus(ctx));
   osc.start(now);
   osc.stop(now + 0.31);
 }
@@ -313,7 +366,7 @@ export function playDogBarkSound(): void {
     osc.frequency.exponentialRampToValueAtTime(210, now + offset + 0.08);
     gain.gain.setValueAtTime(0.09, now + offset);
     gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.09);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(getSfxBus(ctx));
     osc.start(now + offset);
     osc.stop(now + offset + 0.1);
   }
@@ -331,7 +384,7 @@ export function playPaChimeSound(): void {
     osc.frequency.setValueAtTime(freq, now + idx * 0.08);
     gain.gain.setValueAtTime(0.055, now + idx * 0.08);
     gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.14);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(getSfxBus(ctx));
     osc.start(now + idx * 0.08);
     osc.stop(now + idx * 0.08 + 0.15);
   }

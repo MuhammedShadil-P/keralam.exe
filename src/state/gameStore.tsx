@@ -2,8 +2,10 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useReducer,
+  useRef,
   type ReactNode,
 } from 'react';
 import { DIALOGUE_NODES } from '../data/dialogue';
@@ -27,7 +29,18 @@ import {
   playParcelSound,
   playPowerCutSound,
   playPuddleSplashSound,
+  setAmbientMusicVolume,
+  setSfxMasterVolume,
 } from '../systems/audio';
+import {
+  clearSaveFromStorage,
+  DEFAULT_GAME_SETTINGS,
+  readSaveFromStorage,
+  readSettingsFromStorage,
+  sanitizeSettings,
+  writeSaveToStorage,
+  writeSettingsToStorage,
+} from '../systems/saveSystem';
 import { resolvePlayerMovement } from '../systems/collision';
 import {
   addItemToInventory,
@@ -76,6 +89,7 @@ import type {
   EavesdropConversation,
   EquippedCosmetics,
   GameNotification,
+  GameSettings,
   InteractableInfo,
   InventoryItem,
   InventoryItemId,
@@ -86,6 +100,8 @@ import type {
   QuestProgress,
   ReputationChangePopup,
   RumorHeadline,
+  SavedGameDataV2,
+  SavePlayerTransform,
   ShopId,
   TimeOfDay,
   Vec3Tuple,
@@ -161,6 +177,14 @@ export interface CentralGameState {
     readonly caller: string;
     readonly message: string;
   } | null;
+  readonly settings: GameSettings;
+  readonly isContinuePromptOpen: boolean;
+  readonly savedGameSummary: SavedGameDataV2 | null;
+  readonly loadedPlayerTransform: SavePlayerTransform | null;
+  readonly playerLoadTick: number;
+  readonly checkpointSeq: number;
+  readonly lastSavedAt: string | null;
+  readonly lastSaveReason: 'checkpoint' | 'manual' | null;
 }
 
 const INITIAL_MONEY = 40;
@@ -266,7 +290,129 @@ const initialState: CentralGameState = {
   isMissionModalOpen: false,
   chairNudgeCount: 0,
   incomingComedyCall: null,
+  settings: DEFAULT_GAME_SETTINGS,
+  isContinuePromptOpen: false,
+  savedGameSummary: null,
+  loadedPlayerTransform: null,
+  playerLoadTick: 0,
+  checkpointSeq: 0,
+  lastSavedAt: null,
+  lastSaveReason: null,
 };
+
+function clampTransformSafely(raw: SavePlayerTransform): SavePlayerTransform {
+  const resolved = resolvePlayerMovement(
+    raw.x,
+    raw.z,
+    0.42,
+    BOX_COLLIDERS,
+    CYLINDER_COLLIDERS,
+    VILLAGE_HALF_SIZE,
+  );
+  const groundY = getGroundHeight(resolved.x, resolved.z);
+  return {
+    x: Number(resolved.x.toFixed(2)),
+    y: Number(groundY.toFixed(2)),
+    z: Number(resolved.z.toFixed(2)),
+    yaw: Number.isFinite(raw.yaw) ? raw.yaw : Math.PI,
+  };
+}
+
+function buildSaveSnapshot(
+  state: CentralGameState,
+  reason: 'checkpoint' | 'manual',
+): SavedGameDataV2 {
+  return {
+    version: 2,
+    savedAt: new Date().toISOString(),
+    reason,
+    playerTransform: {
+      x: Number(LIVE_PLAYER_POS.x.toFixed(2)),
+      y: Number(LIVE_PLAYER_POS.y.toFixed(2)),
+      z: Number(LIVE_PLAYER_POS.z.toFixed(2)),
+      yaw: Number((Number.isFinite(LIVE_PLAYER_POS.yaw) ? LIVE_PLAYER_POS.yaw : Math.PI).toFixed(4)),
+    },
+    wallet: state.wallet,
+    inventory: state.inventory,
+    ownedCosmeticIds: state.ownedCosmeticIds,
+    equippedCosmeticIds: state.equippedCosmeticIds,
+    reputation: state.reputation,
+    fame: state.fame,
+    gossip: state.gossip,
+    activeTitleId: state.activeTitleId,
+    unlockedTitleIds: state.unlockedTitleIds,
+    showTitleAbovePlayer: state.showTitleAbovePlayer,
+    missionStage: state.missionStage,
+    damageControlStage: state.damageControlStage,
+    questStates: state.questStates,
+    trackedQuestId: state.trackedQuestId,
+    droppedParcelPosition: state.droppedParcelPosition,
+    hasDroppedParcelInRain: state.hasDroppedParcelInRain,
+    droppedSnackPosition: state.droppedSnackPosition,
+    discoveredClueIds: state.discoveredClueIds,
+    collectedItemIds: state.collectedItemIds,
+    eavesdropCount: state.eavesdropCount,
+    carromWins: state.carromWins,
+    footballGoalsScored: state.footballGoalsScored,
+    festivalTasksCompleted: state.festivalTasksCompleted,
+    chairNudgeCount: state.chairNudgeCount,
+    teaPurchasedCount: state.teaPurchasedCount,
+    unpaidTeaCount: state.unpaidTeaCount,
+    dayNumber: state.dayNumber,
+    timeOfDay: state.timeOfDay,
+    weather: state.weather,
+    settings: state.settings,
+  };
+}
+
+function createInitialStoreState(): CentralGameState {
+  const storedSettings = readSettingsFromStorage();
+  const parsedSave = readSaveFromStorage();
+
+  if (parsedSave.status === 'ok') {
+    return {
+      ...initialState,
+      settings: storedSettings,
+      mouseSensitivity: storedSettings.cameraSensitivity,
+      savedGameSummary: parsedSave.data,
+      isContinuePromptOpen: true,
+      lastSavedAt: parsedSave.data.savedAt,
+      lastSaveReason: parsedSave.data.reason,
+      notifications: parsedSave.migratedFromV1
+        ? [
+            {
+              id: 1,
+              text: 'Migrated your v1 Kavala save to v2 local storage format.',
+              tone: 'info',
+            },
+          ]
+        : [],
+      nextNotificationId: parsedSave.migratedFromV1 ? 2 : 1,
+    };
+  }
+
+  if (parsedSave.status === 'corrupted') {
+    return {
+      ...initialState,
+      settings: storedSettings,
+      mouseSensitivity: storedSettings.cameraSensitivity,
+      notifications: [
+        {
+          id: 1,
+          text: 'Corrupted local save was skipped safely — starting fresh Day 1 in Kavala!',
+          tone: 'comedy',
+        },
+      ],
+      nextNotificationId: 2,
+    };
+  }
+
+  return {
+    ...initialState,
+    settings: storedSettings,
+    mouseSensitivity: storedSettings.cameraSensitivity,
+  };
+}
 
 type GameAction =
   | { type: 'OPEN_DIALOGUE'; nodeId: string; npcId?: string | null; entryId?: string }
@@ -336,7 +482,17 @@ type GameAction =
   | { type: 'PUSH_NOTIFICATION'; text: string; tone: GameNotification['tone'] }
   | { type: 'DISMISS_NOTIFICATION'; id: number }
   | { type: 'RESET_PLAYER_POSITION' }
-  | { type: 'RESET_MISSION' };
+  | { type: 'RESET_MISSION' }
+  | { type: 'UPDATE_SETTINGS'; partial: Partial<GameSettings> }
+  | {
+      type: 'MARK_SAVED';
+      savedAt: string;
+      reason: 'checkpoint' | 'manual';
+      snapshot: SavedGameDataV2;
+    }
+  | { type: 'LOAD_SAVED_GAME'; data: SavedGameDataV2 }
+  | { type: 'START_NEW_GAME' }
+  | { type: 'DISMISS_CONTINUE_PROMPT' };
 
 function withNotification(
   state: CentralGameState,
@@ -635,7 +791,55 @@ function buildDialogueContext(state: CentralGameState, npcId?: string): Dialogue
   };
 }
 
+const SAFE_CHECKPOINT_ACTIONS = new Set<GameAction['type']>([
+  'APPLY_DIALOGUE_ACTION',
+  'PICKUP_PARCEL',
+  'RECOVER_DROPPED_PARCEL',
+  'WRONG_PARCEL_DELIVERY',
+  'ORDER_TEA',
+  'PAY_CREDIT_TAB',
+  'COMPLETE_EAVESDROP',
+  'COLLECT_WORLD_ITEM',
+  'INSPECT_LOUDSPEAKER',
+  'PLAY_CARROM_MATCH',
+  'SCORE_FOOTBALL_GOAL',
+  'COMPLETE_FESTIVAL_TASK',
+  'COMPLETE_CARROM_MINIGAME',
+  'COMPLETE_MIC_CHECK_MINIGAME',
+  'BUY_SNACK_PARCEL',
+  'RESOLVE_CROW_ATTACK',
+  'RECOVER_DROPPED_SNACK',
+  'BUY_SHOP_ITEM',
+  'REPAY_CREDIT',
+  'USE_INVENTORY_ITEM',
+  'ACCEPT_QUEST',
+  'ABANDON_QUEST',
+  'RESTART_QUEST',
+  'SET_TRACKED_QUEST',
+  'CHECK_WEDDING_DELIVERY',
+  'BUS_STOP_CHECKED',
+  'SET_ACTIVE_TITLE',
+  'SET_SHOW_TITLE_ABOVE_PLAYER',
+  'SET_TIME_OF_DAY',
+  'TOGGLE_TIME_OF_DAY',
+  'SET_WEATHER',
+  'CYCLE_WEATHER',
+  'RESET_PLAYER_POSITION',
+]);
+
 function gameReducer(state: CentralGameState, action: GameAction): CentralGameState {
+  const next = reduceGameAction(state, action);
+  if (next === state) return state;
+  if (SAFE_CHECKPOINT_ACTIONS.has(action.type)) {
+    return {
+      ...next,
+      checkpointSeq: next.checkpointSeq + 1,
+    };
+  }
+  return next;
+}
+
+function reduceGameAction(state: CentralGameState, action: GameAction): CentralGameState {
   switch (action.type) {
     case 'OPEN_DIALOGUE': {
       const npcId = action.npcId !== undefined ? action.npcId : state.activeNpcId;
@@ -1875,11 +2079,149 @@ function gameReducer(state: CentralGameState, action: GameAction): CentralGameSt
         currentZoneName: action.zoneName,
       };
 
-    case 'SET_MOUSE_SENSITIVITY':
+    case 'SET_MOUSE_SENSITIVITY': {
+      const nextSettings = sanitizeSettings({
+        ...state.settings,
+        cameraSensitivity: action.sensitivity,
+      });
       return {
         ...state,
-        mouseSensitivity: Math.min(2.0, Math.max(0.3, action.sensitivity)),
+        mouseSensitivity: nextSettings.cameraSensitivity,
+        settings: nextSettings,
       };
+    }
+
+    case 'UPDATE_SETTINGS': {
+      const nextSettings = sanitizeSettings({
+        ...state.settings,
+        ...action.partial,
+      });
+      return {
+        ...state,
+        settings: nextSettings,
+        mouseSensitivity: nextSettings.cameraSensitivity,
+      };
+    }
+
+    case 'MARK_SAVED': {
+      const nextBase: CentralGameState = {
+        ...state,
+        lastSavedAt: action.savedAt,
+        lastSaveReason: action.reason,
+        savedGameSummary: action.snapshot,
+      };
+      return action.reason === 'manual'
+        ? withNotification(nextBase, '💾 Saved progress to local browser storage!', 'success')
+        : nextBase;
+    }
+
+    case 'DISMISS_CONTINUE_PROMPT':
+      return {
+        ...state,
+        isContinuePromptOpen: false,
+      };
+
+    case 'LOAD_SAVED_GAME': {
+      const data = action.data;
+      const safeTransform = clampTransformSafely(data.playerTransform);
+      const nextHeadlines = computeHeadlinesForState({
+        dayNumber: data.dayNumber,
+        missionStage: data.missionStage,
+        hasDroppedParcelInRain: data.hasDroppedParcelInRain,
+        unpaidTeaCount: data.unpaidTeaCount,
+        teaPurchasedCount: data.teaPurchasedCount,
+        damageControlStage: data.damageControlStage,
+        discoveredClueIds: data.discoveredClueIds,
+        collectedItemIds: data.collectedItemIds,
+      });
+
+      const restored: CentralGameState = syncUnlockedTitles({
+        ...state,
+        money: data.wallet.currentMoney,
+        wallet: data.wallet,
+        inventory: data.inventory,
+        ownedCosmeticIds: data.ownedCosmeticIds,
+        equippedCosmeticIds: data.equippedCosmeticIds,
+        equippedCosmetics: computeEquippedCosmetics(data.equippedCosmeticIds),
+        reputation: data.reputation,
+        fame: data.fame,
+        gossip: data.gossip,
+        activeTitleId: data.activeTitleId,
+        unlockedTitleIds: data.unlockedTitleIds,
+        showTitleAbovePlayer: data.showTitleAbovePlayer,
+        missionStage: data.missionStage,
+        damageControlStage: data.damageControlStage,
+        questStates: data.questStates,
+        trackedQuestId: data.trackedQuestId,
+        droppedParcelPosition: data.droppedParcelPosition,
+        hasDroppedParcelInRain: data.hasDroppedParcelInRain,
+        droppedSnackPosition: data.droppedSnackPosition,
+        discoveredClueIds: data.discoveredClueIds,
+        collectedItemIds: data.collectedItemIds,
+        eavesdropCount: data.eavesdropCount,
+        carromWins: data.carromWins,
+        footballGoalsScored: data.footballGoalsScored,
+        festivalTasksCompleted: data.festivalTasksCompleted,
+        chairNudgeCount: data.chairNudgeCount,
+        teaPurchasedCount: data.teaPurchasedCount,
+        unpaidTeaCount: data.unpaidTeaCount,
+        dayNumber: data.dayNumber,
+        timeOfDay: data.timeOfDay,
+        weather: data.weather,
+        morningHeadlines: nextHeadlines,
+        settings: data.settings,
+        mouseSensitivity: data.settings.cameraSensitivity,
+        isContinuePromptOpen: false,
+        savedGameSummary: data,
+        loadedPlayerTransform: safeTransform,
+        playerLoadTick: state.playerLoadTick + 1,
+        isPaused: false,
+        isPhoneOpen: false,
+        activeShopId: null,
+        isMissionModalOpen: false,
+        isBlackboardOpen: false,
+        isSittingAtBench: false,
+        activeDialogueNodeId: null,
+        activeNpcId: null,
+        activeMiniGame: null,
+        crowAttackActive: false,
+        lastSavedAt: data.savedAt,
+        lastSaveReason: data.reason,
+      });
+
+      return withNotification(
+        restored,
+        `Loaded Day ${data.dayNumber} save (${data.reason === 'manual' ? 'Manual' : 'Checkpoint'})!`,
+        'success',
+      );
+    }
+
+    case 'START_NEW_GAME': {
+      const freshTransform: SavePlayerTransform = {
+        x: 0,
+        y: 0,
+        z: 12,
+        yaw: Math.PI,
+      };
+      return withNotification(
+        {
+          ...initialState,
+          settings: state.settings,
+          mouseSensitivity: state.settings.cameraSensitivity,
+          loadedPlayerTransform: freshTransform,
+          playerLoadTick: state.playerLoadTick + 1,
+          playerResetTick: state.playerResetTick + 1,
+          savedGameSummary: null,
+          isContinuePromptOpen: false,
+          lastSavedAt: null,
+          lastSaveReason: null,
+          nextNotificationId: state.nextNotificationId,
+          notifications: state.notifications.slice(-1),
+        },
+        'Started a fresh Day 1 game in Kavala!',
+        'info',
+      );
+    }
 
     case 'SET_NEARBY_INTERACTABLE': {
       const prev = state.nearbyInteractable;
@@ -2036,17 +2378,50 @@ export interface GameStoreContextValue {
   readonly setTrackedQuest: (questId: string | null) => void;
   readonly triggerInconvenientCall: (reason: 'slip' | 'sprint') => void;
   readonly dismissComedyCall: () => void;
+  readonly saveGameNow: () => void;
+  readonly continueSavedGame: () => void;
+  readonly startNewGame: () => void;
+  readonly dismissContinuePrompt: () => void;
+  readonly updateSettings: (partial: Partial<GameSettings>) => void;
 }
 
 const GameStoreContext = createContext<GameStoreContextValue | null>(null);
 
 export function GameStoreProvider({ children }: { readonly children: ReactNode }) {
-  const [state, dispatch] = useReducer(gameReducer, initialState);
+  const [state, dispatch] = useReducer(gameReducer, undefined, createInitialStoreState);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const lastPersistedCheckpointRef = useRef(state.checkpointSeq);
+
+  useEffect(() => {
+    writeSettingsToStorage(state.settings);
+    setSfxMasterVolume(state.settings.soundVolume);
+    setAmbientMusicVolume(state.settings.musicVolume);
+  }, [state.settings]);
+
+  useEffect(() => {
+    if (
+      state.checkpointSeq > 0 &&
+      state.checkpointSeq !== lastPersistedCheckpointRef.current
+    ) {
+      lastPersistedCheckpointRef.current = state.checkpointSeq;
+      const snapshot = buildSaveSnapshot(state, 'checkpoint');
+      if (writeSaveToStorage(snapshot)) {
+        dispatch({
+          type: 'MARK_SAVED',
+          savedAt: snapshot.savedAt,
+          reason: 'checkpoint',
+          snapshot,
+        });
+      }
+    }
+  }, [state]);
 
   const interactWith = useCallback(
     (target: InteractableInfo) => {
       if (
         state.isPaused ||
+        state.isContinuePromptOpen ||
         state.activeDialogueNodeId !== null ||
         state.isBlackboardOpen ||
         state.activeMiniGame !== null ||
@@ -2415,6 +2790,61 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
   );
   const dismissComedyCall = useCallback(() => dispatch({ type: 'DISMISS_COMEDY_CALL' }), []);
 
+  const saveGameNow = useCallback(() => {
+    const snapshot = buildSaveSnapshot(stateRef.current, 'manual');
+    if (writeSaveToStorage(snapshot)) {
+      playParcelSound('pickup');
+      dispatch({
+        type: 'MARK_SAVED',
+        savedAt: snapshot.savedAt,
+        reason: 'manual',
+        snapshot,
+      });
+    } else {
+      dispatch({
+        type: 'PUSH_NOTIFICATION',
+        text: 'Could not write save to local browser storage.',
+        tone: 'comedy',
+      });
+    }
+  }, []);
+
+  const continueSavedGame = useCallback(() => {
+    const candidate = stateRef.current.savedGameSummary;
+    if (candidate) {
+      playParcelSound('pickup');
+      dispatch({ type: 'LOAD_SAVED_GAME', data: candidate });
+      return;
+    }
+    const freshRead = readSaveFromStorage();
+    if (freshRead.status === 'ok') {
+      playParcelSound('pickup');
+      dispatch({ type: 'LOAD_SAVED_GAME', data: freshRead.data });
+    } else {
+      dispatch({ type: 'DISMISS_CONTINUE_PROMPT' });
+      dispatch({
+        type: 'PUSH_NOTIFICATION',
+        text: 'No valid local save found — continuing current town walk.',
+        tone: 'comedy',
+      });
+    }
+  }, []);
+
+  const startNewGame = useCallback(() => {
+    clearSaveFromStorage();
+    dispatch({ type: 'START_NEW_GAME' });
+  }, []);
+
+  const dismissContinuePrompt = useCallback(
+    () => dispatch({ type: 'DISMISS_CONTINUE_PROMPT' }),
+    [],
+  );
+
+  const updateSettings = useCallback(
+    (partial: Partial<GameSettings>) => dispatch({ type: 'UPDATE_SETTINGS', partial }),
+    [],
+  );
+
   const value = useMemo<GameStoreContextValue>(
     () => ({
       state,
@@ -2471,6 +2901,11 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       setTrackedQuest,
       triggerInconvenientCall,
       dismissComedyCall,
+      saveGameNow,
+      continueSavedGame,
+      startNewGame,
+      dismissContinuePrompt,
+      updateSettings,
     }),
     [
       state,
@@ -2527,6 +2962,11 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       setTrackedQuest,
       triggerInconvenientCall,
       dismissComedyCall,
+      saveGameNow,
+      continueSavedGame,
+      startNewGame,
+      dismissContinuePrompt,
+      updateSettings,
     ],
   );
 
