@@ -28,6 +28,12 @@ import { NPCS } from '../../data/npcs';
 import { WORLD_COLLECTIBLES } from '../../data/rumors';
 import { KAVALA_TITLE_MAP } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
+import { useMultiplayer } from '../../state/multiplayerStore';
+import {
+  COOP_DELIVERY_POS,
+  type RemoteAnimState,
+} from '../../shared/multiplayerProtocol';
+import { LIVE_MULTIPLAYER_STATE } from '../../multiplayer/multiplayerClient';
 import { playFootstepSound, playJumpSound, playSlipSound, unlockAudio } from '../../systems/audio';
 import { resolveCameraObstruction, resolvePlayerMovement } from '../../systems/collision';
 import { LIVE_DOG_POS } from '../../systems/dogPosition';
@@ -76,6 +82,7 @@ export function PlayerController() {
     closeMissionsModal,
     triggerInconvenientCall,
   } = useGameStore();
+  const mp = useMultiplayer();
 
   const playerGroupRef = useRef<THREE.Group>(null);
   const bodyTiltRef = useRef<THREE.Group>(null);
@@ -115,6 +122,9 @@ export function PlayerController() {
 
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  const mpRef = useRef(mp);
+  mpRef.current = mp;
 
   const actionsRef = useRef({
     interactWith,
@@ -231,6 +241,8 @@ export function PlayerController() {
       (state.isPaused ||
         state.isMainMenuOpen ||
         state.isContinuePromptOpen ||
+        mp.isMultiplayerModalOpen ||
+        mp.isSharedCarromOpen ||
         state.activeDialogueNodeId !== null ||
         state.isBlackboardOpen ||
         state.isSittingAtBench ||
@@ -246,6 +258,8 @@ export function PlayerController() {
     state.isPaused,
     state.isMainMenuOpen,
     state.isContinuePromptOpen,
+    mp.isMultiplayerModalOpen,
+    mp.isSharedCarromOpen,
     state.activeDialogueNodeId,
     state.isBlackboardOpen,
     state.isSittingAtBench,
@@ -267,7 +281,11 @@ export function PlayerController() {
         if (stateRef.current.isContinuePromptOpen || stateRef.current.isMainMenuOpen) {
           return;
         }
-        if (stateRef.current.activeShopId !== null) {
+        if (mpRef.current.isSharedCarromOpen) {
+          mpRef.current.closeSharedCarrom();
+        } else if (mpRef.current.isMultiplayerModalOpen) {
+          mpRef.current.closeMultiplayerModal();
+        } else if (stateRef.current.activeShopId !== null) {
           actionsRef.current.closeShop();
         } else if (stateRef.current.isMissionModalOpen) {
           actionsRef.current.closeMissionsModal();
@@ -291,11 +309,25 @@ export function PlayerController() {
         stateRef.current.isPaused ||
         stateRef.current.isMainMenuOpen ||
         stateRef.current.isContinuePromptOpen ||
+        mpRef.current.isSharedCarromOpen ||
         stateRef.current.activeDialogueNodeId !== null ||
         stateRef.current.isBlackboardOpen ||
         stateRef.current.activeMiniGame !== null ||
         stateRef.current.activeShopId !== null
       ) {
+        return;
+      }
+
+      if (code === 'KeyM') {
+        if (mpRef.current.isMultiplayerModalOpen) {
+          mpRef.current.closeMultiplayerModal();
+        } else {
+          mpRef.current.openMultiplayerModal();
+        }
+        return;
+      }
+
+      if (mpRef.current.isMultiplayerModalOpen) {
         return;
       }
 
@@ -358,8 +390,21 @@ export function PlayerController() {
       if (code === 'KeyE') {
         const target = stateRef.current.nearbyInteractable;
         if (target) {
-          actionsRef.current.interactWith(target);
+          if (target.kind === 'coop_parcel' || target.kind === 'coop_delivery') {
+            mpRef.current.interactCoopParcel();
+          } else if (target.kind === 'carrom_board' && LIVE_MULTIPLAYER_STATE.room) {
+            mpRef.current.openSharedCarrom();
+          } else {
+            actionsRef.current.interactWith(target);
+          }
         }
+      }
+
+      if (LIVE_MULTIPLAYER_STATE.room) {
+        if (code === 'Digit1') mpRef.current.sendEmote('wave');
+        if (code === 'Digit2') mpRef.current.sendEmote('namaskaram');
+        if (code === 'Digit3') mpRef.current.sendEmote('tea_cheers');
+        if (code === 'Digit4') mpRef.current.sendEmote('goal_celebrate');
       }
 
       if (code === 'KeyT') {
@@ -386,6 +431,8 @@ export function PlayerController() {
         stateRef.current.isPaused ||
         stateRef.current.isMainMenuOpen ||
         stateRef.current.isContinuePromptOpen ||
+        mpRef.current.isMultiplayerModalOpen ||
+        mpRef.current.isSharedCarromOpen ||
         stateRef.current.activeDialogueNodeId !== null ||
         stateRef.current.isBlackboardOpen ||
         stateRef.current.isSittingAtBench ||
@@ -420,6 +467,8 @@ export function PlayerController() {
         stateRef.current.isPaused ||
         stateRef.current.isMainMenuOpen ||
         stateRef.current.isContinuePromptOpen ||
+        mpRef.current.isMultiplayerModalOpen ||
+        mpRef.current.isSharedCarromOpen ||
         stateRef.current.activeDialogueNodeId !== null ||
         stateRef.current.activeMiniGame !== null ||
         stateRef.current.isPhoneOpen ||
@@ -449,6 +498,8 @@ export function PlayerController() {
         !stateRef.current.isPaused &&
         !stateRef.current.isMainMenuOpen &&
         !stateRef.current.isContinuePromptOpen &&
+        !mpRef.current.isMultiplayerModalOpen &&
+        !mpRef.current.isSharedCarromOpen &&
         stateRef.current.activeDialogueNodeId === null &&
         !stateRef.current.isBlackboardOpen &&
         !stateRef.current.isSittingAtBench &&
@@ -492,6 +543,8 @@ export function PlayerController() {
       currentState.isPaused ||
       currentState.isMainMenuOpen ||
       currentState.isContinuePromptOpen ||
+      mpRef.current.isMultiplayerModalOpen ||
+      mpRef.current.isSharedCarromOpen ||
       currentState.activeDialogueNodeId !== null ||
       currentState.isBlackboardOpen ||
       currentState.isSittingAtBench ||
@@ -549,7 +602,14 @@ export function PlayerController() {
             ? sprintToggledRef.current
             : keys.has('ShiftLeft') || keys.has('ShiftRight');
           const wetSpeedScale = isWet ? (wantsSprint ? 0.96 : 0.92) : 1.0;
-          const targetSpeed = (wantsSprint ? SPRINT_SPEED : WALK_SPEED) * wetSpeedScale;
+          const liveCoop = LIVE_MULTIPLAYER_STATE.room?.coopParcel;
+          const localMpId = LIVE_MULTIPLAYER_STATE.localPlayerId;
+          const isCarryingCoop = Boolean(
+            liveCoop?.status === 'carrying' && localMpId && liveCoop.carrierIds.includes(localMpId),
+          );
+          const coopSpeedScale = isCarryingCoop ? 0.72 : 1.0;
+          const targetSpeed =
+            (wantsSprint ? SPRINT_SPEED : WALK_SPEED) * wetSpeedScale * coopSpeedScale;
           const accel = isWet ? 11.0 : 18.0;
           const blend = Math.min(1, dt * accel);
 
@@ -882,6 +942,38 @@ export function PlayerController() {
         });
       }
 
+      const liveRoom = LIVE_MULTIPLAYER_STATE.room;
+      const localMpId = LIVE_MULTIPLAYER_STATE.localPlayerId;
+      if (liveRoom) {
+        const parcel = liveRoom.coopParcel;
+        const holdingNow = Boolean(localMpId && parcel.carrierIds.includes(localMpId));
+        if (parcel.status === 'carrying' && holdingNow) {
+          candidates.push({
+            id: 'coop_delivery',
+            kind: 'coop_delivery',
+            label: 'Deliver Co-op Crate Together to Menon House',
+            position: COOP_DELIVERY_POS,
+            radius: 4.5,
+          });
+        } else if (parcel.status !== 'carrying' && parcel.status !== 'completed') {
+          const label =
+            parcel.status === 'waiting_second'
+              ? holdingNow
+                ? 'Release Co-op Crate Grip (Waiting for Partner)'
+                : 'Grab Other Side of Co-op Crate (Team Carry!)'
+              : parcel.status === 'dropped'
+                ? 'Pick up Dropped Co-op Crate'
+                : 'Lift Large Co-op Crate (Needs 2 Players)';
+          candidates.push({
+            id: 'coop_parcel',
+            kind: 'coop_parcel',
+            label,
+            position: [parcel.x, parcel.y, parcel.z],
+            radius: 3.8,
+          });
+        }
+      }
+
       let best: InteractableInfo | null = null;
       let bestDistSq = Infinity;
       for (const candidate of candidates) {
@@ -942,6 +1034,42 @@ export function PlayerController() {
     LIVE_PLAYER_POS.y = posRef.current.y;
     LIVE_PLAYER_POS.z = posRef.current.z;
     LIVE_PLAYER_POS.yaw = playerYawRef.current;
+
+    if (LIVE_MULTIPLAYER_STATE.room) {
+      const liveCoop = LIVE_MULTIPLAYER_STATE.room.coopParcel;
+      const localMpId = LIVE_MULTIPLAYER_STATE.localPlayerId;
+      const carryingCoop = Boolean(
+        liveCoop.status === 'carrying' && localMpId && liveCoop.carrierIds.includes(localMpId),
+      );
+      const isCurrentlyMoving =
+        !controlsFrozen && slipTimerRef.current <= 0 && horizSpeed > 0.35 && groundedRef.current;
+      const animState: RemoteAnimState = currentState.isSittingAtBench
+        ? 'sit'
+        : slipTimerRef.current > 0
+          ? 'slip'
+          : interactAnimTimerRef.current > 0
+            ? 'interact'
+            : carryingAnyParcel || carryingCoop
+              ? 'carry'
+              : !groundedRef.current
+                ? 'jump'
+                : isCurrentlyMoving
+                  ? wantsSprint
+                    ? 'sprint'
+                    : 'walk'
+                  : 'idle';
+
+      mpRef.current.syncLocalPlayer({
+        x: posRef.current.x,
+        y: posRef.current.y,
+        z: posRef.current.z,
+        yaw: playerYawRef.current,
+        vx: velRef.current.x,
+        vz: velRef.current.z,
+        anim: animState,
+        isSprinting: isCurrentlyMoving && wantsSprint,
+      });
+    }
 
     const isSlipping = slipTimerRef.current > 0;
     const interactReach = interactAnimTimerRef.current > 0
@@ -1025,7 +1153,16 @@ export function PlayerController() {
         // Reaching / offering / knocking interaction gesture
         targetRightX = -1.15 * interactReach;
         targetRightZ = 0.1 * interactReach;
-      } else if (carryingAnyParcel) {
+      } else if (
+        carryingAnyParcel ||
+        Boolean(
+          LIVE_MULTIPLAYER_STATE.room?.coopParcel.status === 'carrying' &&
+            LIVE_MULTIPLAYER_STATE.localPlayerId &&
+            LIVE_MULTIPLAYER_STATE.room.coopParcel.carrierIds.includes(
+              LIVE_MULTIPLAYER_STATE.localPlayerId,
+            ),
+        )
+      ) {
         const carryBob = isMoving ? Math.sin(walkCycleRef.current * 2) * 0.05 : 0;
         targetLeftX = -0.88 + carryBob;
         targetRightX = -0.88 + carryBob;

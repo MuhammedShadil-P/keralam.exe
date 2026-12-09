@@ -339,7 +339,9 @@ export type InteractableKind =
   | 'mic_check'
   | 'shop'
   | 'comedy_chair'
-  | 'stray_dog';
+  | 'stray_dog'
+  | 'coop_parcel'
+  | 'coop_delivery';
 
 export interface InteractableInfo {
   readonly id: string;

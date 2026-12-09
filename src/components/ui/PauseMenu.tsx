@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KAVALA_TITLES } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
+import { useMultiplayer } from '../../state/multiplayerStore';
 import { playUiSound } from '../../systems/audio';
 import { isEventActive } from '../../systems/eventManager';
 import type { WeatherMode } from '../../types/game';
@@ -31,6 +32,7 @@ export function PauseMenu() {
     startNewGame,
     openMainMenu,
   } = useGameStore();
+  const { room, openMultiplayerModal } = useMultiplayer();
   const [confirmingNewGame, setConfirmingNewGame] = useState(false);
 
   if (!state.isPaused || state.isMainMenuOpen) return null;
@@ -510,6 +512,28 @@ export function PauseMenu() {
 
         {/* Game Settings (Graphics, Audio, Rain, Camera & Controls) */}
         <SettingsPanel />
+
+        {/* Multiplayer Co-op Shortcut */}
+        <button
+          type="button"
+          onClick={() => {
+            setPaused(false);
+            openMultiplayerModal();
+          }}
+          style={{
+            background: 'rgba(59, 130, 246, 0.2)',
+            border: '1px solid rgba(147, 197, 253, 0.45)',
+            color: '#dbeafe',
+            borderRadius: 10,
+            padding: '10px 12px',
+            fontSize: 13,
+            fontWeight: 700,
+          }}
+        >
+          {room
+            ? `🟢 Multiplayer Room ${room.roomCode} (${room.players.length}/4)`
+            : '🌐 Open 2–4 Player Multiplayer Lobby [M]'}
+        </button>
 
         {/* Real Utility Actions */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>

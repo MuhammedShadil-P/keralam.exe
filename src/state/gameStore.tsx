@@ -192,6 +192,7 @@ export interface CentralGameState {
   readonly lastSaveReason: 'checkpoint' | 'manual' | null;
   readonly teaSipTick: number;
   readonly interactAnimTick: number;
+  readonly claimedServerRewardIds: readonly string[];
 }
 
 const INITIAL_MONEY = 40;
@@ -309,6 +310,7 @@ const initialState: CentralGameState = {
   lastSaveReason: null,
   teaSipTick: 0,
   interactAnimTick: 0,
+  claimedServerRewardIds: [],
 };
 
 function clampTransformSafely(raw: SavePlayerTransform): SavePlayerTransform {
@@ -509,7 +511,16 @@ type GameAction =
   | { type: 'DISMISS_CONTINUE_PROMPT' }
   | { type: 'OPEN_MAIN_MENU' }
   | { type: 'RESUME_FROM_MAIN_MENU' }
-  | { type: 'TRIGGER_INTERACT_ANIM' };
+  | { type: 'TRIGGER_INTERACT_ANIM' }
+  | {
+      type: 'GRANT_MULTIPLAYER_REWARD';
+      rewardId: string;
+      source: 'coop_parcel' | 'carrom_match';
+      money: number;
+      respect: number;
+      fame: number;
+      message: string;
+    };
 
 function withNotification(
   state: CentralGameState,
@@ -2168,6 +2179,57 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         interactAnimTick: state.interactAnimTick + 1,
       };
 
+    case 'GRANT_MULTIPLAYER_REWARD': {
+      if (state.claimedServerRewardIds.includes(action.rewardId)) {
+        return state;
+      }
+      const nextWallet = recordEarnings(
+        state.wallet,
+        action.money,
+        action.source === 'coop_parcel' ? 'Co-op Crate Delivery' : 'Shared Carrom Win',
+        state.dayNumber,
+        state.timeOfDay,
+      );
+      const nextRespect = clampReputationStat(
+        state.reputation + action.respect,
+        REPUTATION_LIMITS.reputation.min,
+        REPUTATION_LIMITS.reputation.max,
+      );
+      const nextFame = clampReputationStat(
+        state.fame + action.fame,
+        REPUTATION_LIMITS.fame.min,
+        REPUTATION_LIMITS.fame.max,
+      );
+      const popupId = state.nextPopupId;
+      const rewarded = withNotification(
+        withWallet(
+          {
+            ...state,
+            reputation: nextRespect,
+            fame: nextFame,
+            carromWins:
+              action.source === 'carrom_match' ? state.carromWins + 1 : state.carromWins,
+            claimedServerRewardIds: [...state.claimedServerRewardIds, action.rewardId],
+            reputationPopups: [
+              ...state.reputationPopups.slice(-2),
+              {
+                id: popupId,
+                respectDelta: nextRespect - state.reputation,
+                fameDelta: nextFame - state.fame,
+                gossipDelta: 0,
+                label: action.source === 'coop_parcel' ? 'Co-op Delivery' : 'Shared Carrom',
+              },
+            ],
+            nextPopupId: popupId + 1,
+          },
+          nextWallet,
+        ),
+        action.message,
+        'success',
+      );
+      return syncUnlockedTitles(rewarded);
+    }
+
     case 'LOAD_SAVED_GAME': {
       const data = action.data;
       const safeTransform = clampTransformSafely(data.playerTransform);
@@ -2436,6 +2498,15 @@ export interface GameStoreContextValue {
   readonly openMainMenu: () => void;
   readonly resumeFromMainMenu: () => void;
   readonly updateSettings: (partial: Partial<GameSettings>) => void;
+  readonly grantServerReward: (payload: {
+    rewardId: string;
+    source: 'coop_parcel' | 'carrom_match';
+    money: number;
+    respect: number;
+    fame: number;
+    message: string;
+  }) => void;
+  readonly pushNotification: (text: string, tone?: GameNotification['tone']) => void;
 }
 
 const GameStoreContext = createContext<GameStoreContextValue | null>(null);
@@ -2919,6 +2990,28 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
     [],
   );
 
+  const grantServerReward = useCallback(
+    (payload: {
+      rewardId: string;
+      source: 'coop_parcel' | 'carrom_match';
+      money: number;
+      respect: number;
+      fame: number;
+      message: string;
+    }) => {
+      playParcelSound('pickup');
+      dispatch({ type: 'GRANT_MULTIPLAYER_REWARD', ...payload });
+    },
+    [],
+  );
+
+  const pushNotification = useCallback(
+    (text: string, tone: GameNotification['tone'] = 'info') => {
+      dispatch({ type: 'PUSH_NOTIFICATION', text, tone });
+    },
+    [],
+  );
+
   const value = useMemo<GameStoreContextValue>(
     () => ({
       state,
@@ -2982,6 +3075,8 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       openMainMenu,
       resumeFromMainMenu,
       updateSettings,
+      grantServerReward,
+      pushNotification,
     }),
     [
       state,
@@ -3045,6 +3140,8 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       openMainMenu,
       resumeFromMainMenu,
       updateSettings,
+      grantServerReward,
+      pushNotification,
     ],
   );
 

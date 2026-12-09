@@ -6,6 +6,7 @@ import { KsrtcBusEvent } from './KsrtcBusEvent';
 import { LightingRig } from './LightingRig';
 import { NpcCharacter } from './NpcCharacter';
 import { PlayerController } from './PlayerController';
+import { RemotePlayersLayer } from './RemotePlayersLayer';
 import { VillageWorld } from './VillageWorld';
 import { WeatherSystem } from './WeatherSystem';
 
@@ -27,6 +28,7 @@ export function GameScene({ onSceneReady }: { readonly onSceneReady?: () => void
       <LightingRig />
       <VillageWorld />
       <NpcCharacter />
+      <RemotePlayersLayer />
       <InteractableMarkers />
       <KsrtcBusEvent />
       <WeatherSystem />

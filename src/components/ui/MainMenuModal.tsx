@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KAVALA_TITLE_MAP } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
+import { useMultiplayer } from '../../state/multiplayerStore';
 import { playUiSound, unlockAudio } from '../../systems/audio';
 import { SettingsPanel } from './SettingsPanel';
 
@@ -23,6 +24,7 @@ function formatSavedTime(iso: string): string {
 
 export function MainMenuModal() {
   const { state, continueSavedGame, resumeFromMainMenu, startNewGame } = useGameStore();
+  const { room, openMultiplayerModal } = useMultiplayer();
   const [tab, setTab] = useState<MenuTab>('home');
   const [confirmingNewGame, setConfirmingNewGame] = useState(false);
 
@@ -322,6 +324,27 @@ export function MainMenuModal() {
                   📜 Credits
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  unlockAudio();
+                  openMultiplayerModal();
+                }}
+                style={{
+                  background: 'rgba(59, 130, 246, 0.2)',
+                  border: '1px solid rgba(147, 197, 253, 0.45)',
+                  color: '#dbeafe',
+                  borderRadius: 12,
+                  padding: '11px 14px',
+                  fontSize: 13,
+                  fontWeight: 700,
+                }}
+              >
+                {room
+                  ? `🟢 Multiplayer Room: ${room.roomCode} (${room.players.length}/4)`
+                  : '🌐 Multiplayer Lobby (2–4 Players Co-op)'}
+              </button>
             </div>
           </>
         )}

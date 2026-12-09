@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { FIRST_MISSION, QUEST_CATEGORY_LABELS, QUEST_MAP } from '../../data/missions';
 import { KAVALA_TITLE_MAP } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
+import { useMultiplayer } from '../../state/multiplayerStore';
+import { EMOTE_META, type EmoteId } from '../../shared/multiplayerProtocol';
 import { isEventActive } from '../../systems/eventManager';
 import { derivePhoneMessages } from '../../systems/phoneMessages';
 import { getSocialStandingLabel } from '../../systems/reputation';
@@ -32,6 +34,16 @@ export function HudOverlay() {
     dismissNotification,
     dismissReputationPopup,
   } = useGameStore();
+  const {
+    room,
+    connectionStatus,
+    isMultiplayerModalOpen,
+    isSharedCarromOpen,
+    openMultiplayerModal,
+    openSharedCarrom,
+    interactCoopParcel,
+    sendEmote,
+  } = useMultiplayer();
 
   useEffect(() => {
     if (!state.incomingComedyCall) return;
@@ -83,6 +95,8 @@ export function HudOverlay() {
   const showUi =
     !state.isPaused &&
     !state.isMainMenuOpen &&
+    !isMultiplayerModalOpen &&
+    !isSharedCarromOpen &&
     state.activeDialogueNodeId === null &&
     !state.isBlackboardOpen &&
     !state.isSittingAtBench &&
@@ -557,6 +571,26 @@ export function HudOverlay() {
             </button>
             <button
               type="button"
+              onClick={openMultiplayerModal}
+              style={{
+                background: 'var(--panel-bg)',
+                border:
+                  connectionStatus === 'connected'
+                    ? '1px solid rgba(72, 199, 116, 0.7)'
+                    : '1px solid rgba(147, 197, 253, 0.45)',
+                color: connectionStatus === 'connected' ? '#86efac' : '#dbeafe',
+                borderRadius: 8,
+                padding: '6px 10px',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              {room
+                ? `🟢 Co-op ${room.roomCode} (${room.players.length}/4) [M]`
+                : '🌐 Multi [M]'}
+            </button>
+            <button
+              type="button"
               onClick={togglePaused}
               style={{
                 background: 'var(--panel-bg)',
@@ -584,10 +618,61 @@ export function HudOverlay() {
             gap: 10,
           }}
         >
+          {room && (
+            <div
+              style={{
+                pointerEvents: 'auto',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                background: 'rgba(14, 24, 18, 0.86)',
+                border: '1px solid rgba(134, 239, 172, 0.35)',
+                borderRadius: 999,
+                padding: '4px 10px',
+                fontSize: 11,
+              }}
+            >
+              <span style={{ color: '#86efac', fontWeight: 700 }}>Emotes:</span>
+              {(['wave', 'namaskaram', 'tea_cheers', 'goal_celebrate'] as EmoteId[]).map(
+                (eid, idx) => (
+                  <button
+                    key={eid}
+                    type="button"
+                    onClick={() => sendEmote(eid)}
+                    style={{
+                      background: 'rgba(255,255,255,0.08)',
+                      border: '1px solid rgba(255,255,255,0.14)',
+                      color: '#f6f3e8',
+                      borderRadius: 999,
+                      padding: '2px 8px',
+                      fontSize: 11,
+                    }}
+                  >
+                    {idx + 1} {EMOTE_META[eid].icon}
+                  </button>
+                ),
+              )}
+              {room.coopParcel.status === 'carrying' && (
+                <span style={{ color: '#f5b942', fontWeight: 700, marginLeft: 4 }}>
+                  📦 Crate Tilt {(room.coopParcel.tilt * 57.3).toFixed(0)}°
+                </span>
+              )}
+            </div>
+          )}
+
           {state.nearbyInteractable && (
             <button
               type="button"
-              onClick={() => interactWith(state.nearbyInteractable!)}
+              onClick={() => {
+                const target = state.nearbyInteractable!;
+                if (target.kind === 'coop_parcel' || target.kind === 'coop_delivery') {
+                  interactCoopParcel();
+                } else if (target.kind === 'carrom_board' && room) {
+                  openSharedCarrom();
+                } else {
+                  interactWith(target);
+                }
+              }}
               style={{
                 pointerEvents: 'auto',
                 display: 'flex',
