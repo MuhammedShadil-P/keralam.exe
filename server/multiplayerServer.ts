@@ -560,9 +560,11 @@ export function startMultiplayerServer(
         if (parcel.status === 'waiting_second') {
           if (parcel.carrierIds.includes(client.id)) {
             // Toggling off grab before second player arrives
+            const isAtSpawn =
+              Math.hypot(parcel.x - COOP_PARCEL_SPAWN[0], parcel.z - COOP_PARCEL_SPAWN[2]) < 0.8;
             room.coopParcel = {
               ...parcel,
-              status: 'at_spawn',
+              status: isAtSpawn ? 'at_spawn' : 'dropped',
               carrierIds: [],
             };
             broadcastRoom(room);

@@ -8,7 +8,7 @@ export function BlackboardModal() {
   useEffect(() => {
     if (!state.isBlackboardOpen) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.code === 'Escape' || e.code === 'KeyE') {
+      if (e.code === 'KeyE' && !e.repeat) {
         e.preventDefault();
         closeBlackboard();
       }

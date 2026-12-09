@@ -278,6 +278,7 @@ export function PlayerController() {
       keysRef.current.add(code);
 
       if (code === 'Escape') {
+        if (e.repeat) return;
         if (stateRef.current.isContinuePromptOpen || stateRef.current.isMainMenuOpen) {
           return;
         }
@@ -315,6 +316,10 @@ export function PlayerController() {
         stateRef.current.activeMiniGame !== null ||
         stateRef.current.activeShopId !== null
       ) {
+        return;
+      }
+
+      if (e.repeat) {
         return;
       }
 
