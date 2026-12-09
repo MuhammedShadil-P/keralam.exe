@@ -78,7 +78,7 @@ export function KsrtcBusEvent() {
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const current = stateRef.current;
-    if (current.isPaused) return;
+    if (current.isPaused || current.isMainMenuOpen) return;
 
     tickAccumRef.current += dt;
     if (tickAccumRef.current >= 0.5) {

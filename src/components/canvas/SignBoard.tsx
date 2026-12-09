@@ -1,6 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { Vec3Tuple } from '../../types/game';
+
+const SHARED_SIGN_UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
 
 interface SignBoardProps {
   readonly position: Vec3Tuple;
@@ -60,9 +62,20 @@ export function SignBoard({
     return tex;
   }, [bgColor, borderColor, subtitle, textColor, title]);
 
+  useEffect(() => {
+    return () => {
+      texture.dispose();
+    };
+  }, [texture]);
+
   return (
-    <mesh position={[position[0], position[1], position[2]]} rotation={[0, rotationY, 0]} castShadow>
-      <boxGeometry args={[width, height, 0.08]} />
+    <mesh
+      position={[position[0], position[1], position[2]]}
+      rotation={[0, rotationY, 0]}
+      scale={[width, height, 0.08]}
+      geometry={SHARED_SIGN_UNIT_BOX}
+      castShadow
+    >
       <meshStandardMaterial map={texture} roughness={0.65} />
     </mesh>
   );
