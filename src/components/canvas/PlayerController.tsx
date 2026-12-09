@@ -118,6 +118,7 @@ export function PlayerController() {
   const sprintToggledRef = useRef(false);
   const interactAnimTimerRef = useRef(0);
   const teaSipTimerRef = useRef(0);
+  const wasSittingAtBenchRef = useRef(false);
   const camTargetVecRef = useRef(new THREE.Vector3());
 
   const stateRef = useRef(state);
@@ -186,6 +187,7 @@ export function PlayerController() {
     slipCooldownRef.current = 0;
     madakkiFactorRef.current = 0;
     sprintToggledRef.current = false;
+    wasSittingAtBenchRef.current = false;
     playerYawRef.current = Math.PI;
     cameraYawRef.current = 0;
     cameraPitchRef.current = 0.32;
@@ -209,6 +211,7 @@ export function PlayerController() {
     slipCooldownRef.current = 0;
     madakkiFactorRef.current = 0;
     sprintToggledRef.current = false;
+    wasSittingAtBenchRef.current = false;
     playerYawRef.current = target.yaw;
     cameraYawRef.current = 0;
     cameraPitchRef.current = 0.32;
@@ -1022,6 +1025,24 @@ export function PlayerController() {
       posRef.current.y = 0.28;
       posRef.current.z = TEA_BENCH_POS[2];
       playerYawRef.current = Math.PI; // Facing Tea Shop counter
+      wasSittingAtBenchRef.current = true;
+    } else if (wasSittingAtBenchRef.current) {
+      // Step clear of bench plank and nearby NPC colliders so player never stands up wedged
+      wasSittingAtBenchRef.current = false;
+      const safeStep = resolvePlayerMovement(
+        TEA_BENCH_POS[0] + 0.55,
+        TEA_BENCH_POS[2] + 0.9,
+        PLAYER_RADIUS,
+        BOX_COLLIDERS,
+        CYLINDER_COLLIDERS,
+        VILLAGE_HALF_SIZE,
+      );
+      posRef.current.x = safeStep.x;
+      posRef.current.z = safeStep.z;
+      posRef.current.y = getGroundHeight(safeStep.x, safeStep.z);
+      velRef.current = { x: 0, y: 0, z: 0 };
+      groundedRef.current = true;
+      playerYawRef.current = 0;
     }
 
     const elapsed = clock.getElapsedTime();

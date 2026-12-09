@@ -248,6 +248,7 @@ export function startMultiplayerServer(
 
     releasePlayerFromRoomActivities(room, client.id, client.state.name);
     room.players.delete(client.id);
+    send(client.ws, { type: 'room_left', reason });
 
     if (room.players.size === 0) {
       if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
@@ -266,7 +267,6 @@ export function startMultiplayerServer(
     }
 
     broadcastRoom(room);
-    send(client.ws, { type: 'room_left', reason });
   };
 
   const grantCoopDeliveryRewards = (room: InternalRoom): void => {

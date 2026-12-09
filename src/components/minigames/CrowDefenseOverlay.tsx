@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../../state/gameStore';
+import { useMultiplayer } from '../../state/multiplayerStore';
 
 const TOTAL_WINDOW_SECONDS = 4.2;
 const SWEET_MIN = 25;
@@ -7,12 +8,20 @@ const SWEET_MAX = 75;
 
 export function CrowDefenseOverlay() {
   const { state, resolveCrowAttack } = useGameStore();
+  const { isMultiplayerModalOpen, isSharedCarromOpen } = useMultiplayer();
   const isActive =
     state.crowAttackActive &&
     !state.isPaused &&
+    !state.isMainMenuOpen &&
+    !state.isContinuePromptOpen &&
+    !state.isPhoneOpen &&
+    !state.isMissionModalOpen &&
+    state.activeShopId === null &&
     state.activeDialogueNodeId === null &&
     !state.isBlackboardOpen &&
-    state.activeMiniGame === null;
+    state.activeMiniGame === null &&
+    !isMultiplayerModalOpen &&
+    !isSharedCarromOpen;
 
   const [cursorPct, setCursorPct] = useState(50);
   const [timeLeft, setTimeLeft] = useState(TOTAL_WINDOW_SECONDS);
@@ -35,6 +44,7 @@ export function CrowDefenseOverlay() {
     setTimeLeft(TOTAL_WINDOW_SECONDS);
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
       if (e.code === 'KeyF') {
         e.preventDefault();
         attemptShoo();

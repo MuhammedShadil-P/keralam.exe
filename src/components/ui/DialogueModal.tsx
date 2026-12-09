@@ -27,8 +27,7 @@ export function DialogueModal() {
     if (!node) return;
 
     const handleKey = (e: KeyboardEvent) => {
-      if (e.code === 'Escape') {
-        closeDialogue();
+      if (e.repeat || e.code === 'Escape') {
         return;
       }
       if (e.code === 'Enter' || e.code === 'Space') {
@@ -50,7 +49,7 @@ export function DialogueModal() {
 
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [node, visibleChoices.length, selectDialogueChoice, closeDialogue]);
+  }, [node, visibleChoices.length, selectDialogueChoice]);
 
   if (!node) return null;
 

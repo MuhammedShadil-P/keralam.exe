@@ -79,6 +79,7 @@ export function MultiplayerProvider({ children }: { readonly children: ReactNode
   const cosmeticsRef = useRef(gameState.equippedCosmetics);
   cosmeticsRef.current = gameState.equippedCosmetics;
   const prevDropReasonRef = useRef<string | null>(null);
+  const isLeavingRoomRef = useRef(false);
 
   useEffect(() => {
     const unsubStatus = multiplayerClient.subscribeStatus((status, detail) => {
@@ -94,6 +95,7 @@ export function MultiplayerProvider({ children }: { readonly children: ReactNode
       if (msg.type === 'welcome') {
         setLocalPlayerId(msg.playerId);
       } else if (msg.type === 'room_joined') {
+        isLeavingRoomRef.current = false;
         setLocalPlayerId(msg.playerId);
         setRoom(msg.room);
         setStatusMessage(`Connected in Room ${msg.room.roomCode}`);
@@ -102,6 +104,7 @@ export function MultiplayerProvider({ children }: { readonly children: ReactNode
           'success',
         );
       } else if (msg.type === 'room_state') {
+        if (isLeavingRoomRef.current) return;
         setRoom(msg.room);
         if (
           msg.room.coopParcel.dropReason &&
@@ -113,8 +116,11 @@ export function MultiplayerProvider({ children }: { readonly children: ReactNode
           prevDropReasonRef.current = null;
         }
       } else if (msg.type === 'room_left') {
+        isLeavingRoomRef.current = false;
         setRoom(null);
+        LIVE_MULTIPLAYER_STATE.room = null;
         setIsSharedCarromOpen(false);
+        setStatusMessage(msg.reason);
       } else if (msg.type === 'server_reward') {
         grantServerReward({
           rewardId: msg.rewardId,
@@ -189,10 +195,12 @@ export function MultiplayerProvider({ children }: { readonly children: ReactNode
 
   const leaveRoom = useCallback(() => {
     playUiSound('close');
+    isLeavingRoomRef.current = true;
     multiplayerClient.send({ type: 'leave_room' });
     setRoom(null);
     LIVE_MULTIPLAYER_STATE.room = null;
     setIsSharedCarromOpen(false);
+    setStatusMessage('Left multiplayer room.');
   }, []);
 
   const disconnectServer = useCallback(() => {
@@ -201,6 +209,7 @@ export function MultiplayerProvider({ children }: { readonly children: ReactNode
     setRoom(null);
     setLocalPlayerId(null);
     setIsSharedCarromOpen(false);
+    setStatusMessage('Disconnected from server.');
   }, []);
 
   const sendEmote = useCallback(

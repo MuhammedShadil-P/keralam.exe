@@ -200,7 +200,7 @@ export function TeaBenchOverlay() {
             fontWeight: 600,
           }}
         >
-          📝 Put Tea on Credit (Pattu)
+          📝 Put Tea on Credit (₹12 Pattu)
         </button>
         {creditOwed > 0 && (
           <button

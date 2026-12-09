@@ -114,11 +114,6 @@ export function CarromMiniGame() {
     if (!isOpen) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Escape') {
-        e.preventDefault();
-        closeMiniGame();
-        return;
-      }
       if (turnRef.current !== 'player' || movingRef.current || matchStatus !== 'playing') return;
 
       if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
@@ -137,7 +132,7 @@ export function CarromMiniGame() {
       } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
         e.preventDefault();
         setPower((p) => Math.max(20, p - 8));
-      } else if (e.code === 'Space' || e.code === 'Enter') {
+      } else if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) {
         e.preventDefault();
         firePlayerShot();
       }
@@ -145,7 +140,7 @@ export function CarromMiniGame() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, closeMiniGame, firePlayerShot, matchStatus]);
+  }, [isOpen, firePlayerShot, matchStatus]);
 
   // Sync player striker position on baseline while aiming
   useEffect(() => {

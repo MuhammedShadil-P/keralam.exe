@@ -89,18 +89,6 @@ export function MicCheckMiniGame() {
     completedRef.current = false;
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Escape') {
-        e.preventDefault();
-        closeMiniGame();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, closeMiniGame]);
-
   const balance = evaluateMicBalance(micVol, speakerVol, feedbackCtrl, targetMic, targetSpeaker);
 
   useEffect(() => {
