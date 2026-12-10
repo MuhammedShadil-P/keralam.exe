@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { KAVALA_TITLES } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
 import { useMultiplayer } from '../../state/multiplayerStore';
 import { playUiSound } from '../../systems/audio';
 import { isEventActive } from '../../systems/eventManager';
+import { readSaveFromStorage } from '../../systems/saveSystem';
 import type { WeatherMode } from '../../types/game';
 import { SettingsPanel } from './SettingsPanel';
 
@@ -31,11 +32,43 @@ export function PauseMenu() {
     continueSavedGame,
     startNewGame,
     openMainMenu,
+    openPhotoMode,
+    openTutorial,
+    openHomeDecor,
+    openBusTravel,
+    importSaveJson,
   } = useGameStore();
   const { room, openMultiplayerModal } = useMultiplayer();
   const [confirmingNewGame, setConfirmingNewGame] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!state.isPaused || state.isMainMenuOpen) return null;
+
+  const handleExportSave = () => {
+    saveGameNow();
+    const latest = readSaveFromStorage();
+    if (latest.status !== 'ok') return;
+    const blob = new Blob([JSON.stringify(latest.data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `keralam_save_day${latest.data.dayNumber}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        importSaveJson(reader.result);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
 
   const isPowerCutActive = isEventActive(state.eventManager, 'power_cut');
   const isBusActive = isEventActive(state.eventManager, 'ksrtc_bus');
@@ -508,10 +541,115 @@ export function PauseMenu() {
               </div>
             </div>
           )}
+
+          {/* Portable JSON Backup */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 8 }}>
+            <button
+              type="button"
+              onClick={handleExportSave}
+              style={{
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.16)',
+                color: '#d1fae5',
+                borderRadius: 8,
+                padding: '6px 8px',
+                fontSize: 11,
+                fontWeight: 600,
+              }}
+            >
+              ⬇ Export Backup (.json)
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              style={{
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.16)',
+                color: '#dbeafe',
+                borderRadius: 8,
+                padding: '6px 8px',
+                fontSize: 11,
+                fontWeight: 600,
+              }}
+            >
+              ⬆ Import Save (.json)
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleImportFile}
+              style={{ display: 'none' }}
+            />
+          </div>
         </div>
 
         {/* Game Settings (Graphics, Audio, Rain, Camera & Controls) */}
         <SettingsPanel />
+
+        {/* Quick Feature Shortcuts */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 6 }}>
+          <button
+            type="button"
+            onClick={openPhotoMode}
+            style={{
+              background: 'rgba(245, 185, 66, 0.14)',
+              border: '1px solid rgba(245, 185, 66, 0.4)',
+              color: '#fde68a',
+              borderRadius: 8,
+              padding: '7px 6px',
+              fontSize: 11,
+              fontWeight: 700,
+            }}
+          >
+            📷 Photo [K]
+          </button>
+          <button
+            type="button"
+            onClick={openHomeDecor}
+            style={{
+              background: 'rgba(72, 199, 116, 0.14)',
+              border: '1px solid rgba(72, 199, 116, 0.4)',
+              color: '#bbf7d0',
+              borderRadius: 8,
+              padding: '7px 6px',
+              fontSize: 11,
+              fontWeight: 700,
+            }}
+          >
+            🏡 Home Decor
+          </button>
+          <button
+            type="button"
+            onClick={openBusTravel}
+            style={{
+              background: 'rgba(220, 38, 38, 0.14)',
+              border: '1px solid rgba(248, 113, 113, 0.4)',
+              color: '#fecaca',
+              borderRadius: 8,
+              padding: '7px 6px',
+              fontSize: 11,
+              fontWeight: 700,
+            }}
+          >
+            🚌 KSRTC Bus
+          </button>
+          <button
+            type="button"
+            onClick={openTutorial}
+            style={{
+              background: 'rgba(59, 130, 246, 0.14)',
+              border: '1px solid rgba(147, 197, 253, 0.4)',
+              color: '#dbeafe',
+              borderRadius: 8,
+              padding: '7px 6px',
+              fontSize: 11,
+              fontWeight: 700,
+            }}
+          >
+            📖 Guide
+          </button>
+        </div>
 
         {/* Multiplayer Co-op Shortcut */}
         <button

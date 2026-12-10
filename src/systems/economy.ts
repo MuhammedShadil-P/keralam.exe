@@ -71,6 +71,36 @@ export function recordEarnings(
   );
 }
 
+export function spendCash(
+  wallet: PattupettiWallet,
+  amount: number,
+  label: string,
+  dayNumber: number,
+  timeOfDay: TimeOfDay,
+): { readonly ok: boolean; readonly wallet: PattupettiWallet; readonly reason?: string } {
+  if (amount <= 0) return { ok: true, wallet };
+  if (wallet.currentMoney < amount) {
+    return {
+      ok: false,
+      wallet,
+      reason: `Insufficient cash (need ₹${amount}, have ₹${wallet.currentMoney}).`,
+    };
+  }
+  return {
+    ok: true,
+    wallet: appendTx(
+      {
+        ...wallet,
+        currentMoney: wallet.currentMoney - amount,
+        moneySpent: wallet.moneySpent + amount,
+      },
+      { kind: 'spent', amount, label },
+      dayNumber,
+      timeOfDay,
+    ),
+  };
+}
+
 export function canPurchaseShopItem(
   wallet: PattupettiWallet,
   item: ShopItemDef,

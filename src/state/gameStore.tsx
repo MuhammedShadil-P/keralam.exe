@@ -9,7 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 import { DIALOGUE_NODES } from '../data/dialogue';
-import { FIRST_MISSION, QUEST_MAP } from '../data/missions';
+import { FIRST_MISSION, QUEST_CATALOG, QUEST_MAP } from '../data/missions';
+import { HOME_DECOR_MAP, MAX_SAVED_PHOTOS } from '../data/homeDecor';
 import { NPC_MAP } from '../data/npcs';
 import { EAVESDROP_CONVERSATIONS, WORLD_COLLECTIBLES } from '../data/rumors';
 import { evaluateUnlockedTitles, KAVALA_TITLE_MAP } from '../data/titles';
@@ -38,6 +39,7 @@ import {
 import {
   clearSaveFromStorage,
   DEFAULT_GAME_SETTINGS,
+  parseAndMigrateSave,
   readSaveFromStorage,
   readSettingsFromStorage,
   sanitizeSettings,
@@ -53,6 +55,7 @@ import {
   createInitialWallet,
   recordEarnings,
   repayCreditAmount,
+  spendCash,
 } from '../systems/economy';
 import { LIVE_PLAYER_POS } from '../systems/playerPosition';
 import { getGroundHeight } from '../systems/terrain';
@@ -93,6 +96,7 @@ import type {
   EquippedCosmetics,
   GameNotification,
   GameSettings,
+  HomeDecorId,
   InteractableInfo,
   InventoryItem,
   InventoryItemId,
@@ -100,10 +104,12 @@ import type {
   MissionStage,
   PattupettiWallet,
   PhoneAppId,
+  PhotoFilter,
   QuestProgress,
   ReputationChangePopup,
   RumorHeadline,
   SavedGameDataV2,
+  SavedPhoto,
   SavePlayerTransform,
   ShopId,
   TimeOfDay,
@@ -160,7 +166,15 @@ export interface CentralGameState {
   readonly notifications: readonly GameNotification[];
   readonly nextNotificationId: number;
   readonly playerResetTick: number;
-  readonly activeMiniGame: 'carrom' | 'mic_check' | null;
+  readonly activeMiniGame: 'carrom' | 'mic_check' | 'football' | 'bus_travel' | 'home_decor' | null;
+  readonly ownedDecorIds: readonly HomeDecorId[];
+  readonly equippedDecorIds: readonly HomeDecorId[];
+  readonly photos: readonly SavedPhoto[];
+  readonly isPhotoModeOpen: boolean;
+  readonly isTutorialOpen: boolean;
+  readonly tutorialSeen: boolean;
+  readonly isCompletionOpen: boolean;
+  readonly completionSeen: boolean;
   readonly crowAttackActive: boolean;
   readonly droppedSnackPosition: Vec3Tuple | null;
   readonly wallet: PattupettiWallet;
@@ -311,6 +325,14 @@ const initialState: CentralGameState = {
   teaSipTick: 0,
   interactAnimTick: 0,
   claimedServerRewardIds: [],
+  ownedDecorIds: [],
+  equippedDecorIds: [],
+  photos: [],
+  isPhotoModeOpen: false,
+  isTutorialOpen: false,
+  tutorialSeen: false,
+  isCompletionOpen: false,
+  completionSeen: false,
 };
 
 function clampTransformSafely(raw: SavePlayerTransform): SavePlayerTransform {
@@ -375,6 +397,11 @@ function buildSaveSnapshot(
     timeOfDay: state.timeOfDay,
     weather: state.weather,
     settings: state.settings,
+    ownedDecorIds: state.ownedDecorIds,
+    equippedDecorIds: state.equippedDecorIds,
+    photos: state.photos,
+    tutorialSeen: state.tutorialSeen,
+    completionSeen: state.completionSeen,
   };
 }
 
@@ -449,10 +476,33 @@ type GameAction =
   | { type: 'PLAY_CARROM_MATCH' }
   | { type: 'SCORE_FOOTBALL_GOAL' }
   | { type: 'COMPLETE_FESTIVAL_TASK' }
-  | { type: 'OPEN_MINI_GAME'; game: 'carrom' | 'mic_check' }
+  | {
+      type: 'OPEN_MINI_GAME';
+      game: 'carrom' | 'mic_check' | 'football' | 'bus_travel' | 'home_decor';
+    }
   | { type: 'CLOSE_MINI_GAME' }
   | { type: 'COMPLETE_CARROM_MINIGAME' }
   | { type: 'COMPLETE_MIC_CHECK_MINIGAME' }
+  | { type: 'COMPLETE_FOOTBALL_MINIGAME'; goalsScored: number; shotsTaken: number }
+  | {
+      type: 'RIDE_KSRTC_BUS';
+      stopId: string;
+      fare: number;
+      targetPos: Vec3Tuple;
+      targetYaw: number;
+      stopName: string;
+      isHomeRoute?: boolean;
+    }
+  | { type: 'BUY_HOME_DECOR'; decorId: HomeDecorId }
+  | { type: 'TOGGLE_EQUIP_DECOR'; decorId: HomeDecorId }
+  | { type: 'OPEN_PHOTO_MODE' }
+  | { type: 'CLOSE_PHOTO_MODE' }
+  | { type: 'SAVE_PHOTO'; dataUrl: string; filter: PhotoFilter; caption: string }
+  | { type: 'DELETE_PHOTO'; photoId: string }
+  | { type: 'OPEN_TUTORIAL' }
+  | { type: 'CLOSE_TUTORIAL' }
+  | { type: 'OPEN_COMPLETION' }
+  | { type: 'CLOSE_COMPLETION' }
   | { type: 'BUY_SNACK_PARCEL' }
   | { type: 'TRIGGER_CROW_ATTACK'; isDebug?: boolean }
   | { type: 'RESOLVE_CROW_ATTACK'; defended: boolean }
@@ -739,6 +789,19 @@ function processQuestEvent(
       },
       `Mission Failed: ${quest.title} — Restart anytime from Quests [Q].`,
       'comedy',
+    );
+  }
+
+  const allCompleted = QUEST_CATALOG.every((q) => next.questStates[q.id]?.status === 'completed');
+  if (allCompleted && !next.completionSeen) {
+    next = withNotification(
+      {
+        ...next,
+        isCompletionOpen: true,
+        completionSeen: true,
+      },
+      '🏆 Legend of Kavala! All 11 town missions completed!',
+      'success',
     );
   }
 
@@ -1379,6 +1442,206 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         { type: 'mic_check_won' },
       );
     }
+
+    case 'COMPLETE_FOOTBALL_MINIGAME': {
+      const cashReward = 20 + action.goalsScored * 15;
+      const nextWallet = recordEarnings(
+        state.wallet,
+        cashReward,
+        `Panchayat Penalty Shootout (${action.goalsScored}/${action.shotsTaken})`,
+        state.dayNumber,
+        state.timeOfDay,
+      );
+      const baseState = withWallet(
+        {
+          ...state,
+          activeMiniGame: null,
+          footballGoalsScored: state.footballGoalsScored + action.goalsScored,
+        },
+        nextWallet,
+      );
+      if (action.goalsScored > 0) {
+        const noted = withNotification(
+          baseState,
+          `⚽ Scored ${action.goalsScored}/${action.shotsTaken} penalties! Kavala crowd goes wild (+₹${cashReward} & +16 Fame)!`,
+          'success',
+        );
+        return processQuestEvent(
+          triggerReputationEvent(noted, 'football_goal_scored'),
+          { type: 'football_goal_scored' },
+        );
+      }
+      return withNotification(
+        baseState,
+        `Keeper saved your kicks (${action.goalsScored}/${action.shotsTaken}) — still earned ₹${cashReward} club appearance stipend!`,
+        'info',
+      );
+    }
+
+    case 'RIDE_KSRTC_BUS': {
+      const hasTicketSouvenir = state.collectedItemIds.includes('collectible_bus_ticket');
+      const actualFare = hasTicketSouvenir ? 0 : action.fare;
+      const debit = spendCash(
+        state.wallet,
+        actualFare,
+        `KSRTC Bus Ride → ${action.stopName}`,
+        state.dayNumber,
+        state.timeOfDay,
+      );
+      if (!debit.ok) {
+        return withNotification(
+          state,
+          debit.reason ?? `Need ₹${actualFare} cash for the KSRTC ticket!`,
+          'comedy',
+        );
+      }
+      const nextTransform: SavePlayerTransform = clampTransformSafely({
+        x: action.targetPos[0],
+        y: action.targetPos[1],
+        z: action.targetPos[2],
+        yaw: action.targetYaw,
+      });
+      const rode = withNotification(
+        withWallet(
+          {
+            ...state,
+            activeMiniGame: null,
+            loadedPlayerTransform: nextTransform,
+            playerLoadTick: state.playerLoadTick + 1,
+          },
+          debit.wallet,
+        ),
+        `🚌 Pee-pee! Arrived at ${action.stopName} via KSRTC Fast Shuttle (${actualFare === 0 ? 'Free Retro Ticket Pass!' : `₹${actualFare}`}).`,
+        'success',
+      );
+      return processQuestEvent(rode, { type: 'bus_stop_checked' });
+    }
+
+    case 'BUY_HOME_DECOR': {
+      const def = HOME_DECOR_MAP[action.decorId];
+      if (!def) return state;
+      if (state.ownedDecorIds.includes(action.decorId)) {
+        return withNotification(state, `You already own ${def.name}!`, 'info');
+      }
+      const purchase = spendCash(
+        state.wallet,
+        def.price,
+        `Tharavadu Decor: ${def.name}`,
+        state.dayNumber,
+        state.timeOfDay,
+      );
+      if (!purchase.ok) {
+        return withNotification(
+          state,
+          purchase.reason ?? `Need ₹${def.price} for ${def.name}.`,
+          'comedy',
+        );
+      }
+      const nextOwned = [...state.ownedDecorIds, action.decorId];
+      const nextEquipped = state.equippedDecorIds.includes(action.decorId)
+        ? state.equippedDecorIds
+        : [...state.equippedDecorIds, action.decorId];
+      return withNotification(
+        withWallet(
+          {
+            ...state,
+            ownedDecorIds: nextOwned,
+            equippedDecorIds: nextEquipped,
+          },
+          purchase.wallet,
+        ),
+        `🏡 Installed ${def.name} (${def.malayalamName}) on your Kavala Tharavadu porch!`,
+        'success',
+      );
+    }
+
+    case 'TOGGLE_EQUIP_DECOR': {
+      if (!state.ownedDecorIds.includes(action.decorId)) return state;
+      const isEquipped = state.equippedDecorIds.includes(action.decorId);
+      const nextEquipped = isEquipped
+        ? state.equippedDecorIds.filter((id) => id !== action.decorId)
+        : [...state.equippedDecorIds, action.decorId];
+      return {
+        ...state,
+        equippedDecorIds: nextEquipped,
+      };
+    }
+
+    case 'OPEN_PHOTO_MODE':
+      return {
+        ...state,
+        isPhotoModeOpen: true,
+        isPaused: false,
+        isPhoneOpen: false,
+        activeShopId: null,
+        isMissionModalOpen: false,
+        isBlackboardOpen: false,
+        activeDialogueNodeId: null,
+        activeMiniGame: null,
+      };
+
+    case 'CLOSE_PHOTO_MODE':
+      return {
+        ...state,
+        isPhotoModeOpen: false,
+      };
+
+    case 'SAVE_PHOTO': {
+      const newPhoto: SavedPhoto = {
+        id: `photo_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        dataUrl: action.dataUrl,
+        filter: action.filter,
+        caption: action.caption.trim() || `${state.currentZoneName} Memories`,
+        zoneName: state.currentZoneName,
+        dayNumber: state.dayNumber,
+        takenAt: new Date().toISOString(),
+      };
+      const nextPhotos = [newPhoto, ...state.photos].slice(0, MAX_SAVED_PHOTOS);
+      return withNotification(
+        {
+          ...state,
+          photos: nextPhotos,
+          checkpointSeq: state.checkpointSeq + 1,
+        },
+        `📷 Snapshot saved to Kavala 3310 Photo Album (${nextPhotos.length}/${MAX_SAVED_PHOTOS})!`,
+        'success',
+      );
+    }
+
+    case 'DELETE_PHOTO':
+      return {
+        ...state,
+        photos: state.photos.filter((p) => p.id !== action.photoId),
+        checkpointSeq: state.checkpointSeq + 1,
+      };
+
+    case 'OPEN_TUTORIAL':
+      return {
+        ...state,
+        isTutorialOpen: true,
+        isPaused: false,
+      };
+
+    case 'CLOSE_TUTORIAL':
+      return {
+        ...state,
+        isTutorialOpen: false,
+        tutorialSeen: true,
+      };
+
+    case 'OPEN_COMPLETION':
+      return {
+        ...state,
+        isCompletionOpen: true,
+        isPaused: false,
+      };
+
+    case 'CLOSE_COMPLETION':
+      return {
+        ...state,
+        isCompletionOpen: false,
+        completionSeen: true,
+      };
 
     case 'BUY_SNACK_PARCEL': {
       const alreadyCarrying = state.inventory.some((item) => item.id === 'snack_parcel');
@@ -2163,6 +2426,9 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         isBlackboardOpen: false,
         activeDialogueNodeId: null,
         activeMiniGame: null,
+        isPhotoModeOpen: false,
+        isTutorialOpen: false,
+        isCompletionOpen: false,
       };
 
     case 'RESUME_FROM_MAIN_MENU':
@@ -2298,6 +2564,14 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         crowAttackActive: false,
         lastSavedAt: data.savedAt,
         lastSaveReason: data.reason,
+        ownedDecorIds: data.ownedDecorIds ?? [],
+        equippedDecorIds: data.equippedDecorIds ?? [],
+        photos: data.photos ?? [],
+        tutorialSeen: data.tutorialSeen ?? true,
+        completionSeen: data.completionSeen ?? false,
+        isPhotoModeOpen: false,
+        isTutorialOpen: false,
+        isCompletionOpen: false,
       });
 
       return withNotification(
@@ -2472,6 +2746,28 @@ export interface GameStoreContextValue {
   readonly closeMiniGame: () => void;
   readonly completeCarromMiniGame: () => void;
   readonly completeMicCheckMiniGame: () => void;
+  readonly completeFootballMiniGame: (goalsScored: number, shotsTaken: number) => void;
+  readonly rideKsrtcBus: (payload: {
+    stopId: string;
+    fare: number;
+    targetPos: Vec3Tuple;
+    targetYaw: number;
+    stopName: string;
+    isHomeRoute?: boolean;
+  }) => void;
+  readonly buyHomeDecor: (decorId: HomeDecorId) => void;
+  readonly toggleEquipDecor: (decorId: HomeDecorId) => void;
+  readonly openPhotoMode: () => void;
+  readonly closePhotoMode: () => void;
+  readonly savePhoto: (dataUrl: string, filter: PhotoFilter, caption: string) => void;
+  readonly deletePhoto: (photoId: string) => void;
+  readonly openTutorial: () => void;
+  readonly closeTutorial: () => void;
+  readonly openCompletion: () => void;
+  readonly closeCompletion: () => void;
+  readonly openBusTravel: () => void;
+  readonly openHomeDecor: () => void;
+  readonly importSaveJson: (rawJson: string) => void;
   readonly buySnackParcel: () => void;
   readonly triggerCrowAttack: (isDebug?: boolean) => void;
   readonly resolveCrowAttack: (defended: boolean) => void;
@@ -2613,7 +2909,19 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
 
       if (target.kind === 'football_pitch') {
         playParcelSound('pickup');
-        dispatch({ type: 'SCORE_FOOTBALL_GOAL' });
+        dispatch({ type: 'OPEN_MINI_GAME', game: 'football' });
+        return;
+      }
+
+      if (target.kind === 'bus_stop_board') {
+        playBusHornSound();
+        dispatch({ type: 'OPEN_MINI_GAME', game: 'bus_travel' });
+        return;
+      }
+
+      if (target.kind === 'home_decor') {
+        playParcelSound('pickup');
+        dispatch({ type: 'OPEN_MINI_GAME', game: 'home_decor' });
         return;
       }
 
@@ -2859,6 +3167,90 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
     () => dispatch({ type: 'COMPLETE_MIC_CHECK_MINIGAME' }),
     [],
   );
+  const completeFootballMiniGame = useCallback(
+    (goalsScored: number, shotsTaken: number) =>
+      dispatch({ type: 'COMPLETE_FOOTBALL_MINIGAME', goalsScored, shotsTaken }),
+    [],
+  );
+  const rideKsrtcBus = useCallback(
+    (payload: {
+      stopId: string;
+      fare: number;
+      targetPos: Vec3Tuple;
+      targetYaw: number;
+      stopName: string;
+      isHomeRoute?: boolean;
+    }) => {
+      playBusHornSound();
+      dispatch({ type: 'RIDE_KSRTC_BUS', ...payload });
+    },
+    [],
+  );
+  const buyHomeDecor = useCallback((decorId: HomeDecorId) => {
+    playParcelSound('pickup');
+    dispatch({ type: 'BUY_HOME_DECOR', decorId });
+  }, []);
+  const toggleEquipDecor = useCallback((decorId: HomeDecorId) => {
+    playUiSound('click');
+    dispatch({ type: 'TOGGLE_EQUIP_DECOR', decorId });
+  }, []);
+  const openPhotoMode = useCallback(() => {
+    playUiSound('open');
+    dispatch({ type: 'OPEN_PHOTO_MODE' });
+  }, []);
+  const closePhotoMode = useCallback(() => {
+    playUiSound('close');
+    dispatch({ type: 'CLOSE_PHOTO_MODE' });
+  }, []);
+  const savePhoto = useCallback((dataUrl: string, filter: PhotoFilter, caption: string) => {
+    playPaChimeSound();
+    dispatch({ type: 'SAVE_PHOTO', dataUrl, filter, caption });
+  }, []);
+  const deletePhoto = useCallback((photoId: string) => {
+    playUiSound('click');
+    dispatch({ type: 'DELETE_PHOTO', photoId });
+  }, []);
+  const openTutorial = useCallback(() => {
+    playUiSound('open');
+    dispatch({ type: 'OPEN_TUTORIAL' });
+  }, []);
+  const closeTutorial = useCallback(() => {
+    playUiSound('close');
+    dispatch({ type: 'CLOSE_TUTORIAL' });
+  }, []);
+  const openCompletion = useCallback(() => {
+    playPaChimeSound();
+    dispatch({ type: 'OPEN_COMPLETION' });
+  }, []);
+  const closeCompletion = useCallback(() => {
+    playUiSound('close');
+    dispatch({ type: 'CLOSE_COMPLETION' });
+  }, []);
+  const openBusTravel = useCallback(() => {
+    playBusHornSound();
+    dispatch({ type: 'OPEN_MINI_GAME', game: 'bus_travel' });
+  }, []);
+  const openHomeDecor = useCallback(() => {
+    playUiSound('open');
+    dispatch({ type: 'OPEN_MINI_GAME', game: 'home_decor' });
+  }, []);
+  const importSaveJson = useCallback((rawJson: string) => {
+    const parsed = parseAndMigrateSave(rawJson);
+    if (parsed.status === 'ok') {
+      writeSaveToStorage(parsed.data);
+      playParcelSound('pickup');
+      dispatch({ type: 'LOAD_SAVED_GAME', data: parsed.data });
+    } else {
+      dispatch({
+        type: 'PUSH_NOTIFICATION',
+        text:
+          parsed.status === 'corrupted'
+            ? `Import rejected: ${parsed.error}`
+            : 'Selected save file was empty.',
+        tone: 'comedy',
+      });
+    }
+  }, []);
   const buySnackParcel = useCallback(() => {
     playParcelSound('pickup');
     dispatch({ type: 'BUY_SNACK_PARCEL' });
@@ -3049,6 +3441,21 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       closeMiniGame,
       completeCarromMiniGame,
       completeMicCheckMiniGame,
+      completeFootballMiniGame,
+      rideKsrtcBus,
+      buyHomeDecor,
+      toggleEquipDecor,
+      openPhotoMode,
+      closePhotoMode,
+      savePhoto,
+      deletePhoto,
+      openTutorial,
+      closeTutorial,
+      openCompletion,
+      closeCompletion,
+      openBusTravel,
+      openHomeDecor,
+      importSaveJson,
       buySnackParcel,
       triggerCrowAttack,
       resolveCrowAttack,
@@ -3114,6 +3521,21 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       closeMiniGame,
       completeCarromMiniGame,
       completeMicCheckMiniGame,
+      completeFootballMiniGame,
+      rideKsrtcBus,
+      buyHomeDecor,
+      toggleEquipDecor,
+      openPhotoMode,
+      closePhotoMode,
+      savePhoto,
+      deletePhoto,
+      openTutorial,
+      closeTutorial,
+      openCompletion,
+      closeCompletion,
+      openBusTravel,
+      openHomeDecor,
+      importSaveJson,
       buySnackParcel,
       triggerCrowAttack,
       resolveCrowAttack,

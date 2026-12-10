@@ -39,6 +39,7 @@ const APP_TILES: readonly AppMenuTile[] = [
   { keyNum: '6', id: 'reputation', title: 'Rep/Title', icon: '★' },
   { keyNum: '7', id: 'events', title: 'Events', icon: '⚡' },
   { keyNum: '8', id: 'inventory', title: 'Bag/Items', icon: '🎒' },
+  { keyNum: '9', id: 'album', title: 'Album', icon: '📷' },
 ];
 
 const APP_HEADERS: Readonly<Record<PhoneAppId, string>> = {
@@ -51,6 +52,7 @@ const APP_HEADERS: Readonly<Record<PhoneAppId, string>> = {
   reputation: '6. REP & TITLES',
   events: '7. LIVE EVENTS',
   inventory: '8. BAG & ITEMS',
+  album: '9. PHOTO ALBUM',
 };
 
 const MAP_LANDMARKS: readonly {
@@ -91,6 +93,8 @@ export function PhoneModal() {
     useInventoryItem,
     setActiveTitle,
     setShowTitleAbovePlayer,
+    openPhotoMode,
+    deletePhoto,
   } = useGameStore();
 
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
@@ -192,6 +196,8 @@ export function PhoneModal() {
         Numpad7: 'events',
         Digit8: 'inventory',
         Numpad8: 'inventory',
+        Digit9: 'album',
+        Numpad9: 'album',
       };
 
       const targetApp = digitMap[code];
@@ -506,6 +512,7 @@ export function PhoneModal() {
                           else if (tile.id === 'events')
                             sub = isPowerCut || isBusActive ? 'LIVE!' : 'Active';
                           else if (tile.id === 'inventory') sub = `${state.inventory.length} item`;
+                          else if (tile.id === 'album') sub = `${state.photos.length} pic`;
                           else sub = 'Radar';
 
                           return (
@@ -1472,6 +1479,100 @@ export function PhoneModal() {
                       )}
                     </div>
                   )}
+
+                  {/* APP 9: PHOTO ALBUM */}
+                  {activeTab === 'album' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <button
+                        type="button"
+                        onClick={openPhotoMode}
+                        style={{
+                          background: lcdDark,
+                          color: lcdBgLight,
+                          border: 'none',
+                          borderRadius: 5,
+                          padding: '6px 8px',
+                          fontSize: 11,
+                          fontWeight: 800,
+                        }}
+                      >
+                        📷 Open Kavala Camera [K]
+                      </button>
+                      {state.photos.length === 0 ? (
+                        <div
+                          style={{
+                            background: lcdBgLight,
+                            border: `1px solid ${lcdDark}`,
+                            borderRadius: 5,
+                            padding: 10,
+                            fontSize: 10.5,
+                            textAlign: 'center',
+                          }}
+                        >
+                          Album empty! Press [K] in town to snap photos with filters.
+                        </div>
+                      ) : (
+                        state.photos.map((photo) => (
+                          <div
+                            key={photo.id}
+                            style={{
+                              background: lcdBgLight,
+                              border: `1.5px solid ${lcdDark}`,
+                              borderRadius: 5,
+                              padding: 5,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 4,
+                            }}
+                          >
+                            <img
+                              src={photo.dataUrl}
+                              alt={photo.caption}
+                              style={{ width: '100%', height: 92, objectFit: 'cover', borderRadius: 3 }}
+                            />
+                            <div style={{ fontSize: 10, fontWeight: 800 }}>{photo.caption}</div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <span style={{ fontSize: 9.5, color: lcdMid }}>
+                                Day {photo.dayNumber} • {photo.filter}
+                              </span>
+                              <div style={{ display: 'flex', gap: 4 }}>
+                                <a
+                                  href={photo.dataUrl}
+                                  download={`keralam_day${photo.dayNumber}.jpg`}
+                                  style={{
+                                    background: lcdDark,
+                                    color: lcdBgLight,
+                                    borderRadius: 3,
+                                    padding: '2px 6px',
+                                    fontSize: 9.5,
+                                    fontWeight: 700,
+                                    textDecoration: 'none',
+                                  }}
+                                >
+                                  Save JPG
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => deletePhoto(photo.id)}
+                                  style={{
+                                    background: 'rgba(180,40,40,0.2)',
+                                    border: `1px solid ${lcdDark}`,
+                                    color: lcdDark,
+                                    borderRadius: 3,
+                                    padding: '2px 5px',
+                                    fontSize: 9.5,
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  Del
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* LCD Bottom Soft-Key Labels */}
@@ -1486,7 +1587,7 @@ export function PhoneModal() {
                     fontWeight: 800,
                   }}
                 >
-                  <span>{activeTab === 'menu' ? 'Apps 1–8' : 'Home [0]'}</span>
+                  <span>{activeTab === 'menu' ? 'Apps 1–9' : 'Home [0]'}</span>
                   <span>{activeTab === 'menu' ? 'Close [P]' : 'Back [⌫]'}</span>
                 </div>
               </div>
@@ -1618,7 +1719,7 @@ export function PhoneModal() {
                 { k: '6', sub: 'REP', app: 'reputation' as const },
                 { k: '7', sub: 'EVT', app: 'events' as const },
                 { k: '8', sub: 'BAG', app: 'inventory' as const },
-                { k: '9', sub: 'EXIT', app: null },
+                { k: '9', sub: 'CAM', app: 'album' as const },
                 { k: '*', sub: '◀', app: null },
                 { k: '0', sub: 'HOME', app: 'menu' as const },
                 { k: '#', sub: 'OFF', app: null },

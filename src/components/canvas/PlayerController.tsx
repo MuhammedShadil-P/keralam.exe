@@ -23,6 +23,7 @@ import {
   VILLAGE_HALF_SIZE,
   WRONG_DELIVERY_HOUSES,
 } from '../../data/worldData';
+import { HOME_DECOR_PORCH_POS } from '../../data/homeDecor';
 import { isShopOpenNow } from '../../data/items';
 import { NPCS } from '../../data/npcs';
 import { WORLD_COLLECTIBLES } from '../../data/rumors';
@@ -81,6 +82,10 @@ export function PlayerController() {
     openMissionsModal,
     closeMissionsModal,
     triggerInconvenientCall,
+    openPhotoMode,
+    closePhotoMode,
+    closeTutorial,
+    closeCompletion,
   } = useGameStore();
   const mp = useMultiplayer();
 
@@ -149,6 +154,10 @@ export function PlayerController() {
     openMissionsModal,
     closeMissionsModal,
     triggerInconvenientCall,
+    openPhotoMode,
+    closePhotoMode,
+    closeTutorial,
+    closeCompletion,
   });
   actionsRef.current = {
     interactWith,
@@ -172,6 +181,10 @@ export function PlayerController() {
     openMissionsModal,
     closeMissionsModal,
     triggerInconvenientCall,
+    openPhotoMode,
+    closePhotoMode,
+    closeTutorial,
+    closeCompletion,
   };
 
   useEffect(() => {
@@ -252,7 +265,10 @@ export function PlayerController() {
         state.activeMiniGame !== null ||
         state.isPhoneOpen ||
         state.isMissionModalOpen ||
-        state.activeShopId !== null) &&
+        state.activeShopId !== null ||
+        state.isPhotoModeOpen ||
+        state.isTutorialOpen ||
+        state.isCompletionOpen) &&
       document.pointerLockElement
     ) {
       document.exitPointerLock();
@@ -270,6 +286,9 @@ export function PlayerController() {
     state.isPhoneOpen,
     state.isMissionModalOpen,
     state.activeShopId,
+    state.isPhotoModeOpen,
+    state.isTutorialOpen,
+    state.isCompletionOpen,
   ]);
 
   useEffect(() => {
@@ -285,7 +304,13 @@ export function PlayerController() {
         if (stateRef.current.isContinuePromptOpen || stateRef.current.isMainMenuOpen) {
           return;
         }
-        if (mpRef.current.isSharedCarromOpen) {
+        if (stateRef.current.isPhotoModeOpen) {
+          actionsRef.current.closePhotoMode();
+        } else if (stateRef.current.isCompletionOpen) {
+          actionsRef.current.closeCompletion();
+        } else if (stateRef.current.isTutorialOpen) {
+          actionsRef.current.closeTutorial();
+        } else if (mpRef.current.isSharedCarromOpen) {
           mpRef.current.closeSharedCarrom();
         } else if (mpRef.current.isMultiplayerModalOpen) {
           mpRef.current.closeMultiplayerModal();
@@ -317,12 +342,27 @@ export function PlayerController() {
         stateRef.current.activeDialogueNodeId !== null ||
         stateRef.current.isBlackboardOpen ||
         stateRef.current.activeMiniGame !== null ||
-        stateRef.current.activeShopId !== null
+        stateRef.current.activeShopId !== null ||
+        stateRef.current.isCompletionOpen ||
+        stateRef.current.isTutorialOpen
       ) {
         return;
       }
 
       if (e.repeat) {
+        return;
+      }
+
+      if (code === 'KeyK') {
+        if (stateRef.current.isPhotoModeOpen) {
+          actionsRef.current.closePhotoMode();
+        } else {
+          actionsRef.current.openPhotoMode();
+        }
+        return;
+      }
+
+      if (stateRef.current.isPhotoModeOpen) {
         return;
       }
 
@@ -447,7 +487,10 @@ export function PlayerController() {
         stateRef.current.activeMiniGame !== null ||
         stateRef.current.isPhoneOpen ||
         stateRef.current.isMissionModalOpen ||
-        stateRef.current.activeShopId !== null
+        stateRef.current.activeShopId !== null ||
+        stateRef.current.isPhotoModeOpen ||
+        stateRef.current.isTutorialOpen ||
+        stateRef.current.isCompletionOpen
       ) {
         return;
       }
@@ -481,7 +524,10 @@ export function PlayerController() {
         stateRef.current.activeMiniGame !== null ||
         stateRef.current.isPhoneOpen ||
         stateRef.current.isMissionModalOpen ||
-        stateRef.current.activeShopId !== null
+        stateRef.current.activeShopId !== null ||
+        stateRef.current.isPhotoModeOpen ||
+        stateRef.current.isTutorialOpen ||
+        stateRef.current.isCompletionOpen
       ) {
         return;
       }
@@ -559,7 +605,10 @@ export function PlayerController() {
       currentState.activeMiniGame !== null ||
       currentState.isPhoneOpen ||
       currentState.isMissionModalOpen ||
-      currentState.activeShopId !== null;
+      currentState.activeShopId !== null ||
+      currentState.isPhotoModeOpen ||
+      currentState.isTutorialOpen ||
+      currentState.isCompletionOpen;
     const isWet = currentState.weather !== 'clear';
 
     if (slipCooldownRef.current > 0) {
@@ -866,9 +915,16 @@ export function PlayerController() {
         {
           id: 'football_penalty',
           kind: 'football_pitch',
-          label: 'Score Penalty Goal (Football Ground)',
+          label: 'Play Penalty Shootout (Football Ground)',
           position: FOOTBALL_GROUND_POS,
           radius: 3.2,
+        },
+        {
+          id: 'player_home_decor',
+          kind: 'home_decor',
+          label: 'Decorate Tharavadu Porch & Trophy Shelf',
+          position: HOME_DECOR_PORCH_POS,
+          radius: 2.9,
         },
         {
           id: 'festival_nilavilakku',

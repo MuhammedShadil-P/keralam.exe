@@ -21,6 +21,11 @@ export function GameScene({ onSceneReady }: { readonly onSceneReady?: () => void
       shadows={quality !== 'low'}
       dpr={dpr}
       resize={{ debounce: 0 }}
+      gl={{
+        preserveDrawingBuffer: true,
+        antialias: quality !== 'low',
+        powerPreference: 'high-performance',
+      }}
       camera={{ fov: 55, near: 0.1, far: 260, position: [0, 3.5, 18] }}
       style={{ width: '100%', height: '100%', display: 'block' }}
       onCreated={() => onSceneReady?.()}

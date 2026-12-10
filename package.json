@@ -8,6 +8,8 @@
     "server": "node --experimental-strip-types server/multiplayerServer.ts",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --noEmit",
+    "lint": "tsc -b --noEmit && node scripts/lintCheck.mjs",
+    "test": "node --test tests/gameSystems.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

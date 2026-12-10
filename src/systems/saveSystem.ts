@@ -2,13 +2,16 @@ import type {
   DamageControlStage,
   GameSettings,
   GraphicsQuality,
+  HomeDecorId,
   InventoryItem,
   InventoryItemId,
   KavalaTitleId,
   MissionStage,
   PattupettiWallet,
+  PhotoFilter,
   QuestProgress,
   SavedGameDataV2,
+  SavedPhoto,
   SavePlayerTransform,
   TimeOfDay,
   Vec3Tuple,
@@ -233,6 +236,45 @@ function sanitizeQuestStates(raw: unknown): Readonly<Record<string, QuestProgres
   return result;
 }
 
+const VALID_DECOR_IDS = new Set<string>([
+  'decor_nilavilakku',
+  'decor_pookkalam',
+  'decor_toranam',
+  'decor_wall_art',
+  'decor_teak_swing',
+]);
+
+function sanitizeDecorIds(raw: unknown): readonly HomeDecorId[] {
+  return asStringArray(raw).filter((id): id is HomeDecorId => VALID_DECOR_IDS.has(id));
+}
+
+function sanitizePhotoFilter(val: unknown): PhotoFilter {
+  if (val === 'monsoon' || val === 'sepia' || val === 'festival') return val;
+  return 'classic';
+}
+
+function sanitizePhotos(raw: unknown): readonly SavedPhoto[] {
+  if (!Array.isArray(raw)) return [];
+  const photos: SavedPhoto[] = [];
+  for (const item of raw) {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.dataUrl !== 'string') {
+      continue;
+    }
+    if (!item.dataUrl.startsWith('data:image/')) continue;
+    photos.push({
+      id: item.id,
+      dataUrl: item.dataUrl,
+      filter: sanitizePhotoFilter(item.filter),
+      caption: typeof item.caption === 'string' ? item.caption.slice(0, 80) : 'Kavala Snapshot',
+      zoneName: typeof item.zoneName === 'string' ? item.zoneName : 'Kavala Junction',
+      dayNumber: Math.max(1, Math.round(finiteNum(item.dayNumber, 1))),
+      takenAt: typeof item.takenAt === 'string' ? item.takenAt : new Date().toISOString(),
+    });
+    if (photos.length >= 8) break;
+  }
+  return photos;
+}
+
 /**
  * Parses raw JSON save string, migrating v1 -> v2 cleanly and rejecting corrupted payloads safely.
  */
@@ -304,6 +346,11 @@ export function parseAndMigrateSave(rawJson: string | null): ParseSaveResult {
       timeOfDay: sanitizeTimeOfDay(parsed.timeOfDay),
       weather: sanitizeWeather(parsed.weather),
       settings: sanitizeSettings(parsed.settings),
+      ownedDecorIds: [],
+      equippedDecorIds: [],
+      photos: [],
+      tutorialSeen: false,
+      completionSeen: false,
     };
     return { status: 'ok', data: migrated, migratedFromV1: true };
   }
@@ -345,6 +392,11 @@ export function parseAndMigrateSave(rawJson: string | null): ParseSaveResult {
     timeOfDay: sanitizeTimeOfDay(parsed.timeOfDay),
     weather: sanitizeWeather(parsed.weather),
     settings: sanitizeSettings(parsed.settings),
+    ownedDecorIds: sanitizeDecorIds(parsed.ownedDecorIds),
+    equippedDecorIds: sanitizeDecorIds(parsed.equippedDecorIds),
+    photos: sanitizePhotos(parsed.photos),
+    tutorialSeen: typeof parsed.tutorialSeen === 'boolean' ? parsed.tutorialSeen : false,
+    completionSeen: typeof parsed.completionSeen === 'boolean' ? parsed.completionSeen : false,
   };
 
   return { status: 'ok', data: v2Data, migratedFromV1: false };

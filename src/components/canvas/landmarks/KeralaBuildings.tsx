@@ -519,6 +519,7 @@ interface KeralaHouseProps {
   readonly signTitle?: string;
   readonly signSubtitle?: string;
   readonly withLateriteWall?: boolean;
+  readonly isPlayerHome?: boolean;
 }
 
 export function KeralaHouse({
@@ -529,9 +530,13 @@ export function KeralaHouse({
   signTitle,
   signSubtitle,
   withLateriteWall = false,
+  isPlayerHome = false,
 }: KeralaHouseProps) {
   const tileTex = useMemo(() => getTileRoofTexture(), []);
   const lateriteTex = useMemo(() => getLateriteWallTexture(), []);
+  const { state } = useGameStore();
+  const equipped = state.equippedDecorIds;
+  const isEvening = state.timeOfDay === 'evening' || state.timeOfDay === 'night';
 
   return (
     <group position={[position[0], position[1], position[2]]} rotation={[0, rotationY, 0]}>
@@ -610,6 +615,78 @@ export function KeralaHouse({
           <mesh position={[2.15, 0.9, -5.2]} castShadow>
             <boxGeometry args={[0.44, 1.8, 0.48]} />
             <meshStandardMaterial map={lateriteTex} roughness={0.92} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Player Tharavadu 3D Porch Decorations */}
+      {isPlayerHome && equipped.includes('decor_nilavilakku') && (
+        <group position={[-1.65, 0.36, -2.55]}>
+          <mesh position={[0, 0.42, 0]} castShadow>
+            <cylinderGeometry args={[0.045, 0.14, 0.84, 10]} />
+            <meshStandardMaterial color="#d4a024" metalness={0.82} roughness={0.25} />
+          </mesh>
+          <mesh position={[0, 0.88, 0]}>
+            <sphereGeometry args={[0.08, 8, 8]} />
+            <meshStandardMaterial
+              color="#ffd27d"
+              emissive="#ff9929"
+              emissiveIntensity={isEvening ? 2.4 : 0.4}
+            />
+          </mesh>
+        </group>
+      )}
+      {isPlayerHome && equipped.includes('decor_pookkalam') && (
+        <group position={[0, 0.37, -2.75]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.68, 20]} />
+            <meshStandardMaterial color="#f59e0b" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.42, 18]} />
+            <meshStandardMaterial color="#e11d48" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.18, 14]} />
+            <meshStandardMaterial color="#fef08a" roughness={0.9} />
+          </mesh>
+        </group>
+      )}
+      {isPlayerHome && equipped.includes('decor_toranam') && (
+        <group position={[0, 2.38, -2.26]}>
+          {[-0.45, -0.22, 0, 0.22, 0.45].map((lx, idx) => (
+            <mesh key={idx} position={[lx, idx % 2 === 0 ? 0 : -0.05, 0]}>
+              <coneGeometry args={[0.08, 0.22, 6]} />
+              <meshStandardMaterial color={idx % 2 === 0 ? '#2e8b46' : '#f59e0b'} roughness={0.7} />
+            </mesh>
+          ))}
+        </group>
+      )}
+      {isPlayerHome && equipped.includes('decor_wall_art') && (
+        <group position={[1.15, 1.72, -2.24]}>
+          <mesh castShadow>
+            <boxGeometry args={[0.58, 0.68, 0.06]} />
+            <meshStandardMaterial color="#5c3118" roughness={0.7} />
+          </mesh>
+          <mesh position={[0, 0, -0.04]}>
+            <boxGeometry args={[0.42, 0.52, 0.02]} />
+            <meshStandardMaterial color="#2f9e53" roughness={0.55} />
+          </mesh>
+        </group>
+      )}
+      {isPlayerHome && equipped.includes('decor_teak_swing') && (
+        <group position={[1.85, 0.72, -2.62]}>
+          <mesh castShadow>
+            <boxGeometry args={[1.05, 0.1, 0.48]} />
+            <meshStandardMaterial color="#753d1f" roughness={0.68} />
+          </mesh>
+          <mesh position={[-0.48, 0.85, 0]}>
+            <cylinderGeometry args={[0.02, 0.02, 1.7, 6]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.3} />
+          </mesh>
+          <mesh position={[0.48, 0.85, 0]}>
+            <cylinderGeometry args={[0.02, 0.02, 1.7, 6]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.3} />
           </mesh>
         </group>
       )}

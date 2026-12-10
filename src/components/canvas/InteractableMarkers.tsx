@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { HOME_DECOR_PORCH_POS } from '../../data/homeDecor';
 import { WORLD_COLLECTIBLES } from '../../data/rumors';
 import {
   COMEDY_CHAIR_POS,
@@ -391,6 +392,17 @@ export function InteractableMarkers() {
           />
         </mesh>
       )}
+
+      {/* Home Porch Decor Beacon beside Kuttan Tharavadu */}
+      <mesh position={[HOME_DECOR_PORCH_POS[0], 0.04, HOME_DECOR_PORCH_POS[2]]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.72, 0.94, 24]} />
+        <meshStandardMaterial
+          color="#fbbf24"
+          emissive="#f59e0b"
+          emissiveIntensity={0.8}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
 
       {/* Delivery Doorstep Mat & Beacon at Menon House */}
       <group position={[DELIVERY_DOOR_POS[0], 0.03, DELIVERY_DOOR_POS[2]]}>

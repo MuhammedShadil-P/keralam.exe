@@ -295,12 +295,12 @@ export const LANDMARK_INTERACTABLES: readonly InteractableInfo[] = [
   },
   {
     id: 'landmark_bus_stop',
-    kind: 'landmark',
-    label: 'Check KSRTC Bus Timetable',
+    kind: 'bus_stop_board',
+    label: 'KSRTC Bus Stop & Town Routes',
     position: [-10.5, 0, -5.2],
     radius: 2.8,
     inspectionMessage:
-      'KSRTC Notice: "Super Fast arrives anytime between 4:05 PM and tomorrow."',
+      'KSRTC Notice: "Fast-travel town shuttle ready! ₹10 per ride across Kavala landmarks."',
   },
   {
     id: 'landmark_market',

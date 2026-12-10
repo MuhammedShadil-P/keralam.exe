@@ -212,7 +212,8 @@ export function VillageWorld() {
         position={WEST_HOUSE_POS}
         wallColor="#e6cfa4"
         signTitle="കുട്ടൻ തറവാട്"
-        signSubtitle="KUTTAN THARAVADU"
+        signSubtitle="KUTTAN THARAVADU (HOME)"
+        isPlayerHome
       />
       <KeralaHouse
         position={LAKSHMI_HOUSE_POS}

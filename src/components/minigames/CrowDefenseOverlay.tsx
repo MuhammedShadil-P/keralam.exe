@@ -20,6 +20,9 @@ export function CrowDefenseOverlay() {
     state.activeDialogueNodeId === null &&
     !state.isBlackboardOpen &&
     state.activeMiniGame === null &&
+    !state.isPhotoModeOpen &&
+    !state.isTutorialOpen &&
+    !state.isCompletionOpen &&
     !isMultiplayerModalOpen &&
     !isSharedCarromOpen;
 

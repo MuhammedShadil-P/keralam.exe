@@ -27,6 +27,8 @@ export function HudOverlay() {
     interactWith,
     openPhone,
     openMissionsModal,
+    openPhotoMode,
+    openTutorial,
     dismissComedyCall,
     togglePaused,
     toggleTimeOfDay,
@@ -103,9 +105,19 @@ export function HudOverlay() {
     state.activeMiniGame === null &&
     !state.isPhoneOpen &&
     !state.isMissionModalOpen &&
-    state.activeShopId === null;
+    state.activeShopId === null &&
+    !state.isPhotoModeOpen &&
+    !state.isTutorialOpen &&
+    !state.isCompletionOpen;
 
-  if (state.isMainMenuOpen) return null;
+  if (
+    state.isMainMenuOpen ||
+    state.isPhotoModeOpen ||
+    state.isTutorialOpen ||
+    state.isCompletionOpen
+  ) {
+    return null;
+  }
 
   const activeTitle = state.activeTitleId ? KAVALA_TITLE_MAP[state.activeTitleId] : null;
   const standingLabel = getSocialStandingLabel({
@@ -538,6 +550,36 @@ export function HudOverlay() {
               }}
             >
               🎒 Bag [I]
+            </button>
+            <button
+              type="button"
+              onClick={openPhotoMode}
+              style={{
+                background: 'var(--panel-bg)',
+                border: '1px solid var(--panel-border)',
+                color: '#fde68a',
+                borderRadius: 8,
+                padding: '6px 10px',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              📷 [K]
+            </button>
+            <button
+              type="button"
+              onClick={openTutorial}
+              style={{
+                background: 'var(--panel-bg)',
+                border: '1px solid var(--panel-border)',
+                color: '#dbeafe',
+                borderRadius: 8,
+                padding: '6px 9px',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              ❓
             </button>
             <button
               type="button"

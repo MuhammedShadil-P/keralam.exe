@@ -14,10 +14,11 @@ An original 3D Kerala village slice-of-life adventure set in **Kavala Junction**
 - **Unified Social Reputation & Kavala Titles**: Tracks `Respect`, `Fame`, and `Gossip` (`0–100`), unlocking wearable overhead titles (*Parcel King*, *Chaya Champion*, *Kavala Detective*, *Parambu Messi*, *Current Kambi*, *Panchayat Problem Solver*).
 - **Dynamic Kerala Events & Weather**: Clear, Light Rain, and Monsoon modes with wet road puddle reflections, slippery *madakki-kuthal* laterite moss zones, scheduled/debug KSRTC bus splash events, and evening power-cut outages (NPC phone flashlights & tea-shop emergency lamp).
 - **10-Quest Framework & Economy (`Pattupetti` & `Kadam`)**: Main story, daily errands, gossip investigation, festival tasks, and hidden collectibles, plus shops (`chaya_kada`, `market_stall`), `Kadam` tea credit & repayment, and wearable cosmetics.
-- **Retro Kavala 3310 Keypad Phone (`[P]`)**: Working Map, Messages, Contacts, Gossip updates, Wallet & Kadam credit, Reputation & Titles, Events monitor, and Bag/Inventory.
-- **Playable Mini-Games**: Vayanashala Carrom (solo AI + multiplayer 2-seat server sync), Festival Mic Check, and Crow & Snack Defense.
+- **Retro Kavala 3310 Keypad Phone (`[P]`)**: Working Map, Messages, Contacts, Gossip updates, Wallet & Kadam credit, Reputation & Titles, Events monitor, Bag/Inventory, and live Camera Photo Album (`[9]`).
+- **Playable Mini-Games & Town Travel**: Vayanashala Carrom (solo AI + multiplayer 2-seat server sync), Kavala Eleven 5-Kick Penalty Shootout, Festival Mic Check, Crow & Snack Defense, and ₹10 KSRTC Multi-Stop Town Shuttle.
+- **Photo Mode (`[K]`) & Tharavadu Porch Decor**: Snap live WebGL postcards with retro filters into the 3310 Album, and decorate your 3D Kuttan Tharavadu veranda with brass Nilavilakku, Pookkalam rug, Mango-Leaf Toranam, Mural art, and Teak Swing.
 - **Procedural Audio & Ambience**: Web Audio API footsteps, rain bed, monsoon thunder, tea-shop kettle & glass clinks, KSRTC twin-tone bus horn, carrom clacks, and UI feedback.
-- **Local Save & Settings (`localStorage`)**: Versioned (`v2` with `v1` migration) safe checkpoints, manual save, Continue, New Game confirmation, corruption recovery, plus Graphics Quality, Sound/Music volumes, Camera Sensitivity, Rain toggle, Invert Y, and Shift Sprint toggle.
+- **Local Save, JSON Backup & Settings**: Safe checkpoints, manual save, Export/Import `.json` save backup, Continue, New Game confirmation, Guide & Completion celebration modals, plus Graphics, Audio, Camera, Rain, and Control settings.
 - **Optional 2–4 Player Multiplayer**: Authoritative WebSocket server with 5-character room codes, synced movement/animations/cosmetics, emotes (`[1–4]`), Cooperative Large Wedding Crate delivery (shared carrying, velocity-based tilt, drop/recovery, anti-duplicate server rewards), and Shared Vayanashala Carrom.
 
 ---
@@ -63,10 +64,11 @@ npm run dev
 
 Optionally override the server WebSocket endpoint on the client using `VITE_MULTIPLAYER_URL` (e.g. `ws://192.168.1.12:8787`), or edit it directly inside the in-game **Multiplayer Lobby (`[M]`)**.
 
-### Typecheck & Production Build
+### Lint, Automated Tests & Production Build
 
 ```bash
-npm run typecheck
+npm run lint
+npm test
 npm run build
 npm run preview
 ```
@@ -85,6 +87,7 @@ npm run preview
 | `H` (Hold at Tea Bench) | Eavesdrop on nearby Kavala conversations |
 | `P` | Open / close Kavala 3310 Keypad Phone |
 | `I` | Open Phone Inventory / Bag directly |
+| `K` | Open / close Kavala Camera Photo Mode (snap shots to Phone Album) |
 | `Q` | Open / close Quests & Mission Tracker |
 | `M` | Open / close 2–4 Player Multiplayer Lobby |
 | `1` – `4` (In Multiplayer Room) | Trigger emotes (`👋 Wave`, `🙏 Namaskaram`, `☕ Chaya Cheers`, `⚽ Mass Goal`) |
@@ -109,13 +112,11 @@ npm run preview
 
 ## Known Limitations
 
-- **Browser Local Saves Only**: Progress and settings are stored strictly in browser `localStorage` (`keralam_exe_save`, `keralam_exe_settings`); clearing site data erases saves, and no cloud save backend is implemented.
-- **Football & Bus Scope**: The Panchayat football ground features an interactive `[E]` penalty shootout activity rather than a full multi-player team match, and the KSRTC bus operates as a scheduled junction road/splash event rather than multi-destination fast travel.
-- **No Photo Mode or Room Decoration**: Photo mode, photo album, and home room decoration are not implemented (wearable character cosmetics are supported via shops).
+- **Browser Local Storage + JSON Backup**: Game progress persists automatically in browser `localStorage` (`keralam_exe_save`, `keralam_exe_settings`) with manual **Export/Import `.json` Backup** in the Pause Menu; no remote cloud backend is implemented.
 - **No Proximity Voice Chat**: Multiplayer includes synced movement, animations, cosmetics, emotes (`1–4`), Co-op Crate delivery, and Shared Carrom, without voice chat.
 - **Multiplayer Client Persistence**: Coop Crate and Shared Carrom room state live in server memory while players are connected and reset when all players leave the room; player wallets/reputation earned via validated server rewards persist locally per client.
 - **Desktop Viewport Target**: Keyboard + mouse controls target desktop viewports (`>= 1280x720`); touch virtual joysticks are not implemented.
-- **Bundled `three` Chunk Size**: Production splitting isolates `three-core`, `r3f`, and `react-vendor`, while `three` itself remains ~753 kB minified (~193 kB gzipped) due to Three.js core WebGL modules.
+- **Bundled `three` Chunk Size**: Production splitting isolates `three-core` and `r3f`, while `three` itself remains ~753 kB minified (~193 kB gzipped) due to Three.js core WebGL modules.
 
 ---
 

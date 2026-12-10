@@ -46,6 +46,34 @@ export type InventoryItemId =
   | 'cosmetic_crimson_thorthu'
   | 'cosmetic_aviators';
 
+export type PhotoFilter = 'classic' | 'monsoon' | 'sepia' | 'festival';
+
+export interface SavedPhoto {
+  readonly id: string;
+  readonly dataUrl: string;
+  readonly filter: PhotoFilter;
+  readonly caption: string;
+  readonly zoneName: string;
+  readonly dayNumber: number;
+  readonly takenAt: string;
+}
+
+export type HomeDecorId =
+  | 'decor_nilavilakku'
+  | 'decor_pookkalam'
+  | 'decor_toranam'
+  | 'decor_wall_art'
+  | 'decor_teak_swing';
+
+export interface HomeDecorItemDef {
+  readonly id: HomeDecorId;
+  readonly name: string;
+  readonly malayalamName: string;
+  readonly price: number;
+  readonly description: string;
+  readonly accentColor: string;
+}
+
 export type CosmeticSlot = 'mundu' | 'shirt' | 'thorthu' | 'shades';
 
 export interface EquippedCosmetics {
@@ -93,7 +121,8 @@ export type PhoneAppId =
   | 'wallet'
   | 'reputation'
   | 'events'
-  | 'inventory';
+  | 'inventory'
+  | 'album';
 
 export interface PhoneMessage {
   readonly id: string;
@@ -214,6 +243,11 @@ export interface SavedGameDataV2 {
   readonly timeOfDay: TimeOfDay;
   readonly weather: WeatherMode;
   readonly settings: GameSettings;
+  readonly ownedDecorIds?: readonly HomeDecorId[];
+  readonly equippedDecorIds?: readonly HomeDecorId[];
+  readonly photos?: readonly SavedPhoto[];
+  readonly tutorialSeen?: boolean;
+  readonly completionSeen?: boolean;
 }
 
 export interface MissionDefinition {
@@ -340,6 +374,8 @@ export type InteractableKind =
   | 'shop'
   | 'comedy_chair'
   | 'stray_dog'
+  | 'bus_stop_board'
+  | 'home_decor'
   | 'coop_parcel'
   | 'coop_delivery';
 
