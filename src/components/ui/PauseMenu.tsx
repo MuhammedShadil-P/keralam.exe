@@ -37,6 +37,7 @@ export function PauseMenu() {
     openHomeDecor,
     openBusTravel,
     importSaveJson,
+    triggerOpeningCinematic,
   } = useGameStore();
   const { room, openMultiplayerModal } = useMultiplayer();
   const [confirmingNewGame, setConfirmingNewGame] = useState(false);
@@ -650,6 +651,22 @@ export function PauseMenu() {
             📖 Guide
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={triggerOpeningCinematic}
+          style={{
+            background: 'rgba(245, 185, 66, 0.12)',
+            border: '1px solid rgba(245, 185, 66, 0.35)',
+            color: '#fde68a',
+            borderRadius: 9,
+            padding: '7px 10px',
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          🎬 Watch Opening Vellimala Scene
+        </button>
 
         {/* Multiplayer Co-op Shortcut */}
         <button

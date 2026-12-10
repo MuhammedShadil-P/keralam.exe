@@ -7,6 +7,7 @@ import { MicCheckMiniGame } from './components/minigames/MicCheckMiniGame';
 import { SharedCarromModal } from './components/minigames/SharedCarromModal';
 import { BlackboardModal } from './components/ui/BlackboardModal';
 import { BusTravelModal } from './components/ui/BusTravelModal';
+import { CinematicOverlay } from './components/ui/CinematicOverlay';
 import { DialogueModal } from './components/ui/DialogueModal';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { HomeDecorModal } from './components/ui/HomeDecorModal';
@@ -50,6 +51,7 @@ export function App() {
             <SharedCarromModal />
             <CrowDefenseOverlay />
             <PhotoModeOverlay />
+            <CinematicOverlay />
             <TutorialModal />
             <CompletionModal />
             <MultiplayerModal />

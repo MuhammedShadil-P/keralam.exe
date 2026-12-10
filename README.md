@@ -1,6 +1,6 @@
 # KERALAM.EXE — The Last Local (`കേരളം.exe`)
 
-An original 3D Kerala village slice-of-life adventure set in **Kavala Junction**, built with **React**, **TypeScript**, **Three.js / React Three Fiber**, **procedural Web Audio synthesis**, and an optional **2–4 player authoritative WebSocket server**.
+An original 3D Kerala village slice-of-life adventure set in **Vellimala** (centered on **Kavala Junction**), built with **React**, **TypeScript**, **Three.js / React Three Fiber**, **procedural Web Audio synthesis**, and an optional **2–4 player authoritative WebSocket server**.
 
 > For architecture details, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -8,9 +8,10 @@ An original 3D Kerala village slice-of-life adventure set in **Kavala Junction**
 
 ## Features
 
-- **3D Kavala Town World**: Chandran's Chaya Kada (tea shop), KSRTC bus stop, Vayanashala reading room, Chanthapadi Market, Panchayat football ground, canal bridges, residential streets, and Utsava festival ground.
-- **10 Original NPCs & Bilingual Dialogue**: Daily schedules (walking routes, evening gatherings, monsoon shelter-seeking, night spots), Malayalam dialogues with English subtitles, reputation-sensitive replies, and multi-choice dialogue.
-- **Chaya-Kada Rumor & Eavesdropping Engine**: Live morning rumor blackboard reacting only to real player events, bench tea-sipping + eavesdropping (`[H]` hold) for clues, and the Panchayat Loudspeaker *Damage Control* quest.
+- **3D Vellimala & Kavala Town World**: Chandran's Chaya Kada (tea shop), KSRTC bus stop, Vayanashala reading room & locked upper archive, Chanthapadi Market, Panchayat football ground, canal bridges, residential streets, and Utsava festival ground.
+- **Six-Chapter Main Storyline & Multiple Endings**: Follow the homecoming mystery (*The Return* → *The Gossip Network* → *The Forgotten Story* → *The Village in Chaos* → *The Truth* → *The Last Local*) with skippable cinematic scenes, dialogue camera framing, world memory, and 3 dedicated endings based on your choices.
+- **10 Original NPCs, Character Profiles & Relationships**: Daily schedules, bilingual dialogues, per-NPC Trust/Friendship tiers (*Stranger* → *Acquaintance* → *Friend* → *Confidant*), shared memories, and story roles—highlighted by Uncle Kunjuettan.
+- **Historical Archive & Eavesdropping Engine**: Recover 4 hidden lore artifacts (1988 photo, ’98 monsoon letter, newspaper clipping, archive ledger), read Chandran's world-memory blackboard, eavesdrop on benches (`[H]`), and clear false rumors.
 - **Unified Social Reputation & Kavala Titles**: Tracks `Respect`, `Fame`, and `Gossip` (`0–100`), unlocking wearable overhead titles (*Parcel King*, *Chaya Champion*, *Kavala Detective*, *Parambu Messi*, *Current Kambi*, *Panchayat Problem Solver*).
 - **Dynamic Kerala Events & Weather**: Clear, Light Rain, and Monsoon modes with wet road puddle reflections, slippery *madakki-kuthal* laterite moss zones, scheduled/debug KSRTC bus splash events, and evening power-cut outages (NPC phone flashlights & tea-shop emergency lamp).
 - **10-Quest Framework & Economy (`Pattupetti` & `Kadam`)**: Main story, daily errands, gossip investigation, festival tasks, and hidden collectibles, plus shops (`chaya_kada`, `market_stall`), `Kadam` tea credit & repayment, and wearable cosmetics.
@@ -88,6 +89,8 @@ npm run preview
 | `P` | Open / close Kavala 3310 Keypad Phone |
 | `I` | Open Phone Inventory / Bag directly |
 | `K` | Open / close Kavala Camera Photo Mode (snap shots to Phone Album) |
+| `B` | Ride / dismount Kunjuettan's vintage brass-bell Vellimala Bicycle (once gifted) |
+| `F` (While Riding Cycle) | Ring vintage brass bicycle bell |
 | `Q` | Open / close Quests & Mission Tracker |
 | `M` | Open / close 2–4 Player Multiplayer Lobby |
 | `1` – `4` (In Multiplayer Room) | Trigger emotes (`👋 Wave`, `🙏 Namaskaram`, `☕ Chaya Cheers`, `⚽ Mass Goal`) |

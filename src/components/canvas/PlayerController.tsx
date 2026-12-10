@@ -27,6 +27,7 @@ import { HOME_DECOR_PORCH_POS } from '../../data/homeDecor';
 import { isShopOpenNow } from '../../data/items';
 import { NPCS } from '../../data/npcs';
 import { WORLD_COLLECTIBLES } from '../../data/rumors';
+import { STORY_LORE_ITEMS, VAYANASHALA_ARCHIVE_POS, VILLAGE_BICYCLE_PARK_POS } from '../../data/story';
 import { KAVALA_TITLE_MAP } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
 import { useMultiplayer } from '../../state/multiplayerStore';
@@ -35,13 +36,15 @@ import {
   type RemoteAnimState,
 } from '../../shared/multiplayerProtocol';
 import { LIVE_MULTIPLAYER_STATE } from '../../multiplayer/multiplayerClient';
-import { playFootstepSound, playJumpSound, playSlipSound, unlockAudio } from '../../systems/audio';
+import { playFootstepSound, playJumpSound, playPaChimeSound, playSlipSound, unlockAudio } from '../../systems/audio';
+import { LIVE_CINEMATIC_CAMERA } from '../../systems/cinematicCamera';
 import { resolveCameraObstruction, resolvePlayerMovement } from '../../systems/collision';
 import { LIVE_DOG_POS } from '../../systems/dogPosition';
 import { LIVE_NPC_POSITIONS } from '../../systems/npcPositions';
 import { LIVE_PLAYER_POS } from '../../systems/playerPosition';
 import { findMossZoneAt, getGroundHeight } from '../../systems/terrain';
 import type { CylinderCollider, InteractableInfo } from '../../types/game';
+import { VillageBicycleMesh } from './InteractableMarkers';
 
 const PLAYER_RADIUS = 0.42;
 const WALK_SPEED = 5.4;
@@ -86,6 +89,8 @@ export function PlayerController() {
     closePhotoMode,
     closeTutorial,
     closeCompletion,
+    toggleBicycle,
+    dismissCinematic,
   } = useGameStore();
   const mp = useMultiplayer();
 
@@ -158,6 +163,8 @@ export function PlayerController() {
     closePhotoMode,
     closeTutorial,
     closeCompletion,
+    toggleBicycle,
+    dismissCinematic,
   });
   actionsRef.current = {
     interactWith,
@@ -185,6 +192,8 @@ export function PlayerController() {
     closePhotoMode,
     closeTutorial,
     closeCompletion,
+    toggleBicycle,
+    dismissCinematic,
   };
 
   useEffect(() => {
@@ -268,7 +277,8 @@ export function PlayerController() {
         state.activeShopId !== null ||
         state.isPhotoModeOpen ||
         state.isTutorialOpen ||
-        state.isCompletionOpen) &&
+        state.isCompletionOpen ||
+        state.activeCinematic !== null) &&
       document.pointerLockElement
     ) {
       document.exitPointerLock();
@@ -289,6 +299,7 @@ export function PlayerController() {
     state.isPhotoModeOpen,
     state.isTutorialOpen,
     state.isCompletionOpen,
+    state.activeCinematic,
   ]);
 
   useEffect(() => {
@@ -302,6 +313,10 @@ export function PlayerController() {
       if (code === 'Escape') {
         if (e.repeat) return;
         if (stateRef.current.isContinuePromptOpen || stateRef.current.isMainMenuOpen) {
+          return;
+        }
+        if (stateRef.current.activeCinematic !== null) {
+          actionsRef.current.dismissCinematic();
           return;
         }
         if (stateRef.current.isPhotoModeOpen) {
@@ -344,12 +359,23 @@ export function PlayerController() {
         stateRef.current.activeMiniGame !== null ||
         stateRef.current.activeShopId !== null ||
         stateRef.current.isCompletionOpen ||
-        stateRef.current.isTutorialOpen
+        stateRef.current.isTutorialOpen ||
+        stateRef.current.activeCinematic !== null
       ) {
         return;
       }
 
       if (e.repeat) {
+        return;
+      }
+
+      if (code === 'KeyB' && !mpRef.current.isMultiplayerModalOpen && !stateRef.current.isPhoneOpen && !stateRef.current.isMissionModalOpen && !stateRef.current.isPhotoModeOpen) {
+        actionsRef.current.toggleBicycle();
+        return;
+      }
+
+      if (code === 'KeyF' && stateRef.current.isRidingBicycle && !stateRef.current.crowAttackActive) {
+        playPaChimeSound();
         return;
       }
 
@@ -490,7 +516,8 @@ export function PlayerController() {
         stateRef.current.activeShopId !== null ||
         stateRef.current.isPhotoModeOpen ||
         stateRef.current.isTutorialOpen ||
-        stateRef.current.isCompletionOpen
+        stateRef.current.isCompletionOpen ||
+        stateRef.current.activeCinematic !== null
       ) {
         return;
       }
@@ -527,7 +554,8 @@ export function PlayerController() {
         stateRef.current.activeShopId !== null ||
         stateRef.current.isPhotoModeOpen ||
         stateRef.current.isTutorialOpen ||
-        stateRef.current.isCompletionOpen
+        stateRef.current.isCompletionOpen ||
+        stateRef.current.activeCinematic !== null
       ) {
         return;
       }
@@ -608,7 +636,8 @@ export function PlayerController() {
       currentState.activeShopId !== null ||
       currentState.isPhotoModeOpen ||
       currentState.isTutorialOpen ||
-      currentState.isCompletionOpen;
+      currentState.isCompletionOpen ||
+      currentState.activeCinematic !== null;
     const isWet = currentState.weather !== 'clear';
 
     if (slipCooldownRef.current > 0) {
@@ -665,8 +694,8 @@ export function PlayerController() {
             liveCoop?.status === 'carrying' && localMpId && liveCoop.carrierIds.includes(localMpId),
           );
           const coopSpeedScale = isCarryingCoop ? 0.72 : 1.0;
-          const targetSpeed =
-            (wantsSprint ? SPRINT_SPEED : WALK_SPEED) * wetSpeedScale * coopSpeedScale;
+          const bikeSpeedBoost = currentState.isRidingBicycle ? 10.6 : wantsSprint ? SPRINT_SPEED : WALK_SPEED;
+          const targetSpeed = bikeSpeedBoost * wetSpeedScale * coopSpeedScale;
           const accel = isWet ? 11.0 : 18.0;
           const blend = Math.min(1, dt * accel);
 
@@ -880,7 +909,40 @@ export function PlayerController() {
         candidates.push(landmark);
       }
 
+      for (const lore of STORY_LORE_ITEMS) {
+        if (!currentState.worldMemory.discoveredLoreIds.includes(lore.id)) {
+          candidates.push({
+            id: lore.id,
+            kind: 'story_lore',
+            loreId: lore.id,
+            label: `Inspect Archive Clue: ${lore.title}`,
+            position: lore.position,
+            radius: 2.5,
+          });
+        }
+      }
+
+      if (currentState.worldMemory.hasBicycle && !currentState.isRidingBicycle) {
+        candidates.push({
+          id: 'village_bicycle_park',
+          kind: 'village_bicycle',
+          label: "Ride Kunjuettan's Vintage Cycle [B]",
+          position: VILLAGE_BICYCLE_PARK_POS,
+          radius: 2.6,
+        });
+      }
+
       candidates.push(
+        {
+          id: 'vayanashala_archive_door',
+          kind: 'vayanashala_archive',
+          label:
+            currentState.worldMemory.readingRoomUnlocked || currentState.worldMemory.storyChapter >= 3
+              ? 'Inspect Upper Vayanashala Reading Archive'
+              : 'Locked Upper Reading Archive Door (1998 Padlock)',
+          position: VAYANASHALA_ARCHIVE_POS,
+          radius: 2.8,
+        },
         {
           id: 'tea_blackboard',
           kind: 'blackboard',
@@ -1261,30 +1323,67 @@ export function PlayerController() {
       rightArmRef.current.rotation.z += (targetRightZ - rightArmRef.current.rotation.z) * limbBlend;
     }
 
-    // Smooth third-person orbit camera follow with building obstruction check
-    const camYaw = cameraYawRef.current;
-    const camPitch = cameraPitchRef.current;
-    const pivotX = posRef.current.x;
-    const pivotY = posRef.current.y + 1.45;
-    const pivotZ = posRef.current.z;
+    // Smooth camera framing: Story Cinematic -> Dialogue Two-Shot Framing -> Third-Person Orbit
+    if (currentState.activeCinematic !== null && LIVE_CINEMATIC_CAMERA.active) {
+      camTargetVecRef.current.set(
+        LIVE_CINEMATIC_CAMERA.pos[0],
+        LIVE_CINEMATIC_CAMERA.pos[1],
+        LIVE_CINEMATIC_CAMERA.pos[2],
+      );
+      camera.position.lerp(camTargetVecRef.current, Math.min(1, dt * 4.5));
+      camera.lookAt(
+        LIVE_CINEMATIC_CAMERA.lookAt[0],
+        LIVE_CINEMATIC_CAMERA.lookAt[1],
+        LIVE_CINEMATIC_CAMERA.lookAt[2],
+      );
+    } else if (currentState.activeDialogueNodeId !== null && currentState.activeNpcId) {
+      const npcPos = LIVE_NPC_POSITIONS.get(currentState.activeNpcId);
+      if (npcPos) {
+        const midX = (posRef.current.x + npcPos.x) * 0.5;
+        const midZ = (posRef.current.z + npcPos.z) * 0.5;
+        const dx = npcPos.x - posRef.current.x;
+        const dz = npcPos.z - posRef.current.z;
+        const dist = Math.max(0.5, Math.hypot(dx, dz));
+        const perpX = -dz / dist;
+        const perpZ = dx / dist;
+        const camX = midX + perpX * 2.8 - (dx / dist) * 1.4;
+        const camY = posRef.current.y + 1.9;
+        const camZ = midZ + perpZ * 2.8 - (dz / dist) * 1.4;
 
-    const rawCamX = pivotX + Math.sin(camYaw) * Math.cos(camPitch) * CAMERA_DISTANCE;
-    const rawCamY = Math.max(0.65, pivotY + Math.sin(camPitch) * CAMERA_DISTANCE);
-    const rawCamZ = pivotZ + Math.cos(camYaw) * Math.cos(camPitch) * CAMERA_DISTANCE;
+        camTargetVecRef.current.set(camX, camY, camZ);
+        camera.position.lerp(camTargetVecRef.current, Math.min(1, dt * 8));
+        camera.lookAt(midX, posRef.current.y + 1.38, midZ);
+        playerYawRef.current = shortestAngleLerp(
+          playerYawRef.current,
+          Math.atan2(dx, dz),
+          Math.min(1, dt * 10),
+        );
+      }
+    } else {
+      const camYaw = cameraYawRef.current;
+      const camPitch = cameraPitchRef.current;
+      const pivotX = posRef.current.x;
+      const pivotY = posRef.current.y + 1.45;
+      const pivotZ = posRef.current.z;
 
-    const safeCam = resolveCameraObstruction(
-      pivotX,
-      pivotY,
-      pivotZ,
-      rawCamX,
-      rawCamY,
-      rawCamZ,
-      BOX_COLLIDERS,
-    );
+      const rawCamX = pivotX + Math.sin(camYaw) * Math.cos(camPitch) * CAMERA_DISTANCE;
+      const rawCamY = Math.max(0.65, pivotY + Math.sin(camPitch) * CAMERA_DISTANCE);
+      const rawCamZ = pivotZ + Math.cos(camYaw) * Math.cos(camPitch) * CAMERA_DISTANCE;
 
-    camTargetVecRef.current.set(safeCam.x, safeCam.y, safeCam.z);
-    camera.position.lerp(camTargetVecRef.current, Math.min(1, dt * 14));
-    camera.lookAt(posRef.current.x, posRef.current.y + 1.35, posRef.current.z);
+      const safeCam = resolveCameraObstruction(
+        pivotX,
+        pivotY,
+        pivotZ,
+        rawCamX,
+        rawCamY,
+        rawCamZ,
+        BOX_COLLIDERS,
+      );
+
+      camTargetVecRef.current.set(safeCam.x, safeCam.y, safeCam.z);
+      camera.position.lerp(camTargetVecRef.current, Math.min(1, dt * 14));
+      camera.lookAt(posRef.current.x, posRef.current.y + 1.35, posRef.current.z);
+    }
   });
 
   const activeTitleDef = state.activeTitleId ? KAVALA_TITLE_MAP[state.activeTitleId] : null;
@@ -1299,7 +1398,8 @@ export function PlayerController() {
     state.activeMiniGame === null &&
     !state.isPhoneOpen &&
     !state.isMissionModalOpen &&
-    state.activeShopId === null;
+    state.activeShopId === null &&
+    state.activeCinematic === null;
 
   const titleTexture = useMemo(() => {
     if (!activeTitleDef) return null;
@@ -1468,6 +1568,12 @@ export function PlayerController() {
               <cylinderGeometry args={[0.05, 0.05, 0.02, 10]} />
               <meshStandardMaterial color="#6e3a1e" roughness={0.2} />
             </mesh>
+          </group>
+        )}
+        {/* Mounted Vintage Brass-Bell Bicycle Visual */}
+        {state.isRidingBicycle && (
+          <group position={[0, -0.14, 0]}>
+            <VillageBicycleMesh />
           </group>
         )}
       </group>

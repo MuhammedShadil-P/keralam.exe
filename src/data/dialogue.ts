@@ -664,4 +664,190 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
       'KSEB cut the power! Help light the Nilavilakku at Festival Ground during the blackout and the club will chip in an extra ₹40!',
     choices: [{ label: 'Heading to Festival Ground!', nextNodeId: null }],
   },
+
+  // ================= 6-CHAPTER VELLIMALA STORY ARCS =================
+  // Chapter 1 -> 2 + Gift Kunjuettan's Vintage Cycle
+  story_ch1_wrap_1: {
+    id: 'story_ch1_wrap_1',
+    speaker: 'Kunjuettan',
+    speakerRole: 'Your Uncle & Chronicler • Vellimala',
+    malayalamText:
+      'നീ നഗരത്തിൽ പോയി തിരിച്ചു വന്നപ്പോൾ ഞാൻ ഒരു കാര്യം ഒളിപ്പിച്ചു വെച്ചിരുന്നു—എന്റെ പഴയ അറ്റ്ലസ് സൈക്കിൾ!',
+    englishSubtitle:
+      'Welcome properly back to Vellimala, monu. You carried Saraswathi Teacher’s parcel like you never left. Wait—I oiled up my old brass-bell cycle for you, AND look at the brass tag inside that parcel...',
+    choices: [
+      {
+        label: 'A brass reading-room key? Why is Vayanashala locked?',
+        nextNodeId: 'story_ch1_wrap_2',
+        action: 'gift_bicycle_kunjuettan',
+      },
+      { label: 'Thanks for the cycle, Uncle! Talk soon.', nextNodeId: null, action: 'gift_bicycle_kunjuettan' },
+    ],
+  },
+  story_ch1_wrap_2: {
+    id: 'story_ch1_wrap_2',
+    speaker: 'Kunjuettan',
+    speakerRole: 'Your Uncle & Chronicler • Vellimala',
+    malayalamText:
+      '1998-ലെ മഴക്കാലത്ത് ഉണ്ണിയേട്ടനും ചന്ദ്രനും തമ്മിൽ ഒരു പഴയ കണക്കിനെ ചൊല്ലി പിണങ്ങി. ബഞ്ചിലിരുന്ന് വർത്തമാനങ്ങൾ കേൾക്കൂ—എന്റെ പഴയ ഫോട്ടോ വീട്ടുവഴിയിൽ കാണും!',
+    englishSubtitle:
+      'Back in ’98 floods, Unniyettan and Chandran fell out over the Vayanashala tin fund. Hop on the cycle [B], inspect Chandran’s Blackboard [E], eavesdrop [H], and look for our old 1988 Studio Photo along Kuttan Tharavadu lane!',
+    choices: [
+      {
+        label: 'Begin Chapter 2: Uncover the Gossip Network!',
+        nextNodeId: null,
+        action: 'advance_chapter_2',
+      },
+    ],
+  },
+
+  // Chapter 2 -> 3
+  story_ch2_photo_1: {
+    id: 'story_ch2_photo_1',
+    speaker: 'Kunjuettan',
+    speakerRole: 'Your Uncle & Chronicler • Vellimala',
+    malayalamText:
+      'അയ്യോ! 1988-ലെ ഓണക്കാലത്ത് നമ്മൾ മൂവരും കൂടി എടുത്ത പഴയ ഫോട്ടോ കിട്ടിയോ?! കണ്ണ് നിറഞ്ഞു പോയി മോനേ.',
+    englishSubtitle:
+      'Da monu—you actually found our 1988 Onam committee portrait! Look at Chandran and Unniyettan laughing shoulder to shoulder before ’98 broke them apart...',
+    choices: [
+      {
+        label: 'Give me the Archive key—let me uncover what really happened.',
+        nextNodeId: 'story_ch2_unlock_archive',
+        action: 'advance_chapter_3',
+      },
+    ],
+  },
+  story_ch2_unlock_archive: {
+    id: 'story_ch2_unlock_archive',
+    speaker: 'Kunjuettan',
+    speakerRole: 'Your Uncle & Chronicler • Vellimala',
+    malayalamText:
+      'വായനശാല മരപ്പടിക്ക് താഴെ ആ പഴയ കത്തും, കനാൽ പാലത്തിലെ പത്രക്കഷ്ണവും, ഉത്സവ പറമ്പിലെ കണക്ക് ബുക്കും തേടി ഉണ്ണിയേട്ടനെ കാണൂ.',
+    englishSubtitle:
+      'The upper Vayanashala Archive is yours to inspect [E]! Search Vayanashala steps, the Canal Bridge, and Festival Ground for old ’98 letters and ledgers—then speak with Unniyettan.',
+    choices: [{ label: 'Entering Chapter 3: The Forgotten Story.', nextNodeId: null }],
+  },
+
+  // Chapter 3 -> 4 (Unniyettan's Conflicting Memory)
+  story_ch3_unni_1: {
+    id: 'story_ch3_unni_1',
+    speaker: 'Unniyettan',
+    speakerRole: 'Vayanashala Carrom Champion',
+    malayalamText:
+      'നീ ആ പഴയ കത്തും കണക്ക് പുസ്തകവും കണ്ടോ?! ₹4,200 കുറഞ്ഞപ്പോൾ ചന്ദ്രൻ മറുപടി പറയാതെ മുഖം തിരിച്ചു—അതാണ് ഞാൻ വാതിൽ പൂട്ടിയത്.',
+    englishSubtitle:
+      'You read the ’98 clipping and torn ledger?! When ₹4,200 vanished from my library tin in the July floods, Chandran refused to explain—so I padlocked the upstairs room for 28 monsoons.',
+    choices: [
+      {
+        label: 'Wait—the ledger mentions roof rafters, not selfish theft!',
+        nextNodeId: 'story_ch3_unni_2',
+      },
+    ],
+  },
+  story_ch3_unni_2: {
+    id: 'story_ch3_unni_2',
+    speaker: 'Unniyettan',
+    speakerRole: 'Vayanashala Carrom Champion',
+    malayalamText:
+      'ഉത്സവ തിരക്കാണ്—അപ്പു മൈക്കും പന്തലും നോക്കി വിളിക്കുന്നുണ്ട്. ഉത്സവ ഒരുക്കങ്ങൾ 50% ആക്കിയിട്ട് നമുക്ക് ചന്ദ്രനോട് സംസാരിക്കാം.',
+    englishSubtitle:
+      'My hands are shaking... First help Appu & Vellimala calm the Utsava Festival chaos (reach 50% Festival Readiness via town errands, Mic Check, Carrom or Football). Then check in with Appu or Chandrettan!',
+    choices: [
+      {
+        label: 'Begin Chapter 4: Prepare Vellimala for Utsava!',
+        nextNodeId: null,
+        action: 'advance_chapter_4',
+      },
+    ],
+  },
+
+  // Chapter 4 -> 5 (Appu / Chaos Readiness)
+  story_ch4_ready_1: {
+    id: 'story_ch4_ready_1',
+    speaker: 'Appu',
+    speakerRole: 'Navodaya Club Organizer',
+    malayalamText:
+      'പൊളിച്ചു മച്ചാനേ! വെള്ളിമല ഉത്സവത്തിന് റെഡിയായി! ഇനി ചായക്കടയിൽ പോയി ചന്ദ്രേട്ടനോട് 1998-ലെ സത്യം ചോദിക്കൂ.',
+    englishSubtitle:
+      'Polichu machane! Look around—you carried half of Vellimala on your back and Festival Readiness is roaring! Before the Utsava drums begin, go talk to Chandrettan at the Tea Shop about 1998.',
+    choices: [
+      {
+        label: 'Begin Chapter 5: Confront the Truth at Chaya Kada.',
+        nextNodeId: null,
+        action: 'advance_chapter_5',
+      },
+    ],
+  },
+
+  // Chapter 5 -> 6 (Chandrettan Reveals the Truth + Branching Resolution)
+  story_ch5_truth_1: {
+    id: 'story_ch5_truth_1',
+    speaker: 'Chandrettan',
+    speakerRole: "Chandran's Tea Shop Owner",
+    malayalamText:
+      'അന്ന് പ്രളയത്തിൽ സരസ്വതി ടീച്ചറുടെ വീടിന്റെ മേൽക്കൂര വീണപ്പോൾ, ടീച്ചറുടെ അഭിമാനം നോക്കി നമ്മൾ ആ പണം രഹസ്യമായി കൊടുത്തതായിരുന്നു...',
+    englishSubtitle:
+      'Sit down, monu. When the ’98 flood crushed Saraswathi Teacher’s roof right before exams, Kunjuettan and I quietly paid her carpenter with that ₹4,200—and stayed silent so nobody pitied her. I took the blame instead.',
+    choices: [
+      {
+        label: '[Reconcile Quietly] Bring Unniyettan & Chandrettan together peacefully over tea.',
+        nextNodeId: 'story_ch5_mediate_done',
+        action: 'resolve_dispute_mediate',
+      },
+      {
+        label: '[Honor Openly] Tell all of Vellimala so everyone honors Chandrettan & clears his name!',
+        nextNodeId: 'story_ch5_expose_done',
+        action: 'resolve_dispute_expose',
+      },
+    ],
+  },
+  story_ch5_mediate_done: {
+    id: 'story_ch5_mediate_done',
+    speaker: 'Chandrettan',
+    speakerRole: "Chandran's Tea Shop Owner",
+    malayalamText:
+      'നിന്റെ നന്മയ്ക്ക് നന്ദി മോനേ. കുഞ്ഞുവേട്ടനോട് പോയി പറയൂ—വായനശാലയുടെ പുതിയ ഭാവി തീരുമാനിക്കാൻ സമയമായി.',
+    englishSubtitle:
+      'Thank you for keeping our old pride gentle, monu. Head over to Kunjuettan at Kavala—it is time for Chapter 6 and Vayanashala’s new chapter.',
+    choices: [{ label: 'Proceed to Chapter 6: The Last Local.', nextNodeId: null }],
+  },
+  story_ch5_expose_done: {
+    id: 'story_ch5_expose_done',
+    speaker: 'Chandrettan',
+    speakerRole: "Chandran's Tea Shop Owner",
+    malayalamText:
+      'അയ്യോ—നാട് മുഴുവൻ അറിഞ്ഞാൽ സരസ്വതി ടീച്ചർ കരയും... പക്ഷേ സത്യത്തിന് മുന്നിൽ നിൽക്കാൻ നിന്റെ ധൈര്യം സമ്മതിച്ചു. കുഞ്ഞുവേട്ടനെ കാണൂ!',
+    englishSubtitle:
+      'Ayyo—the whole bazaar is cheering and raising a tea-boiler fund already! You have real courage, monu. Meet Kunjuettan for Chapter 6 and decide Vayanashala’s future!',
+    choices: [{ label: 'Proceed to Chapter 6: The Last Local.', nextNodeId: null }],
+  },
+
+  // Chapter 6 Finale Decision (Vayanashala Purpose -> Tailored Cinematic Ending)
+  story_ch6_finale_1: {
+    id: 'story_ch6_finale_1',
+    speaker: 'Kunjuettan',
+    speakerRole: 'Your Uncle & Chronicler • Vellimala',
+    malayalamText:
+      'ഉത്സവ വിളക്കുകൾ കത്തിത്തുടങ്ങി! നമ്മുടെ വെള്ളിമല വായനശാല ഇനി ഏത് രൂപത്തിൽ നാടിനായി തുറക്കണമെന്ന് നീ പറയൂ, ലാസ്റ്റ് ലോക്കൽ!',
+    englishSubtitle:
+      'The Utsava lamps are glowing across Vellimala! Neighbors, classmates, and tea-bench gossips are all listening to you—how should we reopen the Vayanashala Reading Room tonight?',
+    choices: [
+      {
+        label: 'Reopen as a Heritage Library & Village Archive (Preserve Vellimala History)',
+        nextNodeId: null,
+        action: 'choose_purpose_library',
+      },
+      {
+        label: 'Transform it into a Youth Cultural & Carrom Club (For Appu, Meera & Roshith)',
+        nextNodeId: null,
+        action: 'choose_purpose_youth_hub',
+      },
+      {
+        label: 'Keep it a Quiet Monsoon Reading Sanctuary (Peaceful Reflections)',
+        nextNodeId: null,
+        action: 'choose_purpose_archive',
+      },
+    ],
+  },
 };

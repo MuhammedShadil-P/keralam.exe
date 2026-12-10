@@ -11,6 +11,15 @@ import {
 import { DIALOGUE_NODES } from '../data/dialogue';
 import { FIRST_MISSION, QUEST_CATALOG, QUEST_MAP } from '../data/missions';
 import { HOME_DECOR_MAP, MAX_SAVED_PHOTOS } from '../data/homeDecor';
+import {
+  buildChapterCinematic,
+  buildEndingCinematic,
+  computeFestivalReadiness,
+  createInitialNpcTrustMap,
+  createInitialWorldMemory,
+  OPENING_CINEMATIC,
+  STORY_LORE_MAP,
+} from '../data/story';
 import { NPC_MAP } from '../data/npcs';
 import { EAVESDROP_CONVERSATIONS, WORLD_COLLECTIBLES } from '../data/rumors';
 import { evaluateUnlockedTitles, KAVALA_TITLE_MAP } from '../data/titles';
@@ -90,6 +99,7 @@ import {
 } from '../systems/questEngine';
 import { generateMorningHeadlines } from '../systems/rumorEngine';
 import type {
+  CinematicSequence,
   DamageControlStage,
   DialogueAction,
   EavesdropConversation,
@@ -112,9 +122,11 @@ import type {
   SavedPhoto,
   SavePlayerTransform,
   ShopId,
+  StoryLoreId,
   TimeOfDay,
   Vec3Tuple,
   WeatherMode,
+  WorldMemoryState,
 } from '../types/game';
 
 export const GOSSIP_RUMOR_THRESHOLD = 35;
@@ -207,6 +219,10 @@ export interface CentralGameState {
   readonly teaSipTick: number;
   readonly interactAnimTick: number;
   readonly claimedServerRewardIds: readonly string[];
+  readonly npcTrust: Readonly<Record<string, number>>;
+  readonly worldMemory: WorldMemoryState;
+  readonly activeCinematic: CinematicSequence | null;
+  readonly isRidingBicycle: boolean;
 }
 
 const INITIAL_MONEY = 40;
@@ -239,8 +255,14 @@ function computeHeadlinesForState(state: {
   readonly damageControlStage: DamageControlStage;
   readonly discoveredClueIds: readonly string[];
   readonly collectedItemIds: readonly string[];
+  readonly worldMemory?: WorldMemoryState;
 }): readonly RumorHeadline[] {
-  return generateMorningHeadlines(state);
+  return generateMorningHeadlines({
+    ...state,
+    storyChapter: state.worldMemory?.storyChapter,
+    disputeResolution: state.worldMemory?.disputeResolution,
+    vayanashalaPurpose: state.worldMemory?.vayanashalaPurpose,
+  });
 }
 
 const initialState: CentralGameState = {
@@ -333,6 +355,10 @@ const initialState: CentralGameState = {
   tutorialSeen: false,
   isCompletionOpen: false,
   completionSeen: false,
+  npcTrust: createInitialNpcTrustMap(),
+  worldMemory: createInitialWorldMemory(),
+  activeCinematic: null,
+  isRidingBicycle: false,
 };
 
 function clampTransformSafely(raw: SavePlayerTransform): SavePlayerTransform {
@@ -402,6 +428,8 @@ function buildSaveSnapshot(
     photos: state.photos,
     tutorialSeen: state.tutorialSeen,
     completionSeen: state.completionSeen,
+    worldMemory: state.worldMemory,
+    npcTrust: state.npcTrust,
   };
 }
 
@@ -503,6 +531,11 @@ type GameAction =
   | { type: 'CLOSE_TUTORIAL' }
   | { type: 'OPEN_COMPLETION' }
   | { type: 'CLOSE_COMPLETION' }
+  | { type: 'COLLECT_STORY_LORE'; loreId: StoryLoreId }
+  | { type: 'INSPECT_VAYANASHALA_ARCHIVE' }
+  | { type: 'TOGGLE_BICYCLE' }
+  | { type: 'DISMISS_CINEMATIC' }
+  | { type: 'TRIGGER_OPENING_CINEMATIC' }
   | { type: 'BUY_SNACK_PARCEL' }
   | { type: 'TRIGGER_CROW_ATTACK'; isDebug?: boolean }
   | { type: 'RESOLVE_CROW_ATTACK'; defended: boolean }
@@ -879,6 +912,9 @@ function buildDialogueContext(state: CentralGameState, npcId?: string): Dialogue
     isPowerCutActive: isEventActive(state.eventManager, 'power_cut'),
     talkCount: npcId ? (state.npcTalkCounts[npcId] ?? 0) : 0,
     lastEntryId: npcId ? state.lastNpcEntryIds[npcId] : undefined,
+    storyChapter: state.worldMemory.storyChapter,
+    discoveredLoreIds: state.worldMemory.discoveredLoreIds,
+    npcTrust: npcId ? (state.npcTrust[npcId] ?? 20) : 20,
   };
 }
 
@@ -942,6 +978,10 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         npcId && action.entryId
           ? { ...state.lastNpcEntryIds, [npcId]: action.entryId }
           : state.lastNpcEntryIds;
+      const nextNpcTrust =
+        npcId && action.entryId
+          ? { ...state.npcTrust, [npcId]: Math.min(100, (state.npcTrust[npcId] ?? 20) + 3) }
+          : state.npcTrust;
 
       const openedState: CentralGameState = {
         ...state,
@@ -949,6 +989,8 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         activeNpcId: npcId,
         npcTalkCounts: nextTalkCounts,
         lastNpcEntryIds: nextLastEntries,
+        npcTrust: nextNpcTrust,
+        isRidingBicycle: false,
         isPaused: false,
       };
       return npcId
@@ -1005,6 +1047,203 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
           triggerReputationEvent(completed, 'parcel_delivered_clean'),
           { type: 'main_parcel_delivered' },
         );
+      }
+
+      if (action.action === 'gift_bicycle_kunjuettan') {
+        const mem = 'Received Kunjuettan’s vintage brass-bell Vellimala bicycle ([B] to ride).';
+        const memories = state.worldMemory.memoriesRecorded.includes(mem)
+          ? state.worldMemory.memoriesRecorded
+          : [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24);
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          hasBicycle: true,
+          memoriesRecorded: memories,
+        };
+        return withNotification(
+          {
+            ...state,
+            worldMemory: nextWorldMemory,
+            npcTrust: {
+              ...state.npcTrust,
+              kunjuettan: Math.min(100, (state.npcTrust.kunjuettan ?? 45) + 10),
+            },
+          },
+          '🚲 Uncle Kunjuettan gifted his vintage cycle! Press [B] anytime on streets to ride!',
+          'success',
+        );
+      }
+
+      if (action.action === 'advance_chapter_2') {
+        const mem = 'Chapter 1 Complete: Returned home & delivered Chaya Kada Express parcel.';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          hasBicycle: true,
+          storyChapter: 2,
+          completedChapters: state.worldMemory.completedChapters.includes(1)
+            ? state.worldMemory.completedChapters
+            : [...state.worldMemory.completedChapters, 1],
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        return {
+          ...state,
+          worldMemory: nextWorldMemory,
+          morningHeadlines: computeHeadlinesForState({ ...state, worldMemory: nextWorldMemory }),
+          activeCinematic: buildChapterCinematic(2),
+        };
+      }
+
+      if (action.action === 'advance_chapter_3') {
+        const mem = 'Found the 1988 Studio Photo & unlocked the upper Vayanashala Reading Archive.';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyChapter: 3,
+          readingRoomUnlocked: true,
+          completedChapters: state.worldMemory.completedChapters.includes(2)
+            ? state.worldMemory.completedChapters
+            : [...state.worldMemory.completedChapters, 2],
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        return {
+          ...state,
+          worldMemory: nextWorldMemory,
+          morningHeadlines: computeHeadlinesForState({ ...state, worldMemory: nextWorldMemory }),
+          activeCinematic: buildChapterCinematic(3),
+        };
+      }
+
+      if (action.action === 'advance_chapter_4') {
+        const mem = 'Learned Unniyettan’s ’98 audit perspective; joined Utsava Festival preparations.';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyChapter: 4,
+          completedChapters: state.worldMemory.completedChapters.includes(3)
+            ? state.worldMemory.completedChapters
+            : [...state.worldMemory.completedChapters, 3],
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        return {
+          ...state,
+          worldMemory: nextWorldMemory,
+          npcTrust: {
+            ...state.npcTrust,
+            npc_unniyettan: Math.min(100, (state.npcTrust.npc_unniyettan ?? 20) + 12),
+          },
+          morningHeadlines: computeHeadlinesForState({ ...state, worldMemory: nextWorldMemory }),
+          activeCinematic: buildChapterCinematic(4),
+        };
+      }
+
+      if (action.action === 'advance_chapter_5') {
+        const readiness = computeFestivalReadiness({
+          questStates: state.questStates,
+          discoveredLoreCount: state.worldMemory.discoveredLoreIds.length,
+          festivalTasksCompleted: state.festivalTasksCompleted,
+          carromWins: state.carromWins,
+          footballGoalsScored: state.footballGoalsScored,
+        });
+        if (readiness < 50) {
+          return withNotification(
+            state,
+            `Festival Readiness is ${readiness}% — complete errands, Carrom, Football, Mic Check or lore items until 50%+!`,
+            'comedy',
+          );
+        }
+        const mem = `Vellimala reached ${readiness}% Festival Readiness! Confronted the 1998 secret.`;
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyChapter: 5,
+          completedChapters: state.worldMemory.completedChapters.includes(4)
+            ? state.worldMemory.completedChapters
+            : [...state.worldMemory.completedChapters, 4],
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        return {
+          ...state,
+          worldMemory: nextWorldMemory,
+          npcTrust: {
+            ...state.npcTrust,
+            npc_appu: Math.min(100, (state.npcTrust.npc_appu ?? 28) + 12),
+          },
+          morningHeadlines: computeHeadlinesForState({ ...state, worldMemory: nextWorldMemory }),
+          activeCinematic: buildChapterCinematic(5),
+        };
+      }
+
+      if (action.action === 'resolve_dispute_mediate' || action.action === 'resolve_dispute_expose') {
+        const isMediate = action.action === 'resolve_dispute_mediate';
+        const mem = isMediate
+          ? 'Reconciled Chandrettan & Unniyettan gently over tea—preserving dignity in Vellimala.'
+          : 'Publicly revealed Chandrettan funded Menon House roof rafters in 1998—town raised an honor fund.';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyChapter: 6,
+          disputeResolution: isMediate ? 'mediate_peace' : 'expose_publicly',
+          completedChapters: state.worldMemory.completedChapters.includes(5)
+            ? state.worldMemory.completedChapters
+            : [...state.worldMemory.completedChapters, 5],
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        const respectBoost = isMediate ? 16 : 8;
+        const fameBoost = isMediate ? 8 : 18;
+        const gossipShift = isMediate ? -10 : 6;
+        return {
+          ...state,
+          reputation: clampReputationStat(state.reputation + respectBoost, 0, 100),
+          fame: clampReputationStat(state.fame + fameBoost, 0, 100),
+          gossip: clampReputationStat(state.gossip + gossipShift, 0, 100),
+          worldMemory: nextWorldMemory,
+          npcTrust: {
+            ...state.npcTrust,
+            npc_chandran: Math.min(100, (state.npcTrust.npc_chandran ?? 35) + (isMediate ? 18 : 10)),
+            npc_unniyettan: Math.min(100, (state.npcTrust.npc_unniyettan ?? 20) + (isMediate ? 16 : 12)),
+          },
+          morningHeadlines: computeHeadlinesForState({ ...state, worldMemory: nextWorldMemory }),
+          activeCinematic: buildChapterCinematic(6),
+        };
+      }
+
+      if (
+        action.action === 'choose_purpose_library' ||
+        action.action === 'choose_purpose_youth_hub' ||
+        action.action === 'choose_purpose_archive'
+      ) {
+        const purpose =
+          action.action === 'choose_purpose_library'
+            ? 'heritage_library'
+            : action.action === 'choose_purpose_youth_hub'
+              ? 'youth_cultural_hub'
+              : 'quiet_archive';
+        const readiness = computeFestivalReadiness({
+          questStates: state.questStates,
+          discoveredLoreCount: state.worldMemory.discoveredLoreIds.length,
+          festivalTasksCompleted: state.festivalTasksCompleted,
+          carromWins: state.carromWins,
+          footballGoalsScored: state.footballGoalsScored,
+        });
+        const mem = `Dedicated Vayanashala Reading Room (${purpose.replace('_', ' ')}) at the Utsava Finale!`;
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          vayanashalaPurpose: purpose,
+          endingUnlocked: purpose,
+          completedChapters: state.worldMemory.completedChapters.includes(6)
+            ? state.worldMemory.completedChapters
+            : [...state.worldMemory.completedChapters, 6],
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        const endingSeq = buildEndingCinematic(
+          purpose,
+          readiness,
+          state.worldMemory.disputeResolution,
+        );
+        return syncUnlockedTitles({
+          ...state,
+          reputation: clampReputationStat(state.reputation + 15, 0, 100),
+          fame: clampReputationStat(state.fame + 20, 0, 100),
+          worldMemory: nextWorldMemory,
+          morningHeadlines: computeHeadlinesForState({ ...state, worldMemory: nextWorldMemory }),
+          activeCinematic: endingSeq,
+          checkpointSeq: state.checkpointSeq + 1,
+        });
       }
 
       if (action.action === 'complete_damage_control') {
@@ -1641,6 +1880,91 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         ...state,
         isCompletionOpen: false,
         completionSeen: true,
+      };
+
+    case 'COLLECT_STORY_LORE': {
+      const lore = STORY_LORE_MAP[action.loreId];
+      if (!lore || state.worldMemory.discoveredLoreIds.includes(action.loreId)) {
+        return state;
+      }
+      const nextWallet = recordEarnings(
+        state.wallet,
+        30,
+        `Recovered Lore: ${lore.title}`,
+        state.dayNumber,
+        state.timeOfDay,
+      );
+      const mem = `Found "${lore.title}": ${lore.summary}`;
+      const nextWorldMemory: WorldMemoryState = {
+        ...state.worldMemory,
+        discoveredLoreIds: [...state.worldMemory.discoveredLoreIds, action.loreId],
+        memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+      };
+      return withNotification(
+        withWallet(
+          {
+            ...state,
+            reputation: clampReputationStat(state.reputation + 8, 0, 100),
+            fame: clampReputationStat(state.fame + 6, 0, 100),
+            worldMemory: nextWorldMemory,
+            checkpointSeq: state.checkpointSeq + 1,
+          },
+          nextWallet,
+        ),
+        `📜 Archive Clue Found: ${lore.title} (+₹30 & +8 Respect)! Check Phone Journal [P].`,
+        'success',
+      );
+    }
+
+    case 'INSPECT_VAYANASHALA_ARCHIVE': {
+      if (!state.worldMemory.readingRoomUnlocked && state.worldMemory.storyChapter < 3) {
+        return withNotification(
+          state,
+          '🔒 Upper Vayanashala Archive is padlocked since ’98! Advance Kunjuettan’s story first.',
+          'comedy',
+        );
+      }
+      const count = state.worldMemory.discoveredLoreIds.length;
+      return withNotification(
+        {
+          ...state,
+          worldMemory: { ...state.worldMemory, readingRoomUnlocked: true },
+        },
+        `📖 Vayanashala Archive: Dusty bookshelves & 1998 flood-damage registers (${count}/4 historical records logged). Speak to Unniyettan!`,
+        'info',
+      );
+    }
+
+    case 'TOGGLE_BICYCLE': {
+      if (!state.worldMemory.hasBicycle) {
+        return withNotification(
+          state,
+          '🚲 Uncle Kunjuettan is still tuning his Atlas cycle — complete Chapter 1 & speak with him!',
+          'comedy',
+        );
+      }
+      const nextRiding = !state.isRidingBicycle;
+      return withNotification(
+        {
+          ...state,
+          isRidingBicycle: nextRiding,
+        },
+        nextRiding ? '🚲 Hopped onto Kunjuettan’s Vellimala cycle! ([B] dismount)' : '🚶 Dismounted cycle cleanly.',
+        'info',
+      );
+    }
+
+    case 'DISMISS_CINEMATIC':
+      return {
+        ...state,
+        activeCinematic: null,
+      };
+
+    case 'TRIGGER_OPENING_CINEMATIC':
+      return {
+        ...state,
+        activeCinematic: OPENING_CINEMATIC,
+        isPaused: false,
       };
 
     case 'BUY_SNACK_PARCEL': {
@@ -2429,6 +2753,8 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         isPhotoModeOpen: false,
         isTutorialOpen: false,
         isCompletionOpen: false,
+        activeCinematic: null,
+        isRidingBicycle: false,
       };
 
     case 'RESUME_FROM_MAIN_MENU':
@@ -2572,6 +2898,10 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         isPhotoModeOpen: false,
         isTutorialOpen: false,
         isCompletionOpen: false,
+        activeCinematic: null,
+        isRidingBicycle: false,
+        worldMemory: data.worldMemory ?? createInitialWorldMemory(),
+        npcTrust: data.npcTrust ?? createInitialNpcTrustMap(),
       });
 
       return withNotification(
@@ -2604,8 +2934,12 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
           lastSaveReason: null,
           nextNotificationId: state.nextNotificationId,
           notifications: state.notifications.slice(-1),
+          activeCinematic: OPENING_CINEMATIC,
+          worldMemory: createInitialWorldMemory(),
+          npcTrust: createInitialNpcTrustMap(),
+          isRidingBicycle: false,
         },
-        'Started a fresh Day 1 game in Kavala!',
+        'Started a fresh Day 1 game in Vellimala (Kavala Junction)!',
         'info',
       );
     }
@@ -2768,6 +3102,9 @@ export interface GameStoreContextValue {
   readonly openBusTravel: () => void;
   readonly openHomeDecor: () => void;
   readonly importSaveJson: (rawJson: string) => void;
+  readonly toggleBicycle: () => void;
+  readonly dismissCinematic: () => void;
+  readonly triggerOpeningCinematic: () => void;
   readonly buySnackParcel: () => void;
   readonly triggerCrowAttack: (isDebug?: boolean) => void;
   readonly resolveCrowAttack: (defended: boolean) => void;
@@ -2943,6 +3280,24 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       if (target.kind === 'collectible' && target.collectibleId) {
         playParcelSound('pickup');
         dispatch({ type: 'COLLECT_WORLD_ITEM', collectibleId: target.collectibleId });
+        return;
+      }
+
+      if (target.kind === 'story_lore' && target.loreId) {
+        playPaChimeSound();
+        dispatch({ type: 'COLLECT_STORY_LORE', loreId: target.loreId });
+        return;
+      }
+
+      if (target.kind === 'vayanashala_archive') {
+        playParcelSound('pickup');
+        dispatch({ type: 'INSPECT_VAYANASHALA_ARCHIVE' });
+        return;
+      }
+
+      if (target.kind === 'village_bicycle') {
+        playUiSound('confirm');
+        dispatch({ type: 'TOGGLE_BICYCLE' });
         return;
       }
 
@@ -3251,6 +3606,18 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       });
     }
   }, []);
+  const toggleBicycle = useCallback(() => {
+    playUiSound('click');
+    dispatch({ type: 'TOGGLE_BICYCLE' });
+  }, []);
+  const dismissCinematic = useCallback(() => {
+    playUiSound('confirm');
+    dispatch({ type: 'DISMISS_CINEMATIC' });
+  }, []);
+  const triggerOpeningCinematic = useCallback(() => {
+    playUiSound('open');
+    dispatch({ type: 'TRIGGER_OPENING_CINEMATIC' });
+  }, []);
   const buySnackParcel = useCallback(() => {
     playParcelSound('pickup');
     dispatch({ type: 'BUY_SNACK_PARCEL' });
@@ -3456,6 +3823,9 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       openBusTravel,
       openHomeDecor,
       importSaveJson,
+      toggleBicycle,
+      dismissCinematic,
+      triggerOpeningCinematic,
       buySnackParcel,
       triggerCrowAttack,
       resolveCrowAttack,
@@ -3536,6 +3906,9 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       openBusTravel,
       openHomeDecor,
       importSaveJson,
+      toggleBicycle,
+      dismissCinematic,
+      triggerOpeningCinematic,
       buySnackParcel,
       triggerCrowAttack,
       resolveCrowAttack,

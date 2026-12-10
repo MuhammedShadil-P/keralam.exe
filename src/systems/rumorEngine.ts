@@ -1,7 +1,10 @@
 import type {
   DamageControlStage,
+  DisputeResolutionChoice,
   MissionStage,
   RumorHeadline,
+  StoryChapterNumber,
+  VayanashalaPurposeChoice,
 } from '../types/game';
 
 export interface RumorSnapshot {
@@ -13,6 +16,9 @@ export interface RumorSnapshot {
   readonly damageControlStage: DamageControlStage;
   readonly discoveredClueIds: readonly string[];
   readonly collectedItemIds: readonly string[];
+  readonly storyChapter?: StoryChapterNumber;
+  readonly disputeResolution?: DisputeResolutionChoice | null;
+  readonly vayanashalaPurpose?: VayanashalaPurposeChoice | null;
 }
 
 /**
@@ -21,6 +27,60 @@ export interface RumorSnapshot {
  */
 export function generateMorningHeadlines(snapshot: RumorSnapshot): readonly RumorHeadline[] {
   const headlines: RumorHeadline[] = [];
+
+  if (snapshot.vayanashalaPurpose === 'heritage_library') {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_vayanashala_reborn`,
+      malayalamHeadline: 'സ. നാരായണ വായനശാല വീണ്ടും ഗ്രാമീണ വിജ്ഞാന കേന്ദ്രമായി തുറന്നു!',
+      englishHeadline:
+        'VELLIMALA HERALD: Vayanashala Archive reopens as Heritage Library under warm lamps!',
+      sourceEvent: 'Chapter 6 Ending: Heritage Library Revival',
+    });
+  } else if (snapshot.vayanashalaPurpose === 'youth_cultural_hub') {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_vayanashala_club`,
+      malayalamHeadline: 'വായനശാല ഇനി വെള്ളിമല യുവജന കലാ-ക്യാരംസ് ക്ലബ്ബും!',
+      englishHeadline:
+        'VELLIMALA HERALD: Vayanashala reborn as Kavala Youth Cultural & Carrom Hub!',
+      sourceEvent: 'Chapter 6 Ending: Youth Cultural Hub',
+    });
+  } else if (snapshot.vayanashalaPurpose === 'quiet_archive') {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_vayanashala_quiet`,
+      malayalamHeadline: 'പഴയ ചായക്കട സൗഹൃദം വീണ്ടും പൂത്തു—വായനശാല ശാന്തമായി തുറന്നു.',
+      englishHeadline:
+        'VELLIMALA HERALD: Quiet reconciliation at Kavala restores the old Reading Archive.',
+      sourceEvent: 'Chapter 6 Ending: Keeper of Quiet Monsoons',
+    });
+  }
+
+  if (snapshot.disputeResolution === 'mediate_peace') {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_peace_truce`,
+      malayalamHeadline: 'ചന്ദ്രേട്ടനും ഉണ്ണിയേട്ടനും ചായക്കട ബഞ്ചിൽ വീണ്ടും ഒന്നിച്ചു!',
+      englishHeadline:
+        'Tea-Bench Truce: Chandrettan & Unniyettan spotted laughing over cardamom kattan!',
+      sourceEvent: 'Chapter 5 Choice: Mediated 1998 flood-fund dispute peacefully',
+    });
+  } else if (snapshot.disputeResolution === 'expose_publicly') {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_fund_honor`,
+      malayalamHeadline: '1998 പ്രളയ ഫണ്ട് രഹസ്യം പുറത്ത്: ചന്ദ്രേട്ടനെ നാട് ആദരിക്കുന്നു!',
+      englishHeadline:
+        'Public Honour: Vellimala learns Chandran quietly funded Menon House roof repairs in ’98!',
+      sourceEvent: 'Chapter 5 Choice: Revealed the 1998 truth openly',
+    });
+  }
+
+  if ((snapshot.storyChapter ?? 1) >= 3 && headlines.length < 5) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_archive_rumor`,
+      malayalamHeadline: 'വായനശാലയുടെ മുകളിലെ നിലയിലെ പൂട്ടിയ മുറി തുറക്കാൻ ഒരുങ്ങുന്നു.',
+      englishHeadline:
+        'Archive Watch: Rustling papers heard upstairs at Vayanashala Reading Room.',
+      sourceEvent: 'Story Chapter 3+ Investigation active',
+    });
+  }
 
   if (snapshot.damageControlStage === 'investigate_speaker' || snapshot.damageControlStage === 'prove_innocence') {
     headlines.push({

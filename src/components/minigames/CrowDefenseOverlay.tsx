@@ -23,6 +23,7 @@ export function CrowDefenseOverlay() {
     !state.isPhotoModeOpen &&
     !state.isTutorialOpen &&
     !state.isCompletionOpen &&
+    state.activeCinematic === null &&
     !isMultiplayerModalOpen &&
     !isSharedCarromOpen;
 

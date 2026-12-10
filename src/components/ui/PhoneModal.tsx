@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { INVENTORY_CATEGORY_LABELS } from '../../data/items';
+import { QUEST_MAP } from '../../data/missions';
 import { NPCS } from '../../data/npcs';
 import { EAVESDROP_CONVERSATIONS, WORLD_COLLECTIBLES } from '../../data/rumors';
+import {
+  computeFestivalReadiness,
+  getNpcFriendshipTier,
+  NPC_PROFILE_MAP,
+  STORY_LORE_ITEMS,
+  VELLIMALA_STORY_CHAPTERS,
+} from '../../data/story';
 import { KAVALA_TITLES } from '../../data/titles';
 import {
   BUS_STOP_POS,
@@ -102,6 +110,7 @@ export function PhoneModal() {
   const [contactPingReply, setContactPingReply] = useState<string | null>(null);
   const [selectedMapPinId, setSelectedMapPinId] = useState<string>('kavala');
   const [inventoryFilter, setInventoryFilter] = useState<CategoryFilter>('all');
+  const [gossipSubTab, setGossipSubTab] = useState<'rumors' | 'journal'>('journal');
   const [pressedKey, setPressedKey] = useState<string | null>(null);
 
   const isPhoneVisible = state.isPhoneOpen && !state.isPaused && state.activeMiniGame === null;
@@ -123,6 +132,8 @@ export function PhoneModal() {
         gossip: state.gossip,
         morningHeadlines: state.morningHeadlines,
         activeEvents: state.eventManager.activeEvents,
+        storyChapter: state.worldMemory.storyChapter,
+        readingRoomUnlocked: state.worldMemory.readingRoomUnlocked,
       }),
     [
       state.dayNumber,
@@ -138,6 +149,8 @@ export function PhoneModal() {
       state.gossip,
       state.morningHeadlines,
       state.eventManager.activeEvents,
+      state.worldMemory.storyChapter,
+      state.worldMemory.readingRoomUnlocked,
     ],
   );
 
@@ -814,6 +827,48 @@ export function PhoneModal() {
                           <p style={{ fontSize: 11, lineHeight: 1.35, margin: 0 }}>
                             {selectedContact.personality}
                           </p>
+                          {(() => {
+                            const prof = NPC_PROFILE_MAP[selectedContact.id];
+                            const trust = state.npcTrust[selectedContact.id] ?? prof?.initialTrust ?? 20;
+                            const tier = getNpcFriendshipTier(trust);
+                            const linkedQuest = prof?.sideQuestId ? QUEST_MAP[prof.sideQuestId] : null;
+                            const linkedDone = prof?.sideQuestId
+                              ? state.questStates[prof.sideQuestId]?.status === 'completed'
+                              : false;
+                            return (
+                              <div
+                                style={{
+                                  borderTop: `1px solid ${lcdDark}`,
+                                  paddingTop: 4,
+                                  marginTop: 2,
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: 3,
+                                  fontSize: 10,
+                                }}
+                              >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
+                                  <span>Relation: {tier}</span>
+                                  <span>Trust {trust}/100</span>
+                                </div>
+                                <div style={{ height: 5, background: 'rgba(21,34,16,0.16)', borderRadius: 2 }}>
+                                  <div style={{ width: `${trust}%`, height: '100%', background: lcdDark }} />
+                                </div>
+                                {prof && (
+                                  <>
+                                    <div><strong>Role:</strong> {prof.storyRole}</div>
+                                    <div><strong>Memory:</strong> {prof.memoryNote}</div>
+                                    <div><strong>Topic:</strong> {prof.favoriteTopic}</div>
+                                  </>
+                                )}
+                                {linkedQuest && (
+                                  <div>
+                                    <strong>Mission:</strong> {linkedQuest.title} ({linkedDone ? '✓ Done' : 'Active/Open'})
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                           <div style={{ display: 'flex', gap: 5, marginTop: 2 }}>
                             <button
                               type="button"
@@ -874,43 +929,155 @@ export function PhoneModal() {
                                 Math.hypot(p.x - LIVE_PLAYER_POS.x, p.z - LIVE_PLAYER_POS.z),
                               )
                             : null;
-                          return (
-                            <button
-                              key={npc.id}
-                              type="button"
-                              onClick={() => {
-                                setSelectedContactId(npc.id);
-                                setContactPingReply(null);
-                              }}
-                              style={{
-                                background: lcdBgLight,
-                                border: `1.5px solid ${lcdDark}`,
-                                borderRadius: 5,
-                                padding: '5px 7px',
-                                textAlign: 'left',
-                                color: lcdDark,
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                              }}
-                            >
-                              <div>
-                                <div style={{ fontSize: 11.5, fontWeight: 800 }}>{npc.name}</div>
-                                <div style={{ fontSize: 10, color: lcdMid }}>{npc.roleTitle}</div>
-                              </div>
-                              <span style={{ fontSize: 10, fontWeight: 700 }}>
-                                {dist !== null ? `${dist}m` : 'Town'} ▸
-                              </span>
-                            </button>
-                          );
+                            const tier = getNpcFriendshipTier(
+                              state.npcTrust[npc.id] ?? NPC_PROFILE_MAP[npc.id]?.initialTrust ?? 20,
+                            );
+                            return (
+                              <button
+                                key={npc.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedContactId(npc.id);
+                                  setContactPingReply(null);
+                                }}
+                                style={{
+                                  background: lcdBgLight,
+                                  border: `1.5px solid ${lcdDark}`,
+                                  borderRadius: 5,
+                                  padding: '5px 7px',
+                                  textAlign: 'left',
+                                  color: lcdDark,
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                }}
+                              >
+                                <div>
+                                  <div style={{ fontSize: 11.5, fontWeight: 800 }}>{npc.name}</div>
+                                  <div style={{ fontSize: 10, color: lcdMid }}>
+                                    {npc.roleTitle} • {tier}
+                                  </div>
+                                </div>
+                                <span style={{ fontSize: 10, fontWeight: 700 }}>
+                                  {dist !== null ? `${dist}m` : 'Town'} ▸
+                                </span>
+                              </button>
+                            );
                         })
                       )}
                     </div>
                   )}
 
-                  {/* APP 4: GOSSIP UPDATES */}
+                  {/* APP 4: GOSSIP UPDATES & VELLIMALA STORY JOURNAL */}
                   {activeTab === 'gossip' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
+                        <button
+                          type="button"
+                          onClick={() => setGossipSubTab('journal')}
+                          style={{
+                            background: gossipSubTab === 'journal' ? lcdDark : lcdBgLight,
+                            color: gossipSubTab === 'journal' ? lcdBgLight : lcdDark,
+                            border: `1.5px solid ${lcdDark}`,
+                            borderRadius: 4,
+                            padding: '4px 6px',
+                            fontSize: 10,
+                            fontWeight: 800,
+                          }}
+                        >
+                          📖 Story Journal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGossipSubTab('rumors')}
+                          style={{
+                            background: gossipSubTab === 'rumors' ? lcdDark : lcdBgLight,
+                            color: gossipSubTab === 'rumors' ? lcdBgLight : lcdDark,
+                            border: `1.5px solid ${lcdDark}`,
+                            borderRadius: 4,
+                            padding: '4px 6px',
+                            fontSize: 10,
+                            fontWeight: 800,
+                          }}
+                        >
+                          💬 Gossip ({state.gossip}%)
+                        </button>
+                      </div>
+
+                      {gossipSubTab === 'journal' ? (
+                        <>
+                          {(() => {
+                            const readiness = computeFestivalReadiness({
+                              questStates: state.questStates,
+                              discoveredLoreCount: state.worldMemory.discoveredLoreIds.length,
+                              festivalTasksCompleted: state.festivalTasksCompleted,
+                              carromWins: state.carromWins,
+                              footballGoalsScored: state.footballGoalsScored,
+                            });
+                            return (
+                              <div
+                                style={{
+                                  background: lcdBgLight,
+                                  border: `1.5px solid ${lcdDark}`,
+                                  borderRadius: 5,
+                                  padding: 6,
+                                  fontSize: 10,
+                                }}
+                              >
+                                <div style={{ fontWeight: 800 }}>
+                                  Ch {state.worldMemory.storyChapter}/6 • Festival Prep: {readiness}%
+                                </div>
+                                {VELLIMALA_STORY_CHAPTERS.filter(
+                                  (c) => c.id === state.worldMemory.storyChapter,
+                                ).map((c) => (
+                                  <div key={c.id} style={{ marginTop: 2 }}>
+                                    <strong>{c.title}:</strong> {c.objectiveSummary}
+                                  </div>
+                                ))}
+                              </div>
+                            );
+                          })()}
+
+                          <div style={{ fontSize: 10.5, fontWeight: 800 }}>
+                            Archive Records ({state.worldMemory.discoveredLoreIds.length}/
+                            {STORY_LORE_ITEMS.length}):
+                          </div>
+                          {STORY_LORE_ITEMS.map((lore) => {
+                            const found = state.worldMemory.discoveredLoreIds.includes(lore.id);
+                            return (
+                              <div
+                                key={lore.id}
+                                style={{
+                                  background: lcdBgLight,
+                                  border: `1px solid ${lcdDark}`,
+                                  borderRadius: 5,
+                                  padding: '4px 6px',
+                                  fontSize: 9.8,
+                                }}
+                              >
+                                <div style={{ fontWeight: 800 }}>
+                                  {found ? `✓ ${lore.title}` : `🔒 Ch ${lore.chapterHint} Mystery Clue`}
+                                </div>
+                                <div>
+                                  {found
+                                    ? lore.fullText
+                                    : 'Explore Vayanashala, Tharavadu lane, Canal or Utsava pillars.'}
+                                </div>
+                              </div>
+                            );
+                          })}
+
+                          <div style={{ fontSize: 10.5, fontWeight: 800 }}>
+                            Town Memories ({state.worldMemory.memoriesRecorded.length}):
+                          </div>
+                          {state.worldMemory.memoriesRecorded.slice(0, 5).map((mem, idx) => (
+                            <div key={idx} style={{ fontSize: 9.8, padding: '2px 4px', borderLeft: `2px solid ${lcdDark}` }}>
+                              • {mem}
+                            </div>
+                          ))}
+                        </>
+                      ) : (
+                        <>
                       <div
                         style={{
                           background: lcdBgLight,
@@ -998,6 +1165,8 @@ export function PhoneModal() {
                             <div style={{ fontSize: 10 }}>{c.clueDetail}</div>
                           </div>
                         ))
+                      )}
+                        </>
                       )}
                     </div>
                   )}

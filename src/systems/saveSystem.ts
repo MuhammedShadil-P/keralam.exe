@@ -13,11 +13,15 @@ import type {
   SavedGameDataV2,
   SavedPhoto,
   SavePlayerTransform,
+  StoryChapterNumber,
+  StoryLoreId,
   TimeOfDay,
   Vec3Tuple,
   WalletTransaction,
   WeatherMode,
+  WorldMemoryState,
 } from '../types/game';
+import { createInitialNpcTrustMap, createInitialWorldMemory } from '../data/story';
 
 export const SAVE_STORAGE_KEY = 'keralam_exe_save';
 export const SETTINGS_STORAGE_KEY = 'keralam_exe_settings';
@@ -253,6 +257,68 @@ function sanitizePhotoFilter(val: unknown): PhotoFilter {
   return 'classic';
 }
 
+const VALID_LORE_IDS = new Set<string>([
+  'lore_studio_photo_1988',
+  'lore_vayanashala_letter',
+  'lore_newspaper_1998',
+  'lore_archive_ledger',
+]);
+
+function sanitizeWorldMemory(raw: unknown): WorldMemoryState {
+  const base = createInitialWorldMemory();
+  if (!isRecord(raw)) return base;
+  const rawChap = Math.round(finiteNum(raw.storyChapter, 1));
+  const storyChapter = (rawChap >= 1 && rawChap <= 6 ? rawChap : 1) as StoryChapterNumber;
+  const completedChapters = Array.isArray(raw.completedChapters)
+    ? raw.completedChapters
+        .filter((c): c is number => typeof c === 'number' && c >= 1 && c <= 6)
+        .map((c) => Math.round(c) as StoryChapterNumber)
+    : [];
+  const discoveredLoreIds = asStringArray(raw.discoveredLoreIds).filter((id): id is StoryLoreId =>
+    VALID_LORE_IDS.has(id),
+  );
+  const memoriesRecorded = asStringArray(raw.memoriesRecorded).slice(0, 24);
+  const disputeResolution =
+    raw.disputeResolution === 'mediate_peace' || raw.disputeResolution === 'expose_publicly'
+      ? raw.disputeResolution
+      : null;
+  const vayanashalaPurpose =
+    raw.vayanashalaPurpose === 'heritage_library' ||
+    raw.vayanashalaPurpose === 'youth_cultural_hub' ||
+    raw.vayanashalaPurpose === 'quiet_archive'
+      ? raw.vayanashalaPurpose
+      : null;
+  const endingUnlocked =
+    raw.endingUnlocked === 'heritage_library' ||
+    raw.endingUnlocked === 'youth_cultural_hub' ||
+    raw.endingUnlocked === 'quiet_archive'
+      ? raw.endingUnlocked
+      : null;
+
+  return {
+    storyChapter,
+    completedChapters,
+    discoveredLoreIds,
+    memoriesRecorded: memoriesRecorded.length > 0 ? memoriesRecorded : base.memoriesRecorded,
+    disputeResolution,
+    vayanashalaPurpose,
+    endingUnlocked,
+    readingRoomUnlocked: Boolean(raw.readingRoomUnlocked),
+    hasBicycle: Boolean(raw.hasBicycle),
+  };
+}
+
+function sanitizeNpcTrust(raw: unknown): Readonly<Record<string, number>> {
+  const base: Record<string, number> = { ...createInitialNpcTrustMap() };
+  if (!isRecord(raw)) return base;
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === 'number' && Number.isFinite(v)) {
+      base[k] = clamp(Math.round(v), 0, 100);
+    }
+  }
+  return base;
+}
+
 function sanitizePhotos(raw: unknown): readonly SavedPhoto[] {
   if (!Array.isArray(raw)) return [];
   const photos: SavedPhoto[] = [];
@@ -351,6 +417,8 @@ export function parseAndMigrateSave(rawJson: string | null): ParseSaveResult {
       photos: [],
       tutorialSeen: false,
       completionSeen: false,
+      worldMemory: createInitialWorldMemory(),
+      npcTrust: createInitialNpcTrustMap(),
     };
     return { status: 'ok', data: migrated, migratedFromV1: true };
   }
@@ -397,6 +465,8 @@ export function parseAndMigrateSave(rawJson: string | null): ParseSaveResult {
     photos: sanitizePhotos(parsed.photos),
     tutorialSeen: typeof parsed.tutorialSeen === 'boolean' ? parsed.tutorialSeen : false,
     completionSeen: typeof parsed.completionSeen === 'boolean' ? parsed.completionSeen : false,
+    worldMemory: sanitizeWorldMemory(parsed.worldMemory),
+    npcTrust: sanitizeNpcTrust(parsed.npcTrust),
   };
 
   return { status: 'ok', data: v2Data, migratedFromV1: false };

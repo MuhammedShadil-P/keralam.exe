@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { EAVESDROP_CONVERSATIONS } from '../../data/rumors';
+import { CHAPTER_MAP } from '../../data/story';
 import { useGameStore } from '../../state/gameStore';
 
 export function BlackboardModal() {
@@ -158,6 +159,40 @@ export function BlackboardModal() {
               ))}
             </div>
           )}
+        </div>
+
+        {/* Vellimala Story & World Memory Chronicle */}
+        <div
+          style={{
+            marginTop: 14,
+            background: 'rgba(255,255,255,0.04)',
+            border: '1px solid rgba(245, 185, 66, 0.28)',
+            borderRadius: 10,
+            padding: 14,
+          }}
+        >
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>
+            📖 {CHAPTER_MAP[state.worldMemory.storyChapter].title} • Recorded Town Memories
+          </div>
+          <div style={{ fontSize: 12.5, color: '#c4d2c7', marginBottom: 8 }}>
+            {CHAPTER_MAP[state.worldMemory.storyChapter].objectiveSummary}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            {state.worldMemory.memoriesRecorded.slice(0, 4).map((mem, idx) => (
+              <div
+                key={idx}
+                style={{
+                  fontSize: 12,
+                  color: '#e6f4ea',
+                  background: 'rgba(16, 28, 22, 0.65)',
+                  padding: '5px 8px',
+                  borderRadius: 6,
+                }}
+              >
+                • {mem}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

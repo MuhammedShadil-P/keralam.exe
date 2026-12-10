@@ -4,6 +4,7 @@ import type {
   MissionStage,
   PhoneMessage,
   RumorHeadline,
+  StoryChapterNumber,
   TimeOfDay,
   WeatherMode,
 } from '../types/game';
@@ -22,6 +23,8 @@ export interface PhoneMessageSourceState {
   readonly gossip: number;
   readonly morningHeadlines: readonly RumorHeadline[];
   readonly activeEvents: Partial<Record<EnvironmentalEventId, number>>;
+  readonly storyChapter?: StoryChapterNumber;
+  readonly readingRoomUnlocked?: boolean;
 }
 
 /**
@@ -209,6 +212,52 @@ export function derivePhoneMessages(src: PhoneMessageSourceState): readonly Phon
       subject: 'Slippery Laterite Moss Alert',
       body: 'Heavy monsoon downpour! Go easy with your madakki-kuthal sprints over mossy laterite patches if you are holding parcels!',
       hint: 'Slow down near mossy patches or switch weather with [R].',
+      timeLabel: stamp,
+    });
+  }
+
+  if ((src.storyChapter ?? 1) === 2) {
+    messages.push({
+      id: 'msg_ch2_photo',
+      senderName: 'Kunjuettan',
+      senderRole: 'Your Uncle • Vellimala',
+      categoryLabel: 'MISSION',
+      subject: 'Ch 2: Check Tharavadu Lane!',
+      body: 'Look along Kuttan Tharavadu lane for our 1988 Onam committee photo, and test that vintage cycle [B] whenever you want speed!',
+      hint: 'Find the glowing 1988 Studio Photo near Kuttan Tharavadu South yard.',
+      timeLabel: stamp,
+    });
+  } else if ((src.storyChapter ?? 1) === 3) {
+    messages.push({
+      id: 'msg_ch3_archive',
+      senderName: 'Meera',
+      senderRole: 'College Student',
+      categoryLabel: 'MISSION',
+      subject: 'Ch 3: Vayanashala Archive Open',
+      body: 'Wait—you unlocked the upstairs Vayanashala Archive [E]! Search Vayanashala, Canal Bridge, and Utsava pillars for old 1998 letters before talking to Unniyettan.',
+      hint: 'Recover the ’98 Letter & Clipping, inspect Archive [E], and speak with Unniyettan.',
+      timeLabel: stamp,
+    });
+  } else if ((src.storyChapter ?? 1) === 5) {
+    messages.push({
+      id: 'msg_ch5_truth',
+      senderName: 'Saraswathi Teacher',
+      senderRole: 'Menon House Neighbour',
+      categoryLabel: 'MISSION',
+      subject: 'Ch 5: Speak with Chandrettan',
+      body: 'Monu, whatever Chandran and Kunjuettan hid in 1998—talk to Chandrettan gently at the Tea Shop now. Vellimala deserves peace.',
+      hint: 'Speak with Chandrettan [E] at Chandran’s Tea Shop.',
+      timeLabel: stamp,
+    });
+  } else if ((src.storyChapter ?? 1) === 6) {
+    messages.push({
+      id: 'msg_ch6_finale',
+      senderName: 'Kunjuettan',
+      senderRole: 'Your Uncle • Vellimala',
+      categoryLabel: 'MISSION',
+      subject: 'Ch 6: The Last Local Choice',
+      body: 'Utsava Festival lamps are lit! Meet me at Kavala [E] to decide Vayanashala’s new chapter for Vellimala.',
+      hint: 'Talk to Kunjuettan [E] to trigger the Chapter 6 Ending!',
       timeLabel: stamp,
     });
   }

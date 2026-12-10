@@ -20,6 +20,9 @@ export function DialogueModal() {
         isPowerCutActive: (state.eventManager.activeEvents.power_cut ?? 0) > 0,
         talkCount: state.activeNpcId ? (state.npcTalkCounts[state.activeNpcId] ?? 0) : 0,
         lastEntryId: state.activeNpcId ? state.lastNpcEntryIds[state.activeNpcId] : undefined,
+        storyChapter: state.worldMemory.storyChapter,
+        discoveredLoreIds: state.worldMemory.discoveredLoreIds,
+        npcTrust: state.activeNpcId ? (state.npcTrust[state.activeNpcId] ?? 20) : 20,
       })
     : [];
 

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { FIRST_MISSION, QUEST_CATEGORY_LABELS, QUEST_MAP } from '../../data/missions';
+import { CHAPTER_MAP, computeFestivalReadiness } from '../../data/story';
 import { KAVALA_TITLE_MAP } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
 import { useMultiplayer } from '../../state/multiplayerStore';
@@ -29,6 +30,7 @@ export function HudOverlay() {
     openMissionsModal,
     openPhotoMode,
     openTutorial,
+    toggleBicycle,
     dismissComedyCall,
     togglePaused,
     toggleTimeOfDay,
@@ -108,13 +110,15 @@ export function HudOverlay() {
     state.activeShopId === null &&
     !state.isPhotoModeOpen &&
     !state.isTutorialOpen &&
-    !state.isCompletionOpen;
+    !state.isCompletionOpen &&
+    state.activeCinematic === null;
 
   if (
     state.isMainMenuOpen ||
     state.isPhotoModeOpen ||
     state.isTutorialOpen ||
-    state.isCompletionOpen
+    state.isCompletionOpen ||
+    state.activeCinematic !== null
   ) {
     return null;
   }
@@ -145,7 +149,17 @@ export function HudOverlay() {
     gossip: state.gossip,
     morningHeadlines: state.morningHeadlines,
     activeEvents: state.eventManager.activeEvents,
+    storyChapter: state.worldMemory.storyChapter,
+    readingRoomUnlocked: state.worldMemory.readingRoomUnlocked,
   }).length;
+  const activeChapterDef = CHAPTER_MAP[state.worldMemory.storyChapter];
+  const festivalReadiness = computeFestivalReadiness({
+    questStates: state.questStates,
+    discoveredLoreCount: state.worldMemory.discoveredLoreIds.length,
+    festivalTasksCompleted: state.festivalTasksCompleted,
+    carromWins: state.carromWins,
+    footballGoalsScored: state.footballGoalsScored,
+  });
 
   return (
     <div
@@ -187,11 +201,14 @@ export function HudOverlay() {
                 borderRadius: 4,
               }}
             >
-              KERALAM.EXE
+              VELLIMALA • CH {activeChapterDef.id}
             </span>
             <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--accent-gold)' }}>
               {activeMissionTitle}
             </span>
+          </div>
+          <div style={{ fontSize: 11, color: '#86efac', fontWeight: 600, marginBottom: 4 }}>
+            {activeChapterDef.title} · Archive {state.worldMemory.discoveredLoreIds.length}/4 · Utsava {festivalReadiness}%
           </div>
 
           <p style={{ fontSize: 14, lineHeight: 1.4, color: 'var(--text-main)' }}>
@@ -581,6 +598,23 @@ export function HudOverlay() {
             >
               ❓
             </button>
+            {state.worldMemory.hasBicycle && (
+              <button
+                type="button"
+                onClick={toggleBicycle}
+                style={{
+                  background: state.isRidingBicycle ? 'rgba(45, 138, 78, 0.85)' : 'var(--panel-bg)',
+                  border: '1px solid rgba(134, 239, 172, 0.5)',
+                  color: '#ecfdf5',
+                  borderRadius: 8,
+                  padding: '6px 9px',
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                {state.isRidingBicycle ? '🚲 Riding [B]' : '🚲 Cycle [B]'}
+              </button>
+            )}
             <button
               type="button"
               onClick={toggleTimeOfDay}

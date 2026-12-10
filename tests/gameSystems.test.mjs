@@ -16,6 +16,8 @@ try {
   const saveMod = await vite.ssrLoadModule('/src/systems/saveSystem.ts');
   const carromMod = await vite.ssrLoadModule('/src/systems/carromPhysics.ts');
   const collisionMod = await vite.ssrLoadModule('/src/systems/collision.ts');
+  const storyMod = await vite.ssrLoadModule('/src/data/story.ts');
+  const dialogueMod = await vite.ssrLoadModule('/src/systems/dialogueEngine.ts');
 
   test('Reputation bounds clamp strictly to 0..100 and trigger valid events', () => {
     assert.equal(repMod.clampReputationStat(-50, 0, 100), 0);
@@ -111,6 +113,64 @@ try {
     const boxes = [{ id: 'shop', minX: 5, maxX: 12, minZ: -12, maxZ: -7 }];
     const resolved = collisionMod.resolvePlayerMovement(8, -7.05, 0.35, boxes, [], 55);
     assert.ok(resolved.z >= -6.66);
+  });
+
+  test('Six-chapter story data, relationship tiers, festival readiness & lore conditions evaluate accurately', () => {
+    assert.equal(storyMod.VELLIMALA_STORY_CHAPTERS.length, 6);
+    assert.equal(storyMod.STORY_LORE_ITEMS.length, 4);
+    assert.equal(storyMod.NPC_PROFILES.length, 10);
+    assert.equal(storyMod.getNpcFriendshipTier(10), 'Stranger');
+    assert.equal(storyMod.getNpcFriendshipTier(45), 'Acquaintance');
+    assert.equal(storyMod.getNpcFriendshipTier(65), 'Friend');
+    assert.equal(storyMod.getNpcFriendshipTier(85), 'Confidant');
+
+    const readiness = storyMod.computeFestivalReadiness({
+      questStates: { parambu_messi_final: { status: 'completed' }, festival_mic_disaster: { status: 'completed' } },
+      discoveredLoreCount: 2,
+      festivalTasksCompleted: 1,
+      carromWins: 1,
+      footballGoalsScored: 1,
+    });
+    assert.ok(readiness >= 50);
+
+    const ctx = {
+      missionStage: 'completed',
+      damageControlStage: 'inactive',
+      weather: 'clear',
+      timeOfDay: 'day',
+      reputation: 20,
+      fame: 10,
+      gossip: 0,
+      isPlayerWet: false,
+      isPowerCutActive: false,
+      talkCount: 0,
+      storyChapter: 2,
+      discoveredLoreIds: ['lore_studio_photo_1988'],
+      npcTrust: 55,
+    };
+    assert.equal(
+      dialogueMod.matchesCondition({ minChapter: 2, maxChapter: 2, requiresLoreIds: ['lore_studio_photo_1988'], minNpcTrust: 50 }, ctx),
+      true,
+    );
+    assert.equal(
+      dialogueMod.matchesCondition({ requiresLoreIds: ['lore_vayanashala_letter'] }, ctx),
+      false,
+    );
+
+    const saved = saveMod.parseAndMigrateSave(
+      JSON.stringify({
+        version: 2,
+        wallet: { currentMoney: 120 },
+        reputation: 40,
+        worldMemory: { storyChapter: 5, completedChapters: [1, 2, 3, 4], disputeResolution: 'mediate_peace', hasBicycle: true },
+        npcTrust: { kunjuettan: 80 },
+      }),
+    );
+    assert.equal(saved.status, 'ok');
+    assert.equal(saved.data.worldMemory.storyChapter, 5);
+    assert.equal(saved.data.worldMemory.disputeResolution, 'mediate_peace');
+    assert.equal(saved.data.worldMemory.hasBicycle, true);
+    assert.equal(saved.data.npcTrust.kunjuettan, 80);
   });
 } finally {
   await vite.close();

@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HOME_DECOR_PORCH_POS } from '../../data/homeDecor';
 import { WORLD_COLLECTIBLES } from '../../data/rumors';
+import { STORY_LORE_ITEMS, VAYANASHALA_ARCHIVE_POS, VILLAGE_BICYCLE_PARK_POS } from '../../data/story';
 import {
   COMEDY_CHAIR_POS,
   DELIVERY_DOOR_POS,
@@ -30,6 +31,48 @@ function ParcelBoxMesh() {
         <meshStandardMaterial color="#e7d6a6" roughness={0.7} />
       </mesh>
     </>
+  );
+}
+
+export function VillageBicycleMesh() {
+  return (
+    <group>
+      {/* Front & Rear spoked tires */}
+      {[-0.56, 0.56].map((wz, idx) => (
+        <mesh key={idx} position={[0, 0.34, wz]} rotation={[0, Math.PI / 2, 0]} castShadow>
+          <torusGeometry args={[0.31, 0.04, 8, 18]} />
+          <meshStandardMaterial color="#1d1e22" roughness={0.85} />
+        </mesh>
+      ))}
+      {/* Classic black steel diamond frame + gold trim */}
+      <mesh position={[0, 0.56, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <cylinderGeometry args={[0.025, 0.025, 0.96, 8]} />
+        <meshStandardMaterial color="#1f2937" metalness={0.55} roughness={0.35} />
+      </mesh>
+      <mesh position={[0, 0.62, 0.36]} rotation={[-0.25, 0, 0]} castShadow>
+        <cylinderGeometry args={[0.024, 0.024, 0.62, 8]} />
+        <meshStandardMaterial color="#1f2937" metalness={0.55} roughness={0.35} />
+      </mesh>
+      {/* Chrome handlebar & brass bell */}
+      <mesh position={[0, 0.9, 0.42]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.02, 0.02, 0.54, 8]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.82} roughness={0.22} />
+      </mesh>
+      <mesh position={[0.16, 0.94, 0.42]}>
+        <sphereGeometry args={[0.04, 8, 8]} />
+        <meshStandardMaterial color="#eab308" metalness={0.85} roughness={0.2} />
+      </mesh>
+      {/* Brown leather saddle */}
+      <mesh position={[0, 0.8, -0.2]} castShadow>
+        <boxGeometry args={[0.18, 0.07, 0.26]} />
+        <meshStandardMaterial color="#6b3e21" roughness={0.75} />
+      </mesh>
+      {/* Front wicker carrier basket */}
+      <mesh position={[0, 0.72, 0.56]} castShadow>
+        <boxGeometry args={[0.3, 0.22, 0.24]} />
+        <meshStandardMaterial color="#b07c45" roughness={0.9} />
+      </mesh>
+    </group>
   );
 }
 
@@ -403,6 +446,72 @@ export function InteractableMarkers() {
           side={THREE.DoubleSide}
         />
       </mesh>
+
+      {/* Vayanashala Archive Door Beacon */}
+      <mesh
+        position={[VAYANASHALA_ARCHIVE_POS[0], 0.045, VAYANASHALA_ARCHIVE_POS[2]]}
+        rotation={[-Math.PI / 2, 0, 0]}
+      >
+        <ringGeometry args={[0.7, 0.95, 24]} />
+        <meshStandardMaterial
+          color={state.worldMemory.readingRoomUnlocked || state.worldMemory.storyChapter >= 3 ? '#7ee8a6' : '#f59e0b'}
+          emissive={state.worldMemory.readingRoomUnlocked || state.worldMemory.storyChapter >= 3 ? '#38c76c' : '#d97706'}
+          emissiveIntensity={0.85}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+
+      {/* Parked Vellimala Village Cycle at Kuttan Tharavadu when unlocked & not mounted */}
+      {state.worldMemory.hasBicycle && !state.isRidingBicycle && (
+        <group position={[VILLAGE_BICYCLE_PARK_POS[0], 0, VILLAGE_BICYCLE_PARK_POS[2]]} rotation={[0, 0.45, 0]}>
+          <VillageBicycleMesh />
+        </group>
+      )}
+
+      {/* Discoverable Story Lore Items (1988 Photo, '98 Letter, Clipping, Archive Ledger) */}
+      {STORY_LORE_ITEMS.map((lore) => {
+        if (state.worldMemory.discoveredLoreIds.includes(lore.id)) return null;
+        const yGround = getGroundHeight(lore.position[0], lore.position[2]);
+        const isHighlighted = state.worldMemory.storyChapter >= lore.chapterHint;
+        return (
+          <group key={lore.id} position={[lore.position[0], yGround + 0.32, lore.position[2]]}>
+            <mesh rotation={[0.2, 0.45, 0]} castShadow>
+              <boxGeometry
+                args={
+                  lore.category === 'ledger'
+                    ? [0.38, 0.1, 0.48]
+                    : lore.category === 'photograph'
+                      ? [0.36, 0.28, 0.05]
+                      : [0.34, 0.04, 0.26]
+                }
+              />
+              <meshStandardMaterial
+                color={
+                  lore.category === 'photograph'
+                    ? '#d9c49e'
+                    : lore.category === 'letter'
+                      ? '#f2ead3'
+                      : lore.category === 'clipping'
+                        ? '#cbd5e1'
+                        : '#78350f'
+                }
+                emissive="#f59e0b"
+                emissiveIntensity={isHighlighted ? 0.65 : 0.25}
+                roughness={0.65}
+              />
+            </mesh>
+            <mesh position={[0, -0.26, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[0.42, 0.56, 20]} />
+              <meshStandardMaterial
+                color="#fbbf24"
+                emissive="#f59e0b"
+                emissiveIntensity={isHighlighted ? 1.0 : 0.4}
+                side={THREE.DoubleSide}
+              />
+            </mesh>
+          </group>
+        );
+      })}
 
       {/* Delivery Doorstep Mat & Beacon at Menon House */}
       <group position={[DELIVERY_DOOR_POS[0], 0.03, DELIVERY_DOOR_POS[2]]}>

@@ -50,6 +50,24 @@ export const NPCS: readonly NpcDefinition[] = [
         condition: { missionStages: ['deliver_parcel'] },
       },
       {
+        id: 'kunj_story_ch6',
+        entryNodeId: 'story_ch6_finale_1',
+        priority: 94,
+        condition: { minChapter: 6, maxChapter: 6 },
+      },
+      {
+        id: 'kunj_story_ch2_photo',
+        entryNodeId: 'story_ch2_photo_1',
+        priority: 92,
+        condition: { minChapter: 2, maxChapter: 2, requiresLoreIds: ['lore_studio_photo_1988'] },
+      },
+      {
+        id: 'kunj_story_ch1_wrap',
+        entryNodeId: 'story_ch1_wrap_1',
+        priority: 91,
+        condition: { missionStages: ['completed'], minChapter: 1, maxChapter: 1 },
+      },
+      {
         id: 'kunj_damage_prove',
         entryNodeId: 'damage_control_prove_1',
         priority: 95,
@@ -127,6 +145,12 @@ export const NPCS: readonly NpcDefinition[] = [
     eveningSpot: [11.6, 0, -6.2],
     nightSpot: [11.6, 0, -6.2],
     conversations: [
+      {
+        id: 'chandran_story_ch5',
+        entryNodeId: 'story_ch5_truth_1',
+        priority: 92,
+        condition: { minChapter: 5, maxChapter: 5 },
+      },
       {
         id: 'chandran_powercut',
         entryNodeId: 'powercut_reaction_chandran_1',
@@ -328,6 +352,16 @@ export const NPCS: readonly NpcDefinition[] = [
     eveningSpot: [-14.5, 0, -28.8],
     nightSpot: [8.4, 0, -5.5],
     conversations: [
+      {
+        id: 'unni_story_ch3',
+        entryNodeId: 'story_ch3_unni_1',
+        priority: 92,
+        condition: {
+          minChapter: 3,
+          maxChapter: 3,
+          requiresLoreIds: ['lore_vayanashala_letter', 'lore_newspaper_1998'],
+        },
+      },
       {
         id: 'unni_rep_high',
         entryNodeId: 'unni_rep_high_1',
@@ -600,6 +634,12 @@ export const NPCS: readonly NpcDefinition[] = [
     eveningSpot: [18.0, 0, -36.5],
     nightSpot: [18.0, 0, -36.5],
     conversations: [
+      {
+        id: 'appu_story_ch4',
+        entryNodeId: 'story_ch4_ready_1',
+        priority: 92,
+        condition: { minChapter: 4, maxChapter: 4 },
+      },
       {
         id: 'appu_powercut',
         entryNodeId: 'powercut_reaction_appu_1',

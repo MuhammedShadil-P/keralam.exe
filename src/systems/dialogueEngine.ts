@@ -6,6 +6,8 @@ import type {
   DialogueNode,
   MissionStage,
   NpcDefinition,
+  StoryChapterNumber,
+  StoryLoreId,
   TimeOfDay,
   WeatherMode,
 } from '../types/game';
@@ -22,6 +24,9 @@ export interface DialogueContext {
   readonly isPowerCutActive: boolean;
   readonly talkCount: number;
   readonly lastEntryId?: string;
+  readonly storyChapter?: StoryChapterNumber;
+  readonly discoveredLoreIds?: readonly StoryLoreId[];
+  readonly npcTrust?: number;
 }
 
 export function matchesCondition(
@@ -60,6 +65,21 @@ export function matchesCondition(
     return false;
   }
   if (condition.requiresPowerCut && !ctx.isPowerCutActive) {
+    return false;
+  }
+  if (condition.minChapter !== undefined && (ctx.storyChapter ?? 1) < condition.minChapter) {
+    return false;
+  }
+  if (condition.maxChapter !== undefined && (ctx.storyChapter ?? 1) > condition.maxChapter) {
+    return false;
+  }
+  if (condition.requiresLoreIds && condition.requiresLoreIds.length > 0) {
+    const owned = ctx.discoveredLoreIds ?? [];
+    if (!condition.requiresLoreIds.every((id) => owned.includes(id))) {
+      return false;
+    }
+  }
+  if (condition.minNpcTrust !== undefined && (ctx.npcTrust ?? 0) < condition.minNpcTrust) {
     return false;
   }
   return true;

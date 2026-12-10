@@ -74,6 +74,77 @@ export interface HomeDecorItemDef {
   readonly accentColor: string;
 }
 
+export type StoryChapterNumber = 1 | 2 | 3 | 4 | 5 | 6;
+
+export interface StoryChapterDef {
+  readonly id: StoryChapterNumber;
+  readonly title: string;
+  readonly malayalamTitle: string;
+  readonly subtitle: string;
+  readonly objectiveSummary: string;
+  readonly keyLocation: string;
+}
+
+export type NpcFriendshipTier = 'Stranger' | 'Acquaintance' | 'Friend' | 'Confidant';
+
+export interface NpcRelationshipProfile {
+  readonly npcId: string;
+  readonly storyRole: string;
+  readonly favoriteTopic: string;
+  readonly memoryNote: string;
+  readonly sideQuestId?: string;
+  readonly initialTrust: number;
+}
+
+export type StoryLoreId =
+  | 'lore_studio_photo_1988'
+  | 'lore_vayanashala_letter'
+  | 'lore_newspaper_1998'
+  | 'lore_archive_ledger';
+
+export interface StoryLoreItem {
+  readonly id: StoryLoreId;
+  readonly title: string;
+  readonly malayalamTitle: string;
+  readonly category: 'photograph' | 'letter' | 'clipping' | 'ledger';
+  readonly chapterHint: StoryChapterNumber;
+  readonly position: Vec3Tuple;
+  readonly summary: string;
+  readonly fullText: string;
+}
+
+export type DisputeResolutionChoice = 'mediate_peace' | 'expose_publicly';
+export type VayanashalaPurposeChoice = 'heritage_library' | 'youth_cultural_hub' | 'quiet_archive';
+
+export interface WorldMemoryState {
+  readonly storyChapter: StoryChapterNumber;
+  readonly completedChapters: readonly StoryChapterNumber[];
+  readonly discoveredLoreIds: readonly StoryLoreId[];
+  readonly memoriesRecorded: readonly string[];
+  readonly disputeResolution: DisputeResolutionChoice | null;
+  readonly vayanashalaPurpose: VayanashalaPurposeChoice | null;
+  readonly endingUnlocked: VayanashalaPurposeChoice | null;
+  readonly readingRoomUnlocked: boolean;
+  readonly hasBicycle: boolean;
+}
+
+export interface CinematicSlide {
+  readonly id: string;
+  readonly title: string;
+  readonly malayalamLine: string;
+  readonly englishLine: string;
+  readonly speakerLabel?: string;
+  readonly cameraPos: Vec3Tuple;
+  readonly cameraLookAt: Vec3Tuple;
+}
+
+export interface CinematicSequence {
+  readonly id: string;
+  readonly heading: string;
+  readonly chapterTag: string;
+  readonly slides: readonly CinematicSlide[];
+}
+
 export type CosmeticSlot = 'mundu' | 'shirt' | 'thorthu' | 'shades';
 
 export interface EquippedCosmetics {
@@ -248,6 +319,8 @@ export interface SavedGameDataV2 {
   readonly photos?: readonly SavedPhoto[];
   readonly tutorialSeen?: boolean;
   readonly completionSeen?: boolean;
+  readonly worldMemory?: WorldMemoryState;
+  readonly npcTrust?: Readonly<Record<string, number>>;
 }
 
 export interface MissionDefinition {
@@ -262,7 +335,17 @@ export interface MissionDefinition {
 export type DialogueAction =
   | 'accept_parcel_mission'
   | 'complete_delivery'
-  | 'complete_damage_control';
+  | 'complete_damage_control'
+  | 'advance_chapter_2'
+  | 'advance_chapter_3'
+  | 'advance_chapter_4'
+  | 'advance_chapter_5'
+  | 'resolve_dispute_mediate'
+  | 'resolve_dispute_expose'
+  | 'choose_purpose_library'
+  | 'choose_purpose_youth_hub'
+  | 'choose_purpose_archive'
+  | 'gift_bicycle_kunjuettan';
 
 export interface DialogueCondition {
   readonly missionStages?: readonly MissionStage[];
@@ -275,6 +358,10 @@ export interface DialogueCondition {
   readonly minGossip?: number;
   readonly requiresWetPlayer?: boolean;
   readonly requiresPowerCut?: boolean;
+  readonly minChapter?: StoryChapterNumber;
+  readonly maxChapter?: StoryChapterNumber;
+  readonly requiresLoreIds?: readonly StoryLoreId[];
+  readonly minNpcTrust?: number;
 }
 
 export interface DialogueChoice {
@@ -376,6 +463,9 @@ export type InteractableKind =
   | 'stray_dog'
   | 'bus_stop_board'
   | 'home_decor'
+  | 'story_lore'
+  | 'vayanashala_archive'
+  | 'village_bicycle'
   | 'coop_parcel'
   | 'coop_delivery';
 
@@ -387,6 +477,7 @@ export interface InteractableInfo {
   readonly radius: number;
   readonly npcId?: string;
   readonly collectibleId?: string;
+  readonly loreId?: StoryLoreId;
   readonly shopId?: ShopId;
   readonly inspectionMessage?: string;
 }
