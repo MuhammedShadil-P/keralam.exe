@@ -53,6 +53,14 @@ export function generateMorningHeadlines(snapshot: RumorSnapshot): readonly Rumo
         'VELLIMALA HERALD: Quiet reconciliation at Kavala restores the old Reading Archive.',
       sourceEvent: 'Chapter 6 Ending: Keeper of Quiet Monsoons',
     });
+  } else if (snapshot.vayanashalaPurpose === 'village_tea_cooperative') {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_vayanashala_coop`,
+      malayalamHeadline: 'വായനശാലയും ചന്ദ്രേട്ടന്റെ ചായക്കടയും ഒന്നിച്ച് ഗ്രാമീണ സഹകരണ കേന്ദ്രമായി!',
+      englishHeadline:
+        'VELLIMALA HERALD: Community Chaya Co-op & People’s Hall transforms Kavala trade!',
+      sourceEvent: 'Chapter 6 Ending: Chaya Kada & People’s Co-op',
+    });
   }
 
   if (snapshot.disputeResolution === 'mediate_peace') {
@@ -70,6 +78,26 @@ export function generateMorningHeadlines(snapshot: RumorSnapshot): readonly Rumo
       englishHeadline:
         'Public Honour: Vellimala learns Chandran quietly funded Menon House roof repairs in ’98!',
       sourceEvent: 'Chapter 5 Choice: Revealed the 1998 truth openly',
+    });
+  }
+
+  if ((snapshot.storyChapter ?? 1) === 2 && headlines.length < 5) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_ch2_return_gossip`,
+      malayalamHeadline: 'വർഷങ്ങൾക്ക് ശേഷം തിരിച്ചു വന്ന മാധവന്റെ മകനെക്കുറിച്ച് കവലയിൽ അടക്കംപറച്ചിൽ!',
+      englishHeadline:
+        'Bazaar Whispers: Villagers debate why Kuttan Tharavadu’s son returned after 4 silent years.',
+      sourceEvent: 'Chapter 2 Village Gossip wave',
+    });
+  }
+
+  if ((snapshot.storyChapter ?? 1) === 4 && headlines.length < 5) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_ch4_utsava_crisis`,
+      malayalamHeadline: 'പെരുമഴയും കറന്റ് കട്ടും ഉത്സവ പന്തലിനെ ബാധിച്ചു—നാട് സഹായത്തിനായി കാക്കുന്നു!',
+      englishHeadline:
+        'URGENT BULLETIN: Monsoon rain & power cut hit Utsava preparations—villagers need support!',
+      sourceEvent: 'Chapter 4 Utsava Crisis active',
     });
   }
 

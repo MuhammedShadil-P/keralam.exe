@@ -194,9 +194,23 @@ try {
       discoveredClueIds: [],
       collectedItemIds: [],
       witnessCount: 2,
+      storyChapter: 2,
+      vayanashalaPurpose: 'village_tea_cooperative',
     });
     assert.ok(revivedHeadlines.some((h) => h.id.includes('tea_revived')));
     assert.ok(revivedHeadlines.some((h) => h.id.includes('conflicting_memories')));
+    assert.ok(revivedHeadlines.some((h) => h.id.includes('ch2_return_gossip')));
+    assert.ok(revivedHeadlines.some((h) => h.id.includes('vayanashala_coop')));
+
+    const ch2Cinema = storyMod.buildChapterCinematic(2);
+    assert.equal(ch2Cinema.slides.length, 2);
+    const coopEnd = storyMod.buildEndingCinematic('village_tea_cooperative', 80, 'mediate_peace', {
+      witnessCount: 5,
+      teaRevived: true,
+      roshithReconnected: true,
+    });
+    assert.ok(coopEnd.slides[0].title.includes('CO-OP'));
+    assert.ok(coopEnd.slides[1].englishLine.includes('Roshith'));
   });
 } finally {
   await vite.close();

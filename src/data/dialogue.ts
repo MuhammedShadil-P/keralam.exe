@@ -841,6 +841,16 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
   },
 
   // Chapter 2 -> 3
+  kunjuettan_ch2_wait_1: {
+    id: 'kunjuettan_ch2_wait_1',
+    speaker: 'Kunjuettan',
+    speakerRole: 'Your Uncle & Chronicler • Vellimala',
+    malayalamText:
+      'കവല മുഴുവൻ നിന്നെപ്പറ്റി വർത്തമാനമാണ് മോനേ—റോഷിത്തും നിന്നോട് മിണ്ടുന്നില്ലേ? ചായക്കട ബഞ്ചിലിരുന്ന് സത്യം കേൾക്കൂ, വീട്ടുവഴിയിൽ ആ ഫോട്ടോയും തേടൂ.',
+    englishSubtitle:
+      'Gossip is flying across Kavala about why you returned—even old buddy Roshith at the football turf is giving you the cold shoulder. Sit on Chandran’s bench [H], collect conflicting accounts, and bring me the 1988 Studio Photo from Tharavadu lane.',
+    choices: [{ label: 'I will get to the bottom of these rumors.', nextNodeId: null }],
+  },
   story_ch2_photo_1: {
     id: 'story_ch2_photo_1',
     speaker: 'Kunjuettan',
@@ -901,41 +911,82 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     ],
   },
 
+  // Chapter 2 Estranged Friend & Chapter 3 Reconnection (Roshith)
+  roshith_ch2_cold_1: {
+    id: 'roshith_ch2_cold_1',
+    speaker: 'Roshith',
+    speakerRole: 'Panchayat Sevens Striker • Childhood Friend',
+    malayalamText:
+      'നാല് കൊല്ലം ഒരു ഫോൺ പോലും ചെയ്യാതെ പോയതല്ലേ നീ? ഇപ്പോൾ കവലയിൽ വന്ന് പഴയ കൂട്ടുകാരൻ ചമയണ്ട!',
+    englishSubtitle:
+      'Save the smile. Four years away without a single call—and now the tea-shop uncles whisper your family’s name every time Vayanashala comes up. Go solve your elders’ secrets; I don’t pass the ball to strangers anymore.',
+    choices: [
+      { label: 'Roshith, wait—let me explain why I came back...', nextNodeId: null },
+    ],
+  },
+  roshith_ch3_reconnect_1: {
+    id: 'roshith_ch3_reconnect_1',
+    speaker: 'Roshith',
+    speakerRole: 'Panchayat Sevens Striker • Childhood Friend',
+    malayalamText:
+      'നീ വായനശാലയുടെ പഴയ കത്തുകൾ തേടി നടക്കുന്നത് കണ്ടു... അന്ന് ഞാൻ ദേഷ്യപ്പെട്ടത് സത്യത്തിൽ നിന്നെ മിസ്സ് ചെയ്തതുകൊണ്ടാണ് അളിയാ.',
+    englishSubtitle:
+      'I heard you actually unlocked Vayanashala and dug up those ’98 clippings instead of hiding in the city. Truth is, aliya—I acted cold only because it hurt when you left without telling your childhood midfielder goodbye.',
+    choices: [
+      {
+        label: 'I’m sorry, Roshith. Let’s fix Vellimala together like old times.',
+        nextNodeId: 'roshith_ch3_reconnect_done',
+        action: 'reconnect_roshith_ch3',
+      },
+      { label: 'We’ll talk properly after I clear this mystery.', nextNodeId: null },
+    ],
+  },
+  roshith_ch3_reconnect_done: {
+    id: 'roshith_ch3_reconnect_done',
+    speaker: 'Roshith',
+    speakerRole: 'Panchayat Sevens Striker • Childhood Friend',
+    malayalamText:
+      'ഇതാണ് എന്റെ പഴയ ചങ്ങാതി! ഉത്സവത്തിന് എന്തെങ്കിലും പണി വന്നാൽ ഈ റോഷിത്ത് കൂടെയുണ്ടാകും.',
+    englishSubtitle:
+      'That’s my brother! Whenever Utsava festival hits trouble, just whistle—my Sevens squad has your back across the whole village!',
+    choices: [{ label: 'Partners again, aliya!', nextNodeId: null }],
+  },
+
   // Chapter 4 -> 5 (Appu / Chaos Readiness)
   story_ch4_ready_1: {
     id: 'story_ch4_ready_1',
     speaker: 'Appu',
     speakerRole: 'Navodaya Club Organizer',
     malayalamText:
-      'പൊളിച്ചു മച്ചാനേ! വെള്ളിമല ഉത്സവത്തിന് റെഡിയായി! ഇനി ചായക്കടയിൽ പോയി ചന്ദ്രേട്ടനോട് 1998-ലെ സത്യം ചോദിക്കൂ.',
+      'മഴയും കറന്റ് കട്ടും വന്നെങ്കിലും നീ മുമ്പ് സഹായിച്ച നാട്ടുകാരെല്ലാം ഇറങ്ങി! ഉത്സവം പൊളിക്കും—ഇനി ചന്ദ്രേട്ടനോട് 98-ലെ സത്യം ചോദിക്കൂ.',
     englishSubtitle:
-      'Polichu machane! Look around—you carried half of Vellimala on your back and Festival Readiness is roaring! Before the Utsava drums begin, go talk to Chandrettan at the Tea Shop about 1998.',
+      'Polichu machane! Even with monsoon squalls and blackout chaos, the villagers you stood by earlier—Roshith’s squad, Chandran, even Babu—rallied behind you! Festival Readiness is soaring. Before the drums roll, confront Chandrettan & Kunjuettan at Chaya Kada about ’98.',
     choices: [
       {
-        label: 'Begin Chapter 5: Confront the Truth at Chaya Kada.',
+        label: 'Begin Chapter 5 (Sathyam): Confront the Secret-Keepers.',
         nextNodeId: null,
         action: 'advance_chapter_5',
       },
     ],
   },
 
-  // Chapter 5 -> 6 (Chandrettan Reveals the Truth + Branching Resolution)
+  // Chapter 5 -> 6 (Chandrettan & Kunjuettan Confrontation + Branching Relationship Fallout)
   story_ch5_truth_1: {
     id: 'story_ch5_truth_1',
-    speaker: 'Chandrettan',
-    speakerRole: "Chandran's Tea Shop Owner",
+    speaker: 'Chandrettan & Kunjuettan',
+    speakerRole: "Vellimala's Secret-Keepers • Chaya Kada",
     malayalamText:
-      'അന്ന് പ്രളയത്തിൽ സരസ്വതി ടീച്ചറുടെ വീടിന്റെ മേൽക്കൂര വീണപ്പോൾ, ടീച്ചറുടെ അഭിമാനം നോക്കി നമ്മൾ ആ പണം രഹസ്യമായി കൊടുത്തതായിരുന്നു...',
+      'നിന്റെ അച്ഛൻ മാധവനും ഞങ്ങളും ചേർന്നാണ് ആ ₹4,200 എടുത്തത്—സരസ്വതി ടീച്ചറുടെ ഇടിഞ്ഞ മേൽക്കൂരയും ആശുപത്രി ചെലവും ആരും അറിയാതെ രക്ഷിക്കാൻ!',
     englishSubtitle:
-      'Sit down, monu. When the ’98 flood crushed Saraswathi Teacher’s roof right before exams, Kunjuettan and I quietly paid her carpenter with that ₹4,200—and stayed silent so nobody pitied her. I took the blame instead.',
+      'We cannot hide from Madhavan’s own son anymore. When the ’98 flood crushed Saraswathi Teacher’s roof and ruined her books, your father, Kunjuettan, and I tore out ledger page #47 and used that ₹4,200 quietly—so she would never suffer charity gossip. Now the choice is yours: keep her pride safe, or tell the whole bazaar.',
     choices: [
       {
-        label: '[Reconcile Quietly] Bring Unniyettan & Chandrettan together peacefully over tea.',
+        label: '[Reconcile Quietly] Heal Unniyettan & Chandrettan in private (Protects Teacher; bazaar gossips grumble).',
         nextNodeId: 'story_ch5_mediate_done',
         action: 'resolve_dispute_mediate',
       },
       {
-        label: '[Honor Openly] Tell all of Vellimala so everyone honors Chandrettan & clears his name!',
+        label: '[Reveal Truth Publicly] Clear Chandran & Madhavan before all of Kavala (Honors them; hurts Teacher’s pride).',
         nextNodeId: 'story_ch5_expose_done',
         action: 'resolve_dispute_expose',
       },
@@ -946,46 +997,51 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     speaker: 'Chandrettan',
     speakerRole: "Chandran's Tea Shop Owner",
     malayalamText:
-      'നിന്റെ നന്മയ്ക്ക് നന്ദി മോനേ. കുഞ്ഞുവേട്ടനോട് പോയി പറയൂ—വായനശാലയുടെ പുതിയ ഭാവി തീരുമാനിക്കാൻ സമയമായി.',
+      'ചിലർ ബസാറിൽ കുറ്റം പറഞ്ഞാലും, സരസ്വതി ടീച്ചറുടെ കണ്ണുനീർ വീഴാതെ കാത്തതിൽ നിന്റെ അച്ഛൻ അഭിമാനിക്കും. കുഞ്ഞുവേട്ടനെ കാണൂ!',
     englishSubtitle:
-      'Thank you for keeping our old pride gentle, monu. Head over to Kunjuettan at Kavala—it is time for Chapter 6 and Vayanashala’s new chapter.',
-    choices: [{ label: 'Proceed to Chapter 6: The Last Local.', nextNodeId: null }],
+      'Babu and Turbo Saji grumble in the market for missing a dramatic speech—yet Unniyettan already shook my hand behind the stairs, and Saraswathi Teacher’s dignity stayed whole. Your father would be proud. Meet Kunjuettan at Kavala for Chapter 6!',
+    choices: [{ label: 'Proceed to Chapter 6: Nammude Naadu.', nextNodeId: null }],
   },
   story_ch5_expose_done: {
     id: 'story_ch5_expose_done',
     speaker: 'Chandrettan',
     speakerRole: "Chandran's Tea Shop Owner",
     malayalamText:
-      'അയ്യോ—നാട് മുഴുവൻ അറിഞ്ഞാൽ സരസ്വതി ടീച്ചർ കരയും... പക്ഷേ സത്യത്തിന് മുന്നിൽ നിൽക്കാൻ നിന്റെ ധൈര്യം സമ്മതിച്ചു. കുഞ്ഞുവേട്ടനെ കാണൂ!',
+      'നാട് മുഴുവൻ കയ്യടിക്കുന്നുണ്ട്... പക്ഷേ സരസ്വതി ടീച്ചർ വാതിലടച്ച് കരയുന്നത് കാണുമ്പോൾ നെഞ്ചു പൊള്ളുന്നു മോനേ. കുഞ്ഞുവേട്ടനെ കാണൂ.',
     englishSubtitle:
-      'Ayyo—the whole bazaar is cheering and raising a tea-boiler fund already! You have real courage, monu. Meet Kunjuettan for Chapter 6 and decide Vayanashala’s future!',
-    choices: [{ label: 'Proceed to Chapter 6: The Last Local.', nextNodeId: null }],
+      'Appu and the market traders are raising an honor garland for your father and me—yet Saraswathi Teacher closed her door in quiet tears over becoming town gossip, and Kunjuettan feels uneasy. Still, the air is honest now. Meet Kunjuettan for Chapter 6!',
+    choices: [{ label: 'Proceed to Chapter 6: Nammude Naadu.', nextNodeId: null }],
   },
 
-  // Chapter 6 Finale Decision (Vayanashala Purpose -> Tailored Cinematic Ending)
+  // Chapter 6 Finale Decision (Vayanashala Purpose -> 4 Tailored Endings)
   story_ch6_finale_1: {
     id: 'story_ch6_finale_1',
     speaker: 'Kunjuettan',
     speakerRole: 'Your Uncle & Chronicler • Vellimala',
     malayalamText:
-      'ഉത്സവ വിളക്കുകൾ കത്തിത്തുടങ്ങി! നമ്മുടെ വെള്ളിമല വായനശാല ഇനി ഏത് രൂപത്തിൽ നാടിനായി തുറക്കണമെന്ന് നീ പറയൂ, ലാസ്റ്റ് ലോക്കൽ!',
+      'ഉത്സവ വിളക്കുകൾ കത്തിത്തുടങ്ങി! നമ്മുടെ നാടിന് വേണ്ടി വായനശാലയോ ചായക്കടയോ ഏത് വഴിയാണ് തുറക്കേണ്ടതെന്ന് നീ പറയൂ!',
     englishSubtitle:
-      'The Utsava lamps are glowing across Vellimala! Neighbors, classmates, and tea-bench gossips are all listening to you—how should we reopen the Vayanashala Reading Room tonight?',
+      'Utsava lamps glow over every lane, and every neighbour remembers what you chose along the way! How should we shape Vellimala’s future tonight?',
     choices: [
       {
-        label: 'Reopen as a Heritage Library & Village Archive (Preserve Vellimala History)',
+        label: 'Reopen Vayanashala as a Heritage Library & Village Archive (Honor Madhavan’s Legacy)',
         nextNodeId: null,
         action: 'choose_purpose_library',
       },
       {
-        label: 'Transform it into a Youth Cultural & Carrom Club (For Appu, Meera & Roshith)',
+        label: 'Transform Vayanashala into a Youth Cultural & Carrom Club (For Roshith, Appu & Meera)',
         nextNodeId: null,
         action: 'choose_purpose_youth_hub',
       },
       {
-        label: 'Keep it a Quiet Monsoon Reading Sanctuary (Peaceful Reflections)',
+        label: 'Keep Vayanashala a Quiet Monsoon Reading Sanctuary (Peaceful Porch & Memory)',
         nextNodeId: null,
         action: 'choose_purpose_archive',
+      },
+      {
+        label: 'Launch a Community Chaya Co-op & People’s Hall (Lift Chandran’s Shop & Market Trade)',
+        nextNodeId: null,
+        action: 'choose_purpose_tea_coop',
       },
     ],
   },

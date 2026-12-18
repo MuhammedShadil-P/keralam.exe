@@ -303,13 +303,15 @@ function sanitizeWorldMemory(raw: unknown): WorldMemoryState {
   const vayanashalaPurpose =
     raw.vayanashalaPurpose === 'heritage_library' ||
     raw.vayanashalaPurpose === 'youth_cultural_hub' ||
-    raw.vayanashalaPurpose === 'quiet_archive'
+    raw.vayanashalaPurpose === 'quiet_archive' ||
+    raw.vayanashalaPurpose === 'village_tea_cooperative'
       ? raw.vayanashalaPurpose
       : null;
   const endingUnlocked =
     raw.endingUnlocked === 'heritage_library' ||
     raw.endingUnlocked === 'youth_cultural_hub' ||
-    raw.endingUnlocked === 'quiet_archive'
+    raw.endingUnlocked === 'quiet_archive' ||
+    raw.endingUnlocked === 'village_tea_cooperative'
       ? raw.endingUnlocked
       : null;
 

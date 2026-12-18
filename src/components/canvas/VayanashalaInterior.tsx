@@ -17,7 +17,9 @@ export function VayanashalaInterior() {
         ? 'KAVALA CULTURAL & CARROM HUB'
         : ending === 'quiet_archive'
           ? 'QUIET MONSOON READING SANCTUARY'
-          : '1998 ARCHIVE READING ROOM';
+          : ending === 'village_tea_cooperative'
+            ? "CHAYA CO-OP & PEOPLE'S HALL"
+            : '1998 ARCHIVE READING ROOM';
 
   return (
     <group position={[0, ARCHIVE_INTERIOR_Y, 0]}>

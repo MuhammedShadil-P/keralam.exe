@@ -1120,8 +1120,42 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         };
       }
 
+      if (action.action === 'reconnect_roshith_ch3') {
+        const mem = 'Reconnected with childhood friend Roshith at Parambu Football Ground!';
+        const already = state.worldMemory.memoriesRecorded.includes(mem);
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          memoriesRecorded: already
+            ? state.worldMemory.memoriesRecorded
+            : [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        return withNotification(
+          {
+            ...state,
+            reputation: already
+              ? state.reputation
+              : clampReputationStat(state.reputation + 6, 0, 100),
+            worldMemory: nextWorldMemory,
+            npcTrust: {
+              ...state.npcTrust,
+              npc_roshith: already
+                ? (state.npcTrust.npc_roshith ?? 22)
+                : Math.min(100, (state.npcTrust.npc_roshith ?? 22) + 18),
+            },
+          },
+          '⚽ Reconciled with childhood friend Roshith! (+18 Trust, +6 Respect)',
+          'success',
+        );
+      }
+
       if (action.action === 'advance_chapter_4') {
-        const mem = 'Learned Unniyettan’s ’98 audit perspective; joined Utsava Festival preparations.';
+        const helpedPreviously =
+          state.reputation >= 20 ||
+          state.teaPurchasedCount >= 3 ||
+          (state.npcTrust.npc_roshith ?? 22) >= 35;
+        const mem = helpedPreviously
+          ? 'Chapter 4 Storm Crisis: Heavy rain & blackout struck Utsava—past friendships rallied help!'
+          : 'Chapter 4 Storm Crisis: Heavy rain & blackout hit Utsava with strained village trust.';
         const nextWorldMemory: WorldMemoryState = {
           ...state.worldMemory,
           storyChapter: 4,
@@ -1130,16 +1164,23 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
             : [...state.worldMemory.completedChapters, 3],
           memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
         };
-        return {
-          ...state,
-          worldMemory: nextWorldMemory,
-          npcTrust: {
-            ...state.npcTrust,
-            npc_unniyettan: Math.min(100, (state.npcTrust.npc_unniyettan ?? 20) + 12),
+        return withNotification(
+          {
+            ...state,
+            weather: 'heavy_rain',
+            timeOfDay: state.timeOfDay === 'day' ? 'evening' : state.timeOfDay,
+            eventManager: triggerEventManually(state.eventManager, 'power_cut'),
+            worldMemory: nextWorldMemory,
+            npcTrust: {
+              ...state.npcTrust,
+              npc_unniyettan: Math.min(100, (state.npcTrust.npc_unniyettan ?? 20) + 12),
+            },
+            morningHeadlines: computeHeadlinesForState({ ...state, worldMemory: nextWorldMemory }),
+            activeCinematic: buildChapterCinematic(4),
           },
-          morningHeadlines: computeHeadlinesForState({ ...state, worldMemory: nextWorldMemory }),
-          activeCinematic: buildChapterCinematic(4),
-        };
+          '⛈ Chapter 4 Crisis: Heavy monsoon & KSEB power cut hit Kavala! Reach 50%+ Utsava Readiness!',
+          'comedy',
+        );
       }
 
       if (action.action === 'advance_chapter_5') {
@@ -1181,8 +1222,8 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
       if (action.action === 'resolve_dispute_mediate' || action.action === 'resolve_dispute_expose') {
         const isMediate = action.action === 'resolve_dispute_mediate';
         const mem = isMediate
-          ? 'Reconciled Chandrettan & Unniyettan gently over tea—preserving dignity in Vellimala.'
-          : 'Publicly revealed Chandrettan funded Menon House roof rafters in 1998—town raised an honor fund.';
+          ? 'Quiet Truce: Chandrettan, Unni & Teacher healed; bazaar gossips grumbled over secrecy.'
+          : 'Open Truth: Chandran & Madhavan honored publicly; Saraswathi Teacher felt pained by gossip.';
         const nextWorldMemory: WorldMemoryState = {
           ...state.worldMemory,
           storyChapter: 6,
@@ -1194,18 +1235,32 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         };
         const respectBoost = isMediate ? 16 : 8;
         const fameBoost = isMediate ? 8 : 18;
-        const gossipShift = isMediate ? -10 : 6;
+        const gossipShift = isMediate ? -10 : 8;
         return {
           ...state,
           reputation: clampReputationStat(state.reputation + respectBoost, 0, 100),
           fame: clampReputationStat(state.fame + fameBoost, 0, 100),
           gossip: clampReputationStat(state.gossip + gossipShift, 0, 100),
           worldMemory: nextWorldMemory,
-          npcTrust: {
-            ...state.npcTrust,
-            npc_chandran: Math.min(100, (state.npcTrust.npc_chandran ?? 35) + (isMediate ? 18 : 10)),
-            npc_unniyettan: Math.min(100, (state.npcTrust.npc_unniyettan ?? 20) + (isMediate ? 16 : 12)),
-          },
+          npcTrust: isMediate
+            ? {
+                ...state.npcTrust,
+                npc_chandran: Math.min(100, (state.npcTrust.npc_chandran ?? 35) + 18),
+                npc_unniyettan: Math.min(100, (state.npcTrust.npc_unniyettan ?? 20) + 16),
+                npc_saraswathi: Math.min(100, (state.npcTrust.npc_saraswathi ?? 40) + 12),
+                npc_babu: Math.max(0, (state.npcTrust.npc_babu ?? 22) - 6),
+                npc_saji: Math.max(0, (state.npcTrust.npc_saji ?? 26) - 5),
+              }
+            : {
+                ...state.npcTrust,
+                npc_chandran: Math.min(100, (state.npcTrust.npc_chandran ?? 35) + 10),
+                npc_unniyettan: Math.min(100, (state.npcTrust.npc_unniyettan ?? 20) + 12),
+                npc_appu: Math.min(100, (state.npcTrust.npc_appu ?? 28) + 14),
+                npc_babu: Math.min(100, (state.npcTrust.npc_babu ?? 22) + 12),
+                npc_roshith: Math.min(100, (state.npcTrust.npc_roshith ?? 22) + 10),
+                npc_saraswathi: Math.max(0, (state.npcTrust.npc_saraswathi ?? 40) - 14),
+                kunjuettan: Math.max(0, (state.npcTrust.kunjuettan ?? 45) - 6),
+              },
           morningHeadlines: computeHeadlinesForState({ ...state, worldMemory: nextWorldMemory }),
           activeCinematic: buildChapterCinematic(6),
         };
@@ -1214,14 +1269,17 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
       if (
         action.action === 'choose_purpose_library' ||
         action.action === 'choose_purpose_youth_hub' ||
-        action.action === 'choose_purpose_archive'
+        action.action === 'choose_purpose_archive' ||
+        action.action === 'choose_purpose_tea_coop'
       ) {
         const purpose =
           action.action === 'choose_purpose_library'
             ? 'heritage_library'
             : action.action === 'choose_purpose_youth_hub'
               ? 'youth_cultural_hub'
-              : 'quiet_archive';
+              : action.action === 'choose_purpose_tea_coop'
+                ? 'village_tea_cooperative'
+                : 'quiet_archive';
         const readiness = computeFestivalReadiness({
           questStates: state.questStates,
           discoveredLoreCount: state.worldMemory.discoveredLoreIds.length,
@@ -1229,7 +1287,7 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
           carromWins: state.carromWins,
           footballGoalsScored: state.footballGoalsScored,
         });
-        const mem = `Dedicated Vayanashala Reading Room (${purpose.replace('_', ' ')}) at the Utsava Finale!`;
+        const mem = `Dedicated Vayanashala Reading Room (${purpose.replace('_', ' ')}) at Nammude Naadu Finale!`;
         const nextWorldMemory: WorldMemoryState = {
           ...state.worldMemory,
           vayanashalaPurpose: purpose,
@@ -1239,10 +1297,18 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
             : [...state.worldMemory.completedChapters, 6],
           memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
         };
+        const roshithReconnected =
+          (state.npcTrust.npc_roshith ?? 22) >= 35 ||
+          state.worldMemory.memoriesRecorded.some((m) => m.includes('Roshith'));
         const endingSeq = buildEndingCinematic(
           purpose,
           readiness,
           state.worldMemory.disputeResolution,
+          {
+            witnessCount: state.worldMemory.witnessIdsRecorded.length,
+            teaRevived: state.teaPurchasedCount >= 3,
+            roshithReconnected,
+          },
         );
         return syncUnlockedTitles({
           ...state,
@@ -2045,15 +2111,28 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
 
     case 'READ_ARCHIVE_REGISTER': {
       const count = state.worldMemory.discoveredLoreIds.length;
+      const tamperMem =
+        'Found razor-cut missing pages (#47–48) inside the 1998 Register—someone deliberately hid the receipt behind Utsava Ground!';
+      const alreadyFound = state.worldMemory.memoriesRecorded.includes(tamperMem);
+      const nextWorldMemory: WorldMemoryState = {
+        ...state.worldMemory,
+        memoriesRecorded: alreadyFound
+          ? state.worldMemory.memoriesRecorded
+          : [tamperMem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+      };
       return withNotification(
         {
           ...state,
+          reputation: alreadyFound
+            ? state.reputation
+            : clampReputationStat(state.reputation + 4, 0, 100),
+          worldMemory: nextWorldMemory,
           npcTrust: {
             ...state.npcTrust,
             npc_unniyettan: Math.min(100, (state.npcTrust.npc_unniyettan ?? 20) + 5),
           },
         },
-        `📜 1998 Register Entry: "₹4,200 marked missing during July flood." (${count}/4 lore clues mounted on gallery wall).`,
+        `🔎 Razor-Cut Register Clue! Pages #47–48 were deliberately sliced out—check behind Utsava Ground pillars! (${count}/4 lore mounted).`,
         'info',
       );
     }

@@ -62,6 +62,12 @@ export const NPCS: readonly NpcDefinition[] = [
         condition: { minChapter: 2, maxChapter: 2, requiresLoreIds: ['lore_studio_photo_1988'] },
       },
       {
+        id: 'kunj_story_ch2_wait',
+        entryNodeId: 'kunjuettan_ch2_wait_1',
+        priority: 88,
+        condition: { minChapter: 2, maxChapter: 2 },
+      },
+      {
         id: 'kunj_story_ch1_wrap',
         entryNodeId: 'story_ch1_wrap_1',
         priority: 91,
@@ -294,6 +300,18 @@ export const NPCS: readonly NpcDefinition[] = [
     eveningSpot: [36.5, 0, 12.2],
     nightSpot: [6.4, 0, -5.2],
     conversations: [
+      {
+        id: 'roshith_ch2_estrange',
+        entryNodeId: 'roshith_ch2_cold_1',
+        priority: 92,
+        condition: { minChapter: 2, maxChapter: 2 },
+      },
+      {
+        id: 'roshith_ch3_reconnect',
+        entryNodeId: 'roshith_ch3_reconnect_1',
+        priority: 91,
+        condition: { minChapter: 3, maxChapter: 3 },
+      },
       {
         id: 'roshith_fame',
         entryNodeId: 'roshith_fame_1',

@@ -114,7 +114,11 @@ export interface StoryLoreItem {
 }
 
 export type DisputeResolutionChoice = 'mediate_peace' | 'expose_publicly';
-export type VayanashalaPurposeChoice = 'heritage_library' | 'youth_cultural_hub' | 'quiet_archive';
+export type VayanashalaPurposeChoice =
+  | 'heritage_library'
+  | 'youth_cultural_hub'
+  | 'quiet_archive'
+  | 'village_tea_cooperative';
 
 export type WitnessAccountId =
   | 'witness_unni'
@@ -356,7 +360,9 @@ export type DialogueAction =
   | 'choose_purpose_library'
   | 'choose_purpose_youth_hub'
   | 'choose_purpose_archive'
+  | 'choose_purpose_tea_coop'
   | 'gift_bicycle_kunjuettan'
+  | 'reconnect_roshith_ch3'
   | 'record_witness_unni'
   | 'record_witness_chandran'
   | 'record_witness_babu'

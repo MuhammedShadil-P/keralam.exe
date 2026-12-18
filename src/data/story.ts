@@ -14,56 +14,56 @@ import type {
 export const VELLIMALA_STORY_CHAPTERS: readonly StoryChapterDef[] = [
   {
     id: 1,
-    title: 'Chapter 1 — The Return',
+    title: 'Chapter 1 — Thirichuvaravu (The Return)',
     malayalamTitle: 'അദ്ധ്യായം 1 — തിരിച്ചുവരവ്',
-    subtitle: 'Homecoming to Vellimala & the Chaya Kada Express',
+    subtitle: 'Return to Vellimala, Chaya Kada help & the 1988 photograph',
     objectiveSummary:
-      'Reconnect with Kunjuettan at Chandran’s Chaya Kada, deliver Saraswathi Teacher’s parcel to Menon House, and ask Kunjuettan about the brass reading-room key.',
-    keyLocation: "Chandran's Tea Shop & Menon House",
+      'Meet Kunjuettan & neighbours, help Chandran’s struggling Chaya Kada (deliver Menon House’s parcel / share tea), discover the 1988 Studio Photo along Kuttan Tharavadu lane, and speak with Kunjuettan.',
+    keyLocation: "Chandran's Tea Shop, Tharavadu Lane & Menon House",
   },
   {
     id: 2,
-    title: 'Chapter 2 — The Gossip Network',
-    malayalamTitle: 'അദ്ധ്യായം 2 — കവല വർത്തമാനങ്ങൾ',
-    subtitle: 'Letters, whispers & an 1988 photograph',
+    title: 'Chapter 2 — Naattile Varthakal (Village Gossip)',
+    malayalamTitle: 'അദ്ധ്യായം 2 — നാട്ടിലെ വർത്തകൾ',
+    subtitle: 'Bazaar rumours, an estranged childhood friend & tea-bench clues',
     objectiveSummary:
-      'Read the Tea Shop Blackboard, eavesdrop on a bench conversation [H], find the 1988 Studio Photograph along Kuttan Tharavadu lane, and speak with Kunjuettan.',
-    keyLocation: 'Chaya Kada Bench & Kuttan Tharavadu Lane',
+      'Face rising gossip about your return, talk to estranged friend Roshith on Parambu turf, investigate at Chandran’s Tea Bench [H], gather conflicting accounts, and bring the 1988 Studio Photo to Kunjuettan.',
+    keyLocation: 'Chaya Kada Bench & Panchayat Football Ground',
   },
   {
     id: 3,
-    title: 'Chapter 3 — The Forgotten Story',
-    malayalamTitle: 'അദ്ധ്യായം 3 — മറന്ന കഥ',
-    subtitle: 'Conflicting memories inside Vayanashala',
+    title: 'Chapter 3 — Marannupoya Ormakal (Forgotten Memories)',
+    malayalamTitle: 'അദ്ധ്യായം 3 — മറന്നുപോയ ഓർമ്മകൾ',
+    subtitle: 'Abandoned reading room, conflicting memories & torn ledger pages',
     objectiveSummary:
-      'Recover the Dusty Letter, 1998 Newspaper Clipping & Archive Ledger near Vayanashala and the Canal, inspect the Vayanashala Archive Door [E], and question Unniyettan.',
-    keyLocation: 'Vayanashala Reading Room & Canal Crossing',
+      'Unlock and explore the upstairs Vayanashala Archive [E], inspect the razor-cut 1998 Register, recover letters/newspaper cuttings, reconnect with Roshith, record villager versions, and question Unniyettan.',
+    keyLocation: 'Vayanashala Archive, Canal Crossing & Turf',
   },
   {
     id: 4,
-    title: 'Chapter 4 — The Village in Chaos',
-    malayalamTitle: 'അദ്ധ്യായം 4 — ഉത്സവത്തിരക്ക്',
-    subtitle: 'Monsoon storms, power cuts, football & festival chaos',
+    title: 'Chapter 4 — Oru Naadu, Oru Prashnam (A Village in Chaos)',
+    malayalamTitle: 'അദ്ധ്യായം 4 — ഒരു നാട്, ഒരു പ്രശ്നം',
+    subtitle: 'Monsoon deluge, power-cut crisis & Utsava rescue',
     objectiveSummary:
-      'Boost Vellimala Festival Readiness to 50%+ by helping villagers with errands, Mic Check, Carrom, Football or Nilavilakku lighting, then check in with Appu at Utsava Ground.',
+      'Heavy rain and a Kavala power cut threaten Utsava! Your past friendships & tea-shop help shape who steps up—reach 50%+ Festival Readiness via errands, Mic Check, Carrom, Football or Nilavilakku, then meet Appu.',
     keyLocation: 'Utsava Festival Ground, Football Turf & Town',
   },
   {
     id: 5,
-    title: 'Chapter 5 — The Truth',
+    title: 'Chapter 5 — Sathyam (The Truth)',
     malayalamTitle: 'അദ്ധ്യായം 5 — സത്യം',
-    subtitle: 'What really happened to the 1998 flood fund',
+    subtitle: 'Confronting the secret-keepers & living with the fallout',
     objectiveSummary:
-      'Connect all four historical clues and speak with Chandrettan at the Tea Shop to mediate or expose the 1998 Vayanashala truth between him and Unniyettan.',
+      'Confront Chandrettan & Kunjuettan at the Tea Shop over why Vayanashala really closed in ’98, and choose how to reveal the truth—knowing some friendships will heal while others turn complicated.',
     keyLocation: "Chandran's Tea Shop & Vayanashala",
   },
   {
     id: 6,
-    title: 'Chapter 6 — The Last Local',
-    malayalamTitle: 'അദ്ധ്യായം 6 — അവസാന നാട്ടുകാരൻ',
-    subtitle: 'A new purpose for Vayanashala & the Vellimala Finale',
+    title: 'Chapter 6 — Nammude Naadu (Our Village)',
+    malayalamTitle: 'അദ്ധ്യായം 6 — നമ്മുടെ നാട്',
+    subtitle: 'Utsava arrives & Vellimala remembers everything you chose',
     objectiveSummary:
-      'Speak with Kunjuettan at Kavala during Utsava celebrations to dedicate Vayanashala Reading Room’s future and experience your personal Vellimala ending.',
+      'Celebrate Utsava with neighbours who remember your choices, speak with Kunjuettan at Kavala, and decide Vayanashala’s rebirth (Archive, Youth Club, Quiet Sanctuary, or Village Chaya Co-op) to reach your ending.',
     keyLocation: 'Kavala Junction & Utsava Festival Ground',
   },
 ];
@@ -78,7 +78,7 @@ export const STORY_LORE_ITEMS: readonly StoryLoreItem[] = [
     title: '1988 Kavala Studio Photograph',
     malayalamTitle: '1988 കവല സ്റ്റുഡിയോ ഫോട്ടോ',
     category: 'photograph',
-    chapterHint: 2,
+    chapterHint: 1,
     position: [-15.2, 0, 15.8],
     summary:
       'Faded studio portrait outside Vayanashala: your late father Madhavan standing proudly with young Kunjuettan, Chandrettan, and Unniyettan beneath a carved Onam arch.',
@@ -409,6 +409,66 @@ export const OPENING_CINEMATIC: CinematicSequence = {
 
 export function buildChapterCinematic(chapter: StoryChapterNumber): CinematicSequence {
   const def = CHAPTER_MAP[chapter];
+  if (chapter === 2) {
+    return {
+      id: 'chapter_2_beat',
+      heading: def.title.toUpperCase(),
+      chapterTag: def.malayalamTitle,
+      slides: [
+        {
+          id: 'ch2_elder_whisper',
+          title: 'Dusk Whisper Behind the Samovar',
+          speakerLabel: 'Chandrettan & Kunjuettan (Overheard at Dusk)',
+          malayalamLine:
+            '"മാധവന്റെ മകൻ ആ 88-ലെ ഫോട്ടോ കണ്ടോ?" — "ശബ്ദം കുറയ്ക്ക് കുഞ്ഞുവേട്ടാ, ഉണ്ണി കേട്ടാൽ 98 വീണ്ടും കത്തും!"',
+          englishLine:
+            'As twilight falls on Kavala, two old men drop their voices beside the hurricane lamp: "Did Madhavan’s boy find the ’88 photograph yet?" "Hush—if Unni hears, ’98 will tear open all over again!"',
+          cameraPos: [12.5, 3.6, -1.5],
+          cameraLookAt: [9.0, 1.5, -7.0],
+        },
+        {
+          id: 'ch2_slide',
+          title: def.subtitle,
+          malayalamLine: def.malayalamTitle,
+          englishLine: def.objectiveSummary,
+          speakerLabel: def.keyLocation,
+          cameraPos: [6.0, 5.2, 1.5],
+          cameraLookAt: [8.0, 1.4, -6.5],
+        },
+      ],
+    };
+  }
+
+  if (chapter === 4) {
+    return {
+      id: 'chapter_4_beat',
+      heading: def.title.toUpperCase(),
+      chapterTag: def.malayalamTitle,
+      slides: [
+        {
+          id: 'ch4_storm_crisis',
+          title: 'Thunder Over Utsava Pandal',
+          speakerLabel: 'Monsoon Deluge & KSEB Blackout',
+          malayalamLine:
+            'മഴയും കറന്റ് കട്ടും ഒരുമിച്ച്—ഉത്സവ സ്റ്റേജ് വയർ പൊട്ടി! നാട്ടുകാർ നിന്റെ പഴയ സൗഹൃദങ്ങൾ ഓർക്കുന്നു.',
+          englishLine:
+            'Sudden monsoon squalls snap the Utsava floodlight line and plunge Kavala into a blackout! Whether villagers step up fast now depends on how you treated them since coming home.',
+          cameraPos: [21.5, 6.2, -29.0],
+          cameraLookAt: [18.0, 1.8, -39.5],
+        },
+        {
+          id: 'ch4_slide',
+          title: def.subtitle,
+          malayalamLine: def.malayalamTitle,
+          englishLine: def.objectiveSummary,
+          speakerLabel: def.keyLocation,
+          cameraPos: [14.0, 5.4, -22.0],
+          cameraLookAt: [18.0, 1.6, -37.0],
+        },
+      ],
+    };
+  }
+
   const cameraMap: Readonly<Record<StoryChapterNumber, { pos: [number, number, number]; look: [number, number, number] }>> = {
     1: { pos: [0, 7, 18], look: [0, 1.5, 0] },
     2: { pos: [12.5, 3.6, -1.5], look: [9.0, 1.5, -7.0] },
@@ -440,25 +500,36 @@ export function buildEndingCinematic(
   purpose: VayanashalaPurposeChoice,
   readiness: number,
   disputeMode: string | null,
+  extras?: {
+    readonly witnessCount?: number;
+    readonly teaRevived?: boolean;
+    readonly roshithReconnected?: boolean;
+  },
 ): CinematicSequence {
   const endingTitles: Readonly<Record<VayanashalaPurposeChoice, { h: string; ml: string; body: string }>> = {
     heritage_library: {
-      h: 'ENDING: THE VELLIMALA HERITAGE ARCHIVE',
+      h: 'ENDING 1: THE VELLIMALA HERITAGE ARCHIVE',
       ml: 'പഴയ കത്തുകളും പുസ്തകങ്ങളും വീണ്ടും വെളിച്ചം കണ്ടു.',
       body:
-        'Under warm brass Nilavilakku lamps, Saraswathi Teacher and Meera reopened Vayanashala’s upstairs shelves as a living Vellimala archive—preserving every letter, photo, and story for the next generation.',
+        'Under warm brass Nilavilakku lamps, Saraswathi Teacher and Meera reopened Vayanashala’s upstairs shelves as a living Vellimala archive—honoring Madhavan’s committee and every letter.',
     },
     youth_cultural_hub: {
-      h: 'ENDING: KAVALA CULTURAL & CARROM CLUB',
+      h: 'ENDING 2: KAVALA CULTURAL & CARROM CLUB',
       ml: 'വായനശാല ഇനി നാടിന്റെ ചിരിയും പാട്ടും നിറഞ്ഞ കേന്ദ്രം!',
       body:
         'Unniyettan dusted off the tournament carrom board while Appu and Roshith hung stage banners above the wooden steps. Vellimala’s youth finally had a vibrant heart of their own.',
     },
     quiet_archive: {
-      h: 'ENDING: KEEPER OF QUIET MONSOONS',
+      h: 'ENDING 3: KEEPER OF QUIET MONSOONS',
       ml: 'മഴയും ചായയും മാറാത്ത ഓർമ്മകളുമായി വെള്ളിമല.',
       body:
         'Some memories shine brightest without loudspeaker speeches. Chandrettan and Unniyettan shared one quiet glass of black tea on the porch as rain drummed softly on the clay tiles.',
+    },
+    village_tea_cooperative: {
+      h: 'ENDING 4: CHAYA KADA & PEOPLE’S CO-OP HALL',
+      ml: 'ചായക്കടയും വായനശാലയും ഒന്നിച്ച് നാടിന്റെ ജീവനാഡിയായി!',
+      body:
+        'Choosing Vellimala’s living livelihood alongside memory, you turned the Vayanashala porch into a People’s Chaya-Bazaar & Community Co-op—linking Babu’s spice stall, Chandran’s samovar, and evening book circles.',
     },
   };
   const chosen = endingTitles[purpose];
@@ -468,28 +539,37 @@ export function buildEndingCinematic(
       : `Vellimala celebrated Utsava together at ${readiness}% readiness, grateful you bridged the past and present.`;
   const reconciliationLine =
     disputeMode === 'mediate_peace'
-      ? 'Because you reconciled Chandrettan and Unniyettan gently, neither friend had to swallow shame at the microphone.'
-      : 'Because you shared the full 1998 truth openly, the whole village raised money to honor Chandrettan’s quiet kindness.';
+      ? 'Because you reconciled Chandrettan and Unniyettan quietly, Saraswathi Teacher’s dignity stayed safe—though gossip lovers in the bazaar still wondered what remained unsaid.'
+      : 'Because you revealed the full 1998 truth openly, Chandran’s name cleared to roaring applause—though Saraswathi Teacher quietly dabbed her eyes at becoming town talk.';
+  const memoryLine = [
+    extras?.roshithReconnected ? 'Roshith saved you a jersey for next monsoon’s Sevens cup.' : '',
+    extras?.teaRevived ? 'Chandran’s Tea Shop benches are packed every morning again.' : '',
+    (extras?.witnessCount ?? 0) >= 4
+      ? `You pieced together ${extras?.witnessCount}/6 conflicting village memories into one honest chronicle.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return {
     id: `ending_${purpose}`,
-    heading: 'CHAPTER 6 FINALE · THE LAST LOCAL',
-    chapterTag: 'അവസാന നാട്ടുകാരൻ — വെള്ളിമല',
+    heading: 'CHAPTER 6 FINALE · NAMMUDE NAADU (OUR VILLAGE)',
+    chapterTag: 'നമ്മുടെ നാട് — വെള്ളിമല',
     slides: [
       {
         id: 'end_1',
         title: chosen.h,
         malayalamLine: chosen.ml,
         englishLine: `${chosen.body} ${reconciliationLine}`,
-        speakerLabel: 'Vayanashala Reading Room',
+        speakerLabel: 'Vayanashala & Kavala',
         cameraPos: [-10.0, 5.2, -23.0],
         cameraLookAt: [-14.5, 3.0, -34.0],
       },
       {
         id: 'end_2',
-        title: 'Utsava Under Warm Floodlights',
+        title: 'Villagers Remember Everything You Did',
         malayalamLine: 'ചായക്കടയിലെ ചൂടും വെള്ളിമലയുടെ സ്നേഹവും എന്നും കൂടെയുണ്ടാകും.',
-        englishLine: `${festivalNote} Kunjuettan raises a steaming tumbler at Kavala: "Leave anytime you must, monu—this village always keeps one bench warm for The Last Local."`,
+        englishLine: `${festivalNote}${memoryLine ? ` ${memoryLine}` : ''} Kunjuettan raises a steaming tumbler: "Leave anytime you must, monu—this village always keeps one bench warm for The Last Local."`,
         speakerLabel: 'Kavala & Utsava Ground',
         cameraPos: [13.5, 6.0, -25.0],
         cameraLookAt: [18.0, 1.8, -39.5],
