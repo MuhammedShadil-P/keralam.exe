@@ -7,6 +7,7 @@ import { LightingRig } from './LightingRig';
 import { NpcCharacter } from './NpcCharacter';
 import { PlayerController } from './PlayerController';
 import { RemotePlayersLayer } from './RemotePlayersLayer';
+import { VayanashalaInterior } from './VayanashalaInterior';
 import { VillageWorld } from './VillageWorld';
 import { WeatherSystem } from './WeatherSystem';
 
@@ -32,6 +33,7 @@ export function GameScene({ onSceneReady }: { readonly onSceneReady?: () => void
     >
       <LightingRig />
       <VillageWorld />
+      <VayanashalaInterior />
       <NpcCharacter />
       <RemotePlayersLayer />
       <InteractableMarkers />

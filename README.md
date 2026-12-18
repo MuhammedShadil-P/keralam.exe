@@ -118,7 +118,7 @@ npm run preview
 - **Browser Local Storage + JSON Backup**: Game progress persists automatically in browser `localStorage` (`keralam_exe_save`, `keralam_exe_settings`) with manual **Export/Import `.json` Backup** in the Pause Menu; no remote cloud backend is implemented.
 - **No Proximity Voice Chat**: Multiplayer includes synced movement, animations, cosmetics, emotes (`1–4`), Co-op Crate delivery, and Shared Carrom, without voice chat.
 - **Multiplayer Client Persistence**: Coop Crate and Shared Carrom room state live in server memory while players are connected and reset when all players leave the room; player wallets/reputation earned via validated server rewards persist locally per client.
-- **Desktop Viewport Target**: Keyboard + mouse controls target desktop viewports (`>= 1280x720`); touch virtual joysticks are not implemented.
+- **Touch Controls Support**: Desktop keyboard + mouse controls remain primary, with automatic / toggleable **Virtual Joystick, Camera Swipe & Action Touch Buttons** (`Settings → Touch UI`) for smaller or touchscreens.
 - **Bundled `three` Chunk Size**: Production splitting isolates `three-core` and `r3f`, while `three` itself remains ~753 kB minified (~193 kB gzipped) due to Three.js core WebGL modules.
 
 ---

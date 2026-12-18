@@ -127,6 +127,9 @@ export const STORY_LORE_MAP: Readonly<Record<StoryLoreId, StoryLoreItem>> = Obje
 ) as Readonly<Record<StoryLoreId, StoryLoreItem>>;
 
 export const VAYANASHALA_ARCHIVE_POS = [-14.2, 0, -31.0] as const;
+export const ARCHIVE_INTERIOR_Y = 40;
+export const ARCHIVE_EXIT_POS = [0, 40, 3.25] as const;
+export const ARCHIVE_TABLE_POS = [0, 40, -1.1] as const;
 export const VILLAGE_BICYCLE_PARK_POS = [-9.6, 0, 10.6] as const;
 
 export const NPC_PROFILES: readonly NpcRelationshipProfile[] = [

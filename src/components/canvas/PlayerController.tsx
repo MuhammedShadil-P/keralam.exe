@@ -27,7 +27,15 @@ import { HOME_DECOR_PORCH_POS } from '../../data/homeDecor';
 import { isShopOpenNow } from '../../data/items';
 import { NPCS } from '../../data/npcs';
 import { WORLD_COLLECTIBLES } from '../../data/rumors';
-import { STORY_LORE_ITEMS, VAYANASHALA_ARCHIVE_POS, VILLAGE_BICYCLE_PARK_POS } from '../../data/story';
+import {
+  ARCHIVE_EXIT_POS,
+  ARCHIVE_INTERIOR_Y,
+  ARCHIVE_TABLE_POS,
+  computeFestivalReadiness,
+  STORY_LORE_ITEMS,
+  VAYANASHALA_ARCHIVE_POS,
+  VILLAGE_BICYCLE_PARK_POS,
+} from '../../data/story';
 import { KAVALA_TITLE_MAP } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
 import { useMultiplayer } from '../../state/multiplayerStore';
@@ -43,6 +51,7 @@ import { LIVE_DOG_POS } from '../../systems/dogPosition';
 import { LIVE_NPC_POSITIONS } from '../../systems/npcPositions';
 import { LIVE_PLAYER_POS } from '../../systems/playerPosition';
 import { findMossZoneAt, getGroundHeight } from '../../systems/terrain';
+import { LIVE_TOUCH_INPUT } from '../../systems/touchInput';
 import type { CylinderCollider, InteractableInfo } from '../../types/game';
 import { VillageBicycleMesh } from './InteractableMarkers';
 
@@ -224,7 +233,7 @@ export function PlayerController() {
     const target = state.loadedPlayerTransform;
     posRef.current = {
       x: target.x,
-      y: getGroundHeight(target.x, target.z),
+      y: state.isInsideArchive ? ARCHIVE_INTERIOR_Y : getGroundHeight(target.x, target.z),
       z: target.z,
     };
     velRef.current = { x: 0, y: 0, z: 0 };
@@ -369,7 +378,14 @@ export function PlayerController() {
         return;
       }
 
-      if (code === 'KeyB' && !mpRef.current.isMultiplayerModalOpen && !stateRef.current.isPhoneOpen && !stateRef.current.isMissionModalOpen && !stateRef.current.isPhotoModeOpen) {
+      if (
+        code === 'KeyB' &&
+        !stateRef.current.isInsideArchive &&
+        !mpRef.current.isMultiplayerModalOpen &&
+        !stateRef.current.isPhoneOpen &&
+        !stateRef.current.isMissionModalOpen &&
+        !stateRef.current.isPhotoModeOpen
+      ) {
         actionsRef.current.toggleBicycle();
         return;
       }
@@ -656,6 +672,27 @@ export function PlayerController() {
     if (!controlsFrozen) {
       const keys = keysRef.current;
 
+      // Consume queued mobile touch look & jump cleanly
+      if (LIVE_TOUCH_INPUT.lookDx !== 0 || LIVE_TOUCH_INPUT.lookDy !== 0) {
+        const sens = 0.004 * Math.max(0.4, currentState.mouseSensitivity);
+        const ySign = currentState.settings.invertCameraY ? -1 : 1;
+        cameraYawRef.current -= LIVE_TOUCH_INPUT.lookDx * sens;
+        cameraPitchRef.current = Math.max(
+          0.08,
+          Math.min(1.05, cameraPitchRef.current + LIVE_TOUCH_INPUT.lookDy * sens * ySign),
+        );
+        LIVE_TOUCH_INPUT.lookDx = 0;
+        LIVE_TOUCH_INPUT.lookDy = 0;
+      }
+      if (LIVE_TOUCH_INPUT.jumpQueued) {
+        LIVE_TOUCH_INPUT.jumpQueued = false;
+        if (groundedRef.current && slipTimerRef.current <= 0) {
+          velRef.current.y = JUMP_VELOCITY;
+          groundedRef.current = false;
+          playJumpSound();
+        }
+      }
+
       if (slipTimerRef.current > 0) {
         // Funny slip recovery slide (decays smoothly so player always recovers quickly)
         slipTimerRef.current = Math.max(0, slipTimerRef.current - dt);
@@ -663,8 +700,8 @@ export function PlayerController() {
         velRef.current.x *= drag;
         velRef.current.z *= drag;
       } else {
-        let inputForward = 0;
-        let inputRight = 0;
+        let inputForward = LIVE_TOUCH_INPUT.moveY;
+        let inputRight = LIVE_TOUCH_INPUT.moveX;
 
         if (keys.has('KeyW') || keys.has('ArrowUp')) inputForward += 1;
         if (keys.has('KeyS') || keys.has('ArrowDown')) inputForward -= 1;
@@ -684,9 +721,11 @@ export function PlayerController() {
         if (dirMag > 0.001) {
           dirX /= dirMag;
           dirZ /= dirMag;
-          wantsSprint = currentState.settings.sprintToggle
-            ? sprintToggledRef.current
-            : keys.has('ShiftLeft') || keys.has('ShiftRight');
+          wantsSprint =
+            LIVE_TOUCH_INPUT.sprint ||
+            (currentState.settings.sprintToggle
+              ? sprintToggledRef.current
+              : keys.has('ShiftLeft') || keys.has('ShiftRight'));
           const wetSpeedScale = isWet ? (wantsSprint ? 0.96 : 0.92) : 1.0;
           const liveCoop = LIVE_MULTIPLAYER_STATE.room?.coopParcel;
           const localMpId = LIVE_MULTIPLAYER_STATE.localPlayerId;
@@ -723,27 +762,42 @@ export function PlayerController() {
         const targetX = posRef.current.x + velRef.current.x * dt;
         const targetZ = posRef.current.z + velRef.current.z * dt;
 
-        // Include live NPC positions so player collides cleanly with moving townsfolk
-        const liveNpcColliders: CylinderCollider[] = [];
-        for (const [npcId, npcPos] of LIVE_NPC_POSITIONS.entries()) {
-          liveNpcColliders.push({ id: npcId, x: npcPos.x, z: npcPos.z, radius: 0.4 });
-        }
+        if (currentState.isInsideArchive) {
+          posRef.current.x = Math.max(-4.8, Math.min(4.8, targetX));
+          posRef.current.z = Math.max(-3.0, Math.min(3.5, targetZ));
+          // Keep clear of central reading table ([0, -1.1], 2.8 x 1.4)
+          if (Math.abs(posRef.current.x) < 1.75 && posRef.current.z > -2.1 && posRef.current.z < -0.1) {
+            if (Math.abs(posRef.current.z - -0.1) < Math.abs(posRef.current.z - -2.1)) {
+              posRef.current.z = -0.1;
+            } else {
+              posRef.current.z = -2.1;
+            }
+          }
+        } else {
+          // Include live NPC positions so player collides cleanly with moving townsfolk
+          const liveNpcColliders: CylinderCollider[] = [];
+          for (const [npcId, npcPos] of LIVE_NPC_POSITIONS.entries()) {
+            liveNpcColliders.push({ id: npcId, x: npcPos.x, z: npcPos.z, radius: 0.4 });
+          }
 
-        const resolved = resolvePlayerMovement(
-          targetX,
-          targetZ,
-          PLAYER_RADIUS,
-          BOX_COLLIDERS,
-          [...CYLINDER_COLLIDERS, ...liveNpcColliders],
-          VILLAGE_HALF_SIZE,
-        );
-        posRef.current.x = resolved.x;
-        posRef.current.z = resolved.z;
+          const resolved = resolvePlayerMovement(
+            targetX,
+            targetZ,
+            PLAYER_RADIUS,
+            BOX_COLLIDERS,
+            [...CYLINDER_COLLIDERS, ...liveNpcColliders],
+            VILLAGE_HALF_SIZE,
+          );
+          posRef.current.x = resolved.x;
+          posRef.current.z = resolved.z;
+        }
       }
 
       // Slope-aware vertical movement
       const wasGrounded = groundedRef.current;
-      const groundY = getGroundHeight(posRef.current.x, posRef.current.z);
+      const groundY = currentState.isInsideArchive
+        ? ARCHIVE_INTERIOR_Y
+        : getGroundHeight(posRef.current.x, posRef.current.z);
 
       if (wasGrounded && velRef.current.y <= 0) {
         const heightDiff = posRef.current.y - groundY;
@@ -770,8 +824,9 @@ export function PlayerController() {
         }
       }
 
-      // Slippery wet laterite moss check while sprinting in rain
+      // Slippery wet laterite moss check while sprinting in outdoor rain
       if (
+        !currentState.isInsideArchive &&
         isWet &&
         wantsSprint &&
         groundedRef.current &&
@@ -830,6 +885,7 @@ export function PlayerController() {
         (item) => item.id === 'snack_parcel' || item.id === 'tea_shop_parcel',
       );
       if (
+        !currentState.isInsideArchive &&
         carryingFoodOrParcel &&
         !currentState.crowAttackActive &&
         crowCooldownRef.current <= 0 &&
@@ -845,7 +901,38 @@ export function PlayerController() {
         crowTimerRef.current = Math.max(0, crowTimerRef.current - dt * 0.5);
       }
 
-      // Evaluate nearest interactable (live NPCs, parcel, dropped parcel/snacks, delivery door, landmarks)
+      // Evaluate nearest interactable (Archive Interior vs Outdoor Vellimala world)
+      if (currentState.isInsideArchive) {
+        const indoorCandidates: InteractableInfo[] = [
+          {
+            id: 'archive_exit_door',
+            kind: 'exit_archive',
+            label: 'Step Back Down to Vayanashala Stairs',
+            position: ARCHIVE_EXIT_POS,
+            radius: 2.3,
+          },
+          {
+            id: 'archive_table_register',
+            kind: 'archive_register',
+            label: 'Read 1998 Committee Register Ledger',
+            position: ARCHIVE_TABLE_POS,
+            radius: 2.4,
+          },
+        ];
+        let bestIndoor: InteractableInfo | null = null;
+        let bestDistSq = Infinity;
+        for (const candidate of indoorCandidates) {
+          const dx = posRef.current.x - candidate.position[0];
+          const dz = posRef.current.z - candidate.position[2];
+          const distSq = dx * dx + dz * dz;
+          if (distSq <= candidate.radius * candidate.radius && distSq < bestDistSq) {
+            bestIndoor = candidate;
+            bestDistSq = distSq;
+          }
+        }
+        actionsRef.current.setNearbyInteractable(bestIndoor);
+        actionsRef.current.setCurrentZoneName('Vayanashala Upper Archive (വായനശാല മുകൾമുറി)');
+      } else {
       const candidates: InteractableInfo[] = [
         {
           id: 'delivery_door',
@@ -1100,6 +1187,23 @@ export function PlayerController() {
         }
       }
 
+      const readinessNow = computeFestivalReadiness({
+        questStates: currentState.questStates,
+        discoveredLoreCount: currentState.worldMemory.discoveredLoreIds.length,
+        festivalTasksCompleted: currentState.festivalTasksCompleted,
+        carromWins: currentState.carromWins,
+        footballGoalsScored: currentState.footballGoalsScored,
+      });
+      if (readinessNow >= 45 || currentState.worldMemory.storyChapter >= 4) {
+        candidates.push({
+          id: 'utsava_festival_crowd',
+          kind: 'festival_applause',
+          label: 'Celebrate & Applaud with Utsava Crowd',
+          position: [FESTIVAL_GROUND_POS[0] - 3.6, 0.5, FESTIVAL_GROUND_POS[2] + 1.4],
+          radius: 2.8,
+        });
+      }
+
       let best: InteractableInfo | null = null;
       let bestDistSq = Infinity;
       for (const candidate of candidates) {
@@ -1113,6 +1217,7 @@ export function PlayerController() {
       }
       actionsRef.current.setNearbyInteractable(best);
       actionsRef.current.setCurrentZoneName(resolveTownZone(posRef.current.x, posRef.current.z));
+      }
     }
 
     // Smooth Madakki-Kuthal mundu fold transition (0 = full mundu, 1 = folded up for sprinting)
@@ -1366,19 +1471,28 @@ export function PlayerController() {
       const pivotY = posRef.current.y + 1.45;
       const pivotZ = posRef.current.z;
 
-      const rawCamX = pivotX + Math.sin(camYaw) * Math.cos(camPitch) * CAMERA_DISTANCE;
-      const rawCamY = Math.max(0.65, pivotY + Math.sin(camPitch) * CAMERA_DISTANCE);
-      const rawCamZ = pivotZ + Math.cos(camYaw) * Math.cos(camPitch) * CAMERA_DISTANCE;
+      const camDist = currentState.isInsideArchive ? 4.2 : CAMERA_DISTANCE;
+      const rawCamX = pivotX + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
+      const rawCamY = currentState.isInsideArchive
+        ? Math.min(ARCHIVE_INTERIOR_Y + 3.4, Math.max(ARCHIVE_INTERIOR_Y + 1.1, pivotY + Math.sin(camPitch) * camDist))
+        : Math.max(0.65, pivotY + Math.sin(camPitch) * camDist);
+      const rawCamZ = pivotZ + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
 
-      const safeCam = resolveCameraObstruction(
-        pivotX,
-        pivotY,
-        pivotZ,
-        rawCamX,
-        rawCamY,
-        rawCamZ,
-        BOX_COLLIDERS,
-      );
+      const safeCam = currentState.isInsideArchive
+        ? {
+            x: Math.max(-5.1, Math.min(5.1, rawCamX)),
+            y: rawCamY,
+            z: Math.max(-3.9, Math.min(3.9, rawCamZ)),
+          }
+        : resolveCameraObstruction(
+            pivotX,
+            pivotY,
+            pivotZ,
+            rawCamX,
+            rawCamY,
+            rawCamZ,
+            BOX_COLLIDERS,
+          );
 
       camTargetVecRef.current.set(safeCam.x, safeCam.y, safeCam.z);
       camera.position.lerp(camTargetVecRef.current, Math.min(1, dt * 14));

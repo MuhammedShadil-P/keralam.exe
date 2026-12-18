@@ -261,6 +261,7 @@ export interface QuestProgress {
 }
 
 export type GraphicsQuality = 'low' | 'medium' | 'high';
+export type TouchControlsMode = 'auto' | 'on' | 'off';
 
 export interface GameSettings {
   readonly graphicsQuality: GraphicsQuality;
@@ -270,6 +271,7 @@ export interface GameSettings {
   readonly rainEffectsEnabled: boolean;
   readonly invertCameraY: boolean;
   readonly sprintToggle: boolean;
+  readonly touchControls?: TouchControlsMode;
 }
 
 export interface SavePlayerTransform {
@@ -465,6 +467,9 @@ export type InteractableKind =
   | 'home_decor'
   | 'story_lore'
   | 'vayanashala_archive'
+  | 'exit_archive'
+  | 'archive_register'
+  | 'festival_applause'
   | 'village_bicycle'
   | 'coop_parcel'
   | 'coop_delivery';

@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
-import { DoubleSide } from 'three';
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { DoubleSide, type Group } from 'three';
 import {
   CANAL_MAIN_BRIDGE_Z,
   CANAL_SOUTH_BRIDGE_Z,
@@ -8,6 +9,7 @@ import {
   FOOTBALL_GROUND_POS,
   MARKET_CENTER_POS,
 } from '../../../data/worldData';
+import { computeFestivalReadiness } from '../../../data/story';
 import { useGameStore } from '../../../state/gameStore';
 import {
   BRIDGE_DECK_HEIGHT,
@@ -377,12 +379,40 @@ export function FestivalGround() {
   const { state } = useGameStore();
   const isPowerCut = (state.eventManager.activeEvents.power_cut ?? 0) > 0;
   const isEvening = state.timeOfDay === 'evening' || state.timeOfDay === 'night';
+  const festivalReadiness = computeFestivalReadiness({
+    questStates: state.questStates,
+    discoveredLoreCount: state.worldMemory.discoveredLoreIds.length,
+    festivalTasksCompleted: state.festivalTasksCompleted,
+    carromWins: state.carromWins,
+    footballGoalsScored: state.footballGoalsScored,
+  });
+  const ending = state.worldMemory.endingUnlocked;
   const showFestivalDecor =
     isEvening ||
+    festivalReadiness >= 30 ||
+    state.worldMemory.storyChapter >= 4 ||
     state.questStates.current_poyee_kavala?.status === 'active' ||
     state.questStates.festival_mic_disaster?.status === 'active';
+  const showFolkCrowd =
+    festivalReadiness >= 45 || state.worldMemory.storyChapter >= 4 || ending !== null;
   const electricBulbsOn = isEvening && !isPowerCut;
   const bulbColors = ['#ff5a36', '#ffd23f', '#42d674', '#ff7ae2', '#42b8ff'];
+  const crowdRef = useRef<Group>(null);
+  const performersRef = useRef<Group>(null);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    if (crowdRef.current && showFolkCrowd) {
+      crowdRef.current.children.forEach((child, idx) => {
+        child.position.y = FESTIVAL_TERRACE_HEIGHT + Math.abs(Math.sin(t * 4.2 + idx * 1.1)) * 0.12;
+      });
+    }
+    if (performersRef.current && showFolkCrowd) {
+      performersRef.current.children.forEach((child, idx) => {
+        child.rotation.z = Math.sin(t * 6.5 + idx * 1.5) * 0.12;
+      });
+    }
+  });
 
   const terraceRampAngle = Math.atan2(FESTIVAL_TERRACE_HEIGHT, 2.8);
 
@@ -437,12 +467,67 @@ export function FestivalGround() {
           position={[0, 3.65, 0.45]}
           width={4.2}
           height={0.76}
-          title="ഉത്സവ പറമ്പ്"
-          subtitle="UTSAVA FESTIVAL GROUND"
+          title={ending ? 'ഉത്സവ സമാപനം • VELLIMALA' : 'ഉത്സവ പറമ്പ്'}
+          subtitle={
+            ending === 'heritage_library'
+              ? 'UTSAVA • HERITAGE LIBRARY DEDICATION'
+              : ending === 'youth_cultural_hub'
+                ? 'UTSAVA • KAVALA YOUTH CULTURAL HUB'
+                : ending === 'quiet_archive'
+                  ? 'UTSAVA • KEEPER OF QUIET MONSOONS'
+                  : `UTSAVA FESTIVAL GROUND (${festivalReadiness}% READY)`
+          }
           bgColor="#7d1f18"
           borderColor="#ffd24c"
         />
       </group>
+
+      {/* Dynamic Chenda Folk Performers on Stage (Readiness >= 45% / Ch 4+ / Finale) */}
+      {showFolkCrowd && (
+        <group ref={performersRef} position={[0, FESTIVAL_TERRACE_HEIGHT + 0.85, -6.0]}>
+          {[-1.6, 1.6].map((px, pi) => (
+            <group key={`performer_${pi}`} position={[px, 0, -0.55]}>
+              <mesh position={[0, 0.48, 0]} castShadow>
+                <cylinderGeometry args={[0.18, 0.24, 0.92, 8]} />
+                <meshStandardMaterial color={pi === 0 ? '#f6f3e8' : '#b83d2a'} roughness={0.8} />
+              </mesh>
+              <mesh position={[0, 1.08, 0]} castShadow>
+                <sphereGeometry args={[0.16, 10, 10]} />
+                <meshStandardMaterial color="#8f5938" roughness={0.75} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      )}
+
+      {/* Dynamic Utsava Applause Crowd around Nilavilakku */}
+      {showFolkCrowd && (
+        <group ref={crowdRef}>
+          {[
+            [-3.8, 1.8, '#e09f3e'],
+            [-3.2, -0.8, '#37827d'],
+            [3.8, 1.6, '#c94338'],
+            [3.2, -1.0, '#4e8a7c'],
+            [-4.6, 4.0, '#8c4b68'],
+            [4.5, 4.1, '#2d6a4f'],
+          ].map(([cx, cz, shirt], idx) => (
+            <group key={`crowd_${idx}`} position={[cx as number, FESTIVAL_TERRACE_HEIGHT, cz as number]}>
+              <mesh position={[0, 0.36, 0]} castShadow>
+                <cylinderGeometry args={[0.18, 0.2, 0.7, 8]} />
+                <meshStandardMaterial color="#f5f2e8" roughness={0.85} />
+              </mesh>
+              <mesh position={[0, 0.92, 0]} castShadow>
+                <boxGeometry args={[0.38, 0.5, 0.24]} />
+                <meshStandardMaterial color={shirt as string} roughness={0.8} />
+              </mesh>
+              <mesh position={[0, 1.32, 0]} castShadow>
+                <sphereGeometry args={[0.15, 10, 10]} />
+                <meshStandardMaterial color="#9c6644" roughness={0.75} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      )}
 
       {/* Center Stone Pedestal + Golden Nilavilakku Lamp */}
       <group position={[0, FESTIVAL_TERRACE_HEIGHT, 0]}>

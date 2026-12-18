@@ -93,9 +93,10 @@ try {
     assert.deepEqual(v1.data.photos, []);
     assert.deepEqual(v1.data.ownedDecorIds, []);
 
-    const settings = saveMod.sanitizeSettings({ soundVolume: 4.5, cameraSensitivity: -2 });
+    const settings = saveMod.sanitizeSettings({ soundVolume: 4.5, cameraSensitivity: -2, touchControls: 'on' });
     assert.equal(settings.soundVolume, 1);
     assert.equal(settings.cameraSensitivity, 0.4);
+    assert.equal(settings.touchControls, 'on');
   });
 
   test('Carrom physics initializes 12+ pieces (coins, queen, striker) and steps moving striker cleanly', () => {

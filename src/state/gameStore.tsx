@@ -12,6 +12,7 @@ import { DIALOGUE_NODES } from '../data/dialogue';
 import { FIRST_MISSION, QUEST_CATALOG, QUEST_MAP } from '../data/missions';
 import { HOME_DECOR_MAP, MAX_SAVED_PHOTOS } from '../data/homeDecor';
 import {
+  ARCHIVE_INTERIOR_Y,
   buildChapterCinematic,
   buildEndingCinematic,
   computeFestivalReadiness,
@@ -223,6 +224,7 @@ export interface CentralGameState {
   readonly worldMemory: WorldMemoryState;
   readonly activeCinematic: CinematicSequence | null;
   readonly isRidingBicycle: boolean;
+  readonly isInsideArchive: boolean;
 }
 
 const INITIAL_MONEY = 40;
@@ -359,6 +361,7 @@ const initialState: CentralGameState = {
   worldMemory: createInitialWorldMemory(),
   activeCinematic: null,
   isRidingBicycle: false,
+  isInsideArchive: false,
 };
 
 function clampTransformSafely(raw: SavePlayerTransform): SavePlayerTransform {
@@ -536,6 +539,9 @@ type GameAction =
   | { type: 'TOGGLE_BICYCLE' }
   | { type: 'DISMISS_CINEMATIC' }
   | { type: 'TRIGGER_OPENING_CINEMATIC' }
+  | { type: 'EXIT_ARCHIVE' }
+  | { type: 'READ_ARCHIVE_REGISTER' }
+  | { type: 'CELEBRATE_FESTIVAL_CROWD' }
   | { type: 'BUY_SNACK_PARCEL' }
   | { type: 'TRIGGER_CROW_ATTACK'; isDebug?: boolean }
   | { type: 'RESOLVE_CROW_ATTACK'; defended: boolean }
@@ -1924,14 +1930,69 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
           'comedy',
         );
       }
+      const enterTransform: SavePlayerTransform = {
+        x: 0,
+        y: ARCHIVE_INTERIOR_Y,
+        z: 2.0,
+        yaw: Math.PI,
+      };
+      return withNotification(
+        {
+          ...state,
+          isInsideArchive: true,
+          isRidingBicycle: false,
+          loadedPlayerTransform: enterTransform,
+          playerLoadTick: state.playerLoadTick + 1,
+          worldMemory: { ...state.worldMemory, readingRoomUnlocked: true },
+        },
+        '📖 Entered Upper Vayanashala Archive Reading Room! Inspect the shelf, table register, or Exit Door [E].',
+        'info',
+      );
+    }
+
+    case 'EXIT_ARCHIVE': {
+      const outsideTransform: SavePlayerTransform = clampTransformSafely({
+        x: -14.2,
+        y: 0,
+        z: -29.0,
+        yaw: 0,
+      });
+      return withNotification(
+        {
+          ...state,
+          isInsideArchive: false,
+          loadedPlayerTransform: outsideTransform,
+          playerLoadTick: state.playerLoadTick + 1,
+        },
+        '🚪 Stepped back down to Vayanashala courtyard.',
+        'info',
+      );
+    }
+
+    case 'READ_ARCHIVE_REGISTER': {
       const count = state.worldMemory.discoveredLoreIds.length;
       return withNotification(
         {
           ...state,
-          worldMemory: { ...state.worldMemory, readingRoomUnlocked: true },
+          npcTrust: {
+            ...state.npcTrust,
+            npc_unniyettan: Math.min(100, (state.npcTrust.npc_unniyettan ?? 20) + 5),
+          },
         },
-        `📖 Vayanashala Archive: Dusty bookshelves & 1998 flood-damage registers (${count}/4 historical records logged). Speak to Unniyettan!`,
+        `📜 1998 Register Entry: "₹4,200 marked missing during July flood." (${count}/4 lore clues mounted on gallery wall).`,
         'info',
+      );
+    }
+
+    case 'CELEBRATE_FESTIVAL_CROWD': {
+      return withNotification(
+        {
+          ...state,
+          fame: clampReputationStat(state.fame + 2, 0, 100),
+          reputation: clampReputationStat(state.reputation + 1, 0, 100),
+        },
+        '🥁 Chenda thunder & crowd applause roar across Utsava Ground! (+2 Fame, +1 Respect)',
+        'success',
       );
     }
 
@@ -2755,6 +2816,7 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         isCompletionOpen: false,
         activeCinematic: null,
         isRidingBicycle: false,
+        isInsideArchive: false,
       };
 
     case 'RESUME_FROM_MAIN_MENU':
@@ -2900,6 +2962,7 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         isCompletionOpen: false,
         activeCinematic: null,
         isRidingBicycle: false,
+        isInsideArchive: false,
         worldMemory: data.worldMemory ?? createInitialWorldMemory(),
         npcTrust: data.npcTrust ?? createInitialNpcTrustMap(),
       });
@@ -2938,6 +3001,7 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
           worldMemory: createInitialWorldMemory(),
           npcTrust: createInitialNpcTrustMap(),
           isRidingBicycle: false,
+          isInsideArchive: false,
         },
         'Started a fresh Day 1 game in Vellimala (Kavala Junction)!',
         'info',
@@ -3292,6 +3356,24 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       if (target.kind === 'vayanashala_archive') {
         playParcelSound('pickup');
         dispatch({ type: 'INSPECT_VAYANASHALA_ARCHIVE' });
+        return;
+      }
+
+      if (target.kind === 'exit_archive') {
+        playUiSound('click');
+        dispatch({ type: 'EXIT_ARCHIVE' });
+        return;
+      }
+
+      if (target.kind === 'archive_register') {
+        playPaChimeSound();
+        dispatch({ type: 'READ_ARCHIVE_REGISTER' });
+        return;
+      }
+
+      if (target.kind === 'festival_applause') {
+        playPaChimeSound();
+        dispatch({ type: 'CELEBRATE_FESTIVAL_CROWD' });
         return;
       }
 

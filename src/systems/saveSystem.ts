@@ -35,6 +35,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   rainEffectsEnabled: true,
   invertCameraY: false,
   sprintToggle: false,
+  touchControls: 'auto',
 };
 
 export type ParseSaveResult =
@@ -111,6 +112,10 @@ export function sanitizeSettings(raw: unknown): GameSettings {
       typeof raw.sprintToggle === 'boolean'
         ? raw.sprintToggle
         : DEFAULT_GAME_SETTINGS.sprintToggle,
+    touchControls:
+      raw.touchControls === 'on' || raw.touchControls === 'off'
+        ? raw.touchControls
+        : 'auto',
   };
 }
 

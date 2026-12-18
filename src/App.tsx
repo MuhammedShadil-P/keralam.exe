@@ -15,6 +15,7 @@ import { HudOverlay } from './components/ui/HudOverlay';
 import { LoadingScreen } from './components/ui/LoadingScreen';
 import { MainMenuModal } from './components/ui/MainMenuModal';
 import { MissionTrackerModal } from './components/ui/MissionTrackerModal';
+import { MobileTouchControls } from './components/ui/MobileTouchControls';
 import { MultiplayerModal } from './components/ui/MultiplayerModal';
 import { PauseMenu } from './components/ui/PauseMenu';
 import { PhoneModal } from './components/ui/PhoneModal';
@@ -37,6 +38,7 @@ export function App() {
               <GameScene onSceneReady={() => setSceneReady(true)} />
             </ErrorBoundary>
             <HudOverlay />
+            <MobileTouchControls />
             <TeaBenchOverlay />
             <BlackboardModal />
             <DialogueModal />

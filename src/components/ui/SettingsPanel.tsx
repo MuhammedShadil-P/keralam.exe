@@ -147,7 +147,7 @@ export function SettingsPanel() {
       </div>
 
       {/* Rain & Controls Toggles */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
         <button
           type="button"
           onClick={() => updateSettings({ rainEffectsEnabled: !state.settings.rainEffectsEnabled })}
@@ -204,6 +204,32 @@ export function SettingsPanel() {
           }}
         >
           🏃 Shift: {state.settings.sprintToggle ? 'Toggle' : 'Hold'}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const cur = state.settings.touchControls ?? 'auto';
+            const next = cur === 'auto' ? 'on' : cur === 'on' ? 'off' : 'auto';
+            playUiSound('click');
+            updateSettings({ touchControls: next });
+          }}
+          style={{
+            padding: '7px 6px',
+            borderRadius: 8,
+            fontSize: 11,
+            fontWeight: 600,
+            border:
+              state.settings.touchControls === 'on'
+                ? '1px solid rgba(72, 199, 116, 0.75)'
+                : '1px solid rgba(255,255,255,0.12)',
+            background:
+              state.settings.touchControls === 'on'
+                ? 'rgba(72, 199, 116, 0.2)'
+                : 'rgba(255,255,255,0.05)',
+            color: 'var(--text-main)',
+          }}
+        >
+          📱 Touch UI: {(state.settings.touchControls ?? 'auto').toUpperCase()}
         </button>
       </div>
     </div>
