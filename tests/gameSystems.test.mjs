@@ -116,14 +116,18 @@ try {
     assert.ok(resolved.z >= -6.66);
   });
 
-  test('Six-chapter story data, relationship tiers, festival readiness & lore conditions evaluate accurately', () => {
+  test('Six-chapter story data, Rashomon witness accounts, relationship tiers, festival readiness & save migration evaluate accurately', () => {
     assert.equal(storyMod.VELLIMALA_STORY_CHAPTERS.length, 6);
     assert.equal(storyMod.STORY_LORE_ITEMS.length, 4);
+    assert.equal(storyMod.VILLAGE_WITNESS_ACCOUNTS.length, 6);
     assert.equal(storyMod.NPC_PROFILES.length, 10);
     assert.equal(storyMod.getNpcFriendshipTier(10), 'Stranger');
     assert.equal(storyMod.getNpcFriendshipTier(45), 'Acquaintance');
     assert.equal(storyMod.getNpcFriendshipTier(65), 'Friend');
     assert.equal(storyMod.getNpcFriendshipTier(85), 'Confidant');
+
+    const studioPhoto = storyMod.STORY_LORE_ITEMS.find((i) => i.id === 'lore_studio_photo_1988');
+    assert.ok(studioPhoto && studioPhoto.summary.includes('Madhavan'));
 
     const readiness = storyMod.computeFestivalReadiness({
       questStates: { parambu_messi_final: { status: 'completed' }, festival_mic_disaster: { status: 'completed' } },
@@ -163,15 +167,36 @@ try {
         version: 2,
         wallet: { currentMoney: 120 },
         reputation: 40,
-        worldMemory: { storyChapter: 5, completedChapters: [1, 2, 3, 4], disputeResolution: 'mediate_peace', hasBicycle: true },
+        worldMemory: {
+          storyChapter: 5,
+          completedChapters: [1, 2, 3, 4],
+          witnessIdsRecorded: ['witness_unni', 'witness_chandran', 'invalid_id'],
+          disputeResolution: 'mediate_peace',
+          hasBicycle: true,
+        },
         npcTrust: { kunjuettan: 80 },
       }),
     );
     assert.equal(saved.status, 'ok');
     assert.equal(saved.data.worldMemory.storyChapter, 5);
+    assert.deepEqual(saved.data.worldMemory.witnessIdsRecorded, ['witness_unni', 'witness_chandran']);
     assert.equal(saved.data.worldMemory.disputeResolution, 'mediate_peace');
     assert.equal(saved.data.worldMemory.hasBicycle, true);
     assert.equal(saved.data.npcTrust.kunjuettan, 80);
+
+    const revivedHeadlines = rumorMod.generateMorningHeadlines({
+      dayNumber: 2,
+      missionStage: 'completed',
+      hasDroppedParcelInRain: false,
+      unpaidTeaCount: 0,
+      teaPurchasedCount: 3,
+      damageControlStage: 'inactive',
+      discoveredClueIds: [],
+      collectedItemIds: [],
+      witnessCount: 2,
+    });
+    assert.ok(revivedHeadlines.some((h) => h.id.includes('tea_revived')));
+    assert.ok(revivedHeadlines.some((h) => h.id.includes('conflicting_memories')));
   });
 } finally {
   await vite.close();

@@ -116,10 +116,19 @@ export interface StoryLoreItem {
 export type DisputeResolutionChoice = 'mediate_peace' | 'expose_publicly';
 export type VayanashalaPurposeChoice = 'heritage_library' | 'youth_cultural_hub' | 'quiet_archive';
 
+export type WitnessAccountId =
+  | 'witness_unni'
+  | 'witness_chandran'
+  | 'witness_babu'
+  | 'witness_saji'
+  | 'witness_kuttappan'
+  | 'witness_saraswathi';
+
 export interface WorldMemoryState {
   readonly storyChapter: StoryChapterNumber;
   readonly completedChapters: readonly StoryChapterNumber[];
   readonly discoveredLoreIds: readonly StoryLoreId[];
+  readonly witnessIdsRecorded: readonly WitnessAccountId[];
   readonly memoriesRecorded: readonly string[];
   readonly disputeResolution: DisputeResolutionChoice | null;
   readonly vayanashalaPurpose: VayanashalaPurposeChoice | null;
@@ -347,7 +356,13 @@ export type DialogueAction =
   | 'choose_purpose_library'
   | 'choose_purpose_youth_hub'
   | 'choose_purpose_archive'
-  | 'gift_bicycle_kunjuettan';
+  | 'gift_bicycle_kunjuettan'
+  | 'record_witness_unni'
+  | 'record_witness_chandran'
+  | 'record_witness_babu'
+  | 'record_witness_saji'
+  | 'record_witness_kuttappan'
+  | 'record_witness_saraswathi';
 
 export interface DialogueCondition {
   readonly missionStages?: readonly MissionStage[];

@@ -16,9 +16,16 @@ export function GameScene({ onSceneReady }: { readonly onSceneReady?: () => void
   const quality = state.settings.graphicsQuality;
   const dpr: number | [number, number] =
     quality === 'high' ? [1, 2] : quality === 'medium' ? [1, 1.5] : 1;
+  const shouldPause3dLoop =
+    state.isMainMenuOpen ||
+    state.isPaused ||
+    state.isPhoneOpen ||
+    state.activeMiniGame !== null ||
+    state.activeShopId !== null;
 
   return (
     <Canvas
+      frameloop={shouldPause3dLoop ? 'demand' : 'always'}
       shadows={quality !== 'low'}
       dpr={dpr}
       resize={{ debounce: 0 }}

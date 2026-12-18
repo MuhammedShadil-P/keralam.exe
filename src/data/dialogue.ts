@@ -125,11 +125,18 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     id: 'chandran_base_1',
     speaker: 'Chandrettan',
     speakerRole: "Chandran's Tea Shop Owner",
-    malayalamText: 'വരൂ മോനേ! നല്ല മീറ്റർ ചായ വേണോ, അതോ ചൂട് ഉള്ളിവടയോ?',
-    englishSubtitle: 'Welcome, kiddo! Fresh meter-chai pulled extra high, or hot onion vada?',
+    malayalamText:
+      'വരൂ മോനേ... ബൈപ്പാസ് തുറന്നതോടെ ബഞ്ചുകൾ കാലിയാണെങ്കിലും നിന്റെ അച്ഛന്റെ മകന് സമോവർ എന്നും ചൂടാണ്.',
+    englishSubtitle:
+      'Come sit, monu... Since the highway bypass opened, half these benches stay empty—but for Madhavan’s son, my samovar always boils.',
     choices: [
-      { label: 'How is business today, Chandrettan?', nextNodeId: 'chandran_base_2' },
-      { label: 'Maybe after my walk!', nextNodeId: null },
+      { label: 'Why are people staying away from Chaya Kada?', nextNodeId: 'chandran_base_2' },
+      {
+        label: 'Ask about the 1998 Vayanashala incident & your struggle.',
+        nextNodeId: 'chandran_witness_1998',
+        action: 'record_witness_chandran',
+      },
+      { label: 'I will bring business back, Chandrettan!', nextNodeId: null },
     ],
   },
   chandran_base_2: {
@@ -137,10 +144,27 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     speaker: 'Chandrettan',
     speakerRole: "Chandran's Tea Shop Owner",
     malayalamText:
-      'കച്ചവടം ഉഷാർ! പക്ഷെ കുഞ്ഞുവേട്ടൻ ചായ കുടിക്കാതെ മൂന്ന് മണിക്കൂർ രാഷ്ട്രീയം പറയും എന്നാണ് ഒരേയൊരു പരാതി.',
+      'നഗരത്തിലെ ബേക്കറികളിലേക്ക് എല്ലാവരും പോയി. പിന്നെ 98-ലെ വായനശാലയുടെ പേരിലുള്ള പഴയ സംശയവും ആരും മറന്നിട്ടില്ല.',
     englishSubtitle:
-      'Business is booming! My only problem is Kunjuettan—three hours of politics per one ₹10 tea.',
-    choices: [{ label: 'Haha, classic Kavala math.', nextNodeId: null }],
+      'Young folks speed to shiny bypass bakeries now. And between you and me—nobody has forgotten the old ’98 Vayanashala whisper against my name either.',
+    choices: [
+      {
+        label: 'Tell me your side of 1998, Chandrettan.',
+        nextNodeId: 'chandran_witness_1998',
+        action: 'record_witness_chandran',
+      },
+      { label: 'Maybe after my walk!', nextNodeId: null },
+    ],
+  },
+  chandran_witness_1998: {
+    id: 'chandran_witness_1998',
+    speaker: 'Chandrettan',
+    speakerRole: "Chandran's Tea Shop Owner",
+    malayalamText:
+      'മഴയിൽ തകർന്ന മേൽക്കൂര കമ്മിറ്റി കൂടാൻ കാത്തുനിൽക്കില്ല മോനേ... അന്നത്തെ വിളി ഇന്നും നാട് തിരിച്ചു പറഞ്ഞിട്ടില്ല.',
+    englishSubtitle:
+      'All I can say is this: a collapsing roof in July rain cannot wait for a committee meeting. The village remembers everything—yet nobody remembers what actually mattered. Drink a glass of tea on the porch whenever you can; it helps keep these lights on.',
+    choices: [{ label: 'Recorded in Story Journal. I will find the full truth.', nextNodeId: null }],
   },
   chandran_rain_1: {
     id: 'chandran_rain_1',
@@ -158,7 +182,14 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     malayalamText: 'ഓ, നമ്മുടെ നാട്ടിലെ മിടുക്കൻ! ഇനി നിനക്ക് ചായയിൽ ഏലക്കായ കൂടുതൽ ഇടാം കേട്ടോ!',
     englishSubtitle:
       'Ah, our town\'s trusted courier hero! From now on you get extra cardamom in every glass.',
-    choices: [{ label: 'VIP treatment! Thank you, Chandrettan.', nextNodeId: null }],
+    choices: [
+      {
+        label: 'Ask Chandrettan about 1998 & how the tea shop is holding up.',
+        nextNodeId: 'chandran_witness_1998',
+        action: 'record_witness_chandran',
+      },
+      { label: 'VIP treatment! Thank you, Chandrettan.', nextNodeId: null },
+    ],
   },
   chandran_night_1: {
     id: 'chandran_night_1',
@@ -180,8 +211,23 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
       'Boss, need a lift? I can fly you anywhere like an airplane—just don\'t mention the meter!',
     choices: [
       { label: 'Why do they call you Turbo Saji?', nextNodeId: 'saji_base_2' },
+      {
+        label: 'Did you see anything that stormy ’98 Vayanashala night?',
+        nextNodeId: 'saji_witness_1998',
+        action: 'record_witness_saji',
+      },
       { label: 'I\'m walking today, Saji chetta.', nextNodeId: null },
     ],
+  },
+  saji_witness_1998: {
+    id: 'saji_witness_1998',
+    speaker: 'Turbo Saji',
+    speakerRole: 'Kavala Auto Driver',
+    malayalamText:
+      'മിന്നൽ വെളിച്ചത്തിൽ രണ്ട് പേർ മണ്ണെണ്ണ വിളക്കുമായി തവിട്ടു കവറുമായി ഓടുന്നത് ഞാൻ കണ്ടു! പഞ്ചായത്ത് തെരഞ്ഞെടുപ്പ് കാശാണെന്നാണ് ഞാൻ വിചാരിച്ചത്!',
+    englishSubtitle:
+      'Swear on my spare tire! During the ’98 monsoon blackout I saw two soaked figures sprint past Menon Lane carrying a brown envelope and a hurricane lamp! Whole Kavala figured it was midnight election cash!',
+    choices: [{ label: 'Interesting version, Saji chetta—saved to Journal.', nextNodeId: null }],
   },
   saji_base_2: {
     id: 'saji_base_2',
@@ -208,7 +254,14 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     malayalamText: 'നിന്നെപ്പോലെ മിടുക്കന്മാർക്ക് സജിയുടെ ഓട്ടോയിൽ എന്നും ഫ്രണ്ട് സീറ്റ് ഫ്രീയാണ്!',
     englishSubtitle:
       'Respect! For someone with your town reputation, Saji\'s front corner seat is always reserved.',
-    choices: [{ label: 'Appreciate it, Turbo!', nextNodeId: null }],
+    choices: [
+      {
+        label: 'Did you really see something on that stormy ’98 night?',
+        nextNodeId: 'saji_witness_1998',
+        action: 'record_witness_saji',
+      },
+      { label: 'Appreciate it, Turbo!', nextNodeId: null },
+    ],
   },
   saji_night_1: {
     id: 'saji_night_1',
@@ -276,8 +329,23 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
       'Lower your voice, youngster. Serious newspaper reading and championship carrom geometry are happening here.',
     choices: [
       { label: 'Still undefeated on the carrom board?', nextNodeId: 'unni_base_2' },
+      {
+        label: 'Why is the upper Vayanashala locked since 1998?',
+        nextNodeId: 'unni_witness_1998',
+        action: 'record_witness_unni',
+      },
       { label: 'Respecting library silence!', nextNodeId: null },
     ],
+  },
+  unni_witness_1998: {
+    id: 'unni_witness_1998',
+    speaker: 'Unniyettan',
+    speakerRole: 'Vayanashala Carrom Champion',
+    malayalamText:
+      'ചന്ദ്രനും നിന്റെ അച്ഛൻ മാധവനും കൂടി ഒരു വാക്ക് പറയാതെ ആ ₹4,200 മാറ്റിവെച്ചു! സത്യസന്ധത ഇല്ലാത്തവരുടെ അടുത്ത് ഞാൻ വാതിൽ തുറക്കില്ല.',
+    englishSubtitle:
+      'Your father Madhavan and Chandran quietly took ₹4,200 from my Vayanashala renovation tin on a flooded Tuesday without even signing a voucher! So I turned the brass key and never reopened it.',
+    choices: [{ label: 'That doesn’t sound like Appan... Logged in Journal.', nextNodeId: null }],
   },
   unni_base_2: {
     id: 'unni_base_2',
@@ -295,7 +363,14 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     malayalamText: 'നല്ല പേരുള്ള കുട്ടിയാണ് നീ. വേണമെങ്കിൽ നിനക്ക് ഇന്നത്തെ പത്രത്തിന്റെ അവസാന പേജ് വായിക്കാൻ തരാം!',
     englishSubtitle:
       'Since everyone speaks highly of you, I might actually let you borrow the sports page of today\'s newspaper!',
-    choices: [{ label: 'An historic honor, Unniyettan!', nextNodeId: null }],
+    choices: [
+      {
+        label: 'Ask Unniyettan why Vayanashala stayed locked since 1998.',
+        nextNodeId: 'unni_witness_1998',
+        action: 'record_witness_unni',
+      },
+      { label: 'An historic honor, Unniyettan!', nextNodeId: null },
+    ],
   },
   unni_night_1: {
     id: 'unni_night_1',
@@ -317,8 +392,23 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
       'Look at this clipboard—every bridge plank and roadside drain in Kavala is officially logged!',
     choices: [
       { label: 'Working hard, Kuttappan chetta!', nextNodeId: 'kuttappan_base_2' },
+      {
+        label: 'What does your ’98 Panchayat log say about Vayanashala?',
+        nextNodeId: 'kuttappan_witness_1998',
+        action: 'record_witness_kuttappan',
+      },
       { label: 'Carry on with the inspection.', nextNodeId: null },
     ],
+  },
+  kuttappan_witness_1998: {
+    id: 'kuttappan_witness_1998',
+    speaker: 'Kuttappan',
+    speakerRole: 'Panchayat Road & Canal Worker',
+    malayalamText:
+      'എന്റെ ക്ലിപ്പ്ബോർഡിൽ കവല റോഡിന് കേടില്ലെന്ന് എഴുതിയിട്ടുണ്ടായിരുന്നു—പക്ഷേ വായനശാല മേൽക്കൂര ഇന്നും ചോരുന്നു! ആ പണം എവിടെ പോയി?',
+    englishSubtitle:
+      'Look at my ’98 flood register—zero culvert repairs were ever billed on Kavala Road, yet the Reading Room roof still leaked! Everyone says the money vanished upward into thin air.',
+    choices: [{ label: 'Another conflicting memory... Noted in Journal.', nextNodeId: null }],
   },
   kuttappan_base_2: {
     id: 'kuttappan_base_2',
@@ -370,11 +460,26 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     speakerRole: 'Menon House Neighbour',
     malayalamText: 'മോനേ, പഠിത്തമൊക്കെ എങ്ങനെയുണ്ട്? കവലയിൽ വെറുതെ നടക്കാതെ വായനശാലയിലും ഒന്ന് കയറണം കേട്ടോ.',
     englishSubtitle:
-      'How are studies going, dear? Don\'t just roam Kavala Junction—drop by Vayanashala Reading Room too!',
+      'How are things going, dear? Don\'t just roam Kavala Junction—drop by Vayanashala Reading Room too!',
     choices: [
       { label: 'I was just heading that way, Teacher.', nextNodeId: 'saraswathi_base_2' },
+      {
+        label: 'Teacher, what do you remember from the ’98 floods?',
+        nextNodeId: 'saraswathi_witness_1998',
+        action: 'record_witness_saraswathi',
+      },
       { label: 'Will definitely visit!', nextNodeId: null },
     ],
+  },
+  saraswathi_witness_1998: {
+    id: 'saraswathi_witness_1998',
+    speaker: 'Saraswathi Teacher',
+    speakerRole: 'Menon House Neighbour',
+    malayalamText:
+      'പ്രളയരാത്രിയിൽ തകർന്ന മേൽക്കൂര നേരം വെളുത്തപ്പോൾ ആരോ ശരിയാക്കി തന്നിരുന്നു... ആരാണെന്ന് ഇന്നും അറിയില്ല.',
+    englishSubtitle:
+      'During the July ’98 storm, half my roof collapsed over my pupils’ books—yet at dawn, carpenters arrived paid in full by an anonymous donor! Your father Madhavan smiled and said "Vellimala looks after its teachers."',
+    choices: [{ label: 'Appan and Chandrettan... Recorded in Story Journal.', nextNodeId: null }],
   },
   saraswathi_base_2: {
     id: 'saraswathi_base_2',
@@ -392,7 +497,14 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     malayalamText: 'നീ കൊണ്ടുവന്ന പാഴ്സലിലെ മാങ്ങാ അച്ചാർ ഒന്നാംതരം! ഇനി എന്തെങ്കിലും സഹായം വേണമെങ്കിൽ നിന്നോട് തന്നെ പറയാം.',
     englishSubtitle:
       'That mango pickle you delivered was top class! You\'ve earned everyone\'s trust in Residential Streets.',
-    choices: [{ label: 'Anytime, Teacher!', nextNodeId: null }],
+    choices: [
+      {
+        label: 'Teacher, how did your roof get fixed in the ’98 monsoon?',
+        nextNodeId: 'saraswathi_witness_1998',
+        action: 'record_witness_saraswathi',
+      },
+      { label: 'Anytime, Teacher!', nextNodeId: null },
+    ],
   },
 
   // ================= BABU CHETTAN (Shopkeeper) =================
@@ -405,8 +517,23 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
       'Fresh local Nendran bananas, Tellicherry pepper, clay pots—everything fresh! Welcome to Chanthapadi Market!',
     choices: [
       { label: 'How are market prices today?', nextNodeId: 'babu_base_2' },
+      {
+        label: 'People say Chanthapadi knows what happened to ’98 Vayanashala...',
+        nextNodeId: 'babu_witness_1998',
+        action: 'record_witness_babu',
+      },
       { label: 'Just browsing, Babu chetta.', nextNodeId: null },
     ],
+  },
+  babu_witness_1998: {
+    id: 'babu_witness_1998',
+    speaker: 'Babu Chettan',
+    speakerRole: 'Chanthapadi Market Shopkeeper',
+    malayalamText:
+      'അന്ന് അർദ്ധരാത്രി നനഞ്ഞ നോട്ടുകളുമായി ആരോ മില്ലിൽ നിന്ന് പ്ലാവ് തടി വാങ്ങിയെന്ന് ചന്തയിൽ പാട്ടായിരുന്നു!',
+    englishSubtitle:
+      'Between you and me, the spice bazaar swore Chandran bought jackfruit timber at midnight in ’98 with soaked committee notes to build a new tea shed—though his shop still looks half-broken today!',
+    choices: [{ label: 'Market rumors never match reality... Logged in Journal.', nextNodeId: null }],
   },
   babu_base_2: {
     id: 'babu_base_2',
@@ -424,7 +551,14 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     malayalamText: 'നീയാണല്ലോ നമ്മുടെ വിശ്വസ്തൻ! അടുത്ത തവണ നല്ല പഴക്കുല ഡിസ്കൗണ്ടിൽ തരാം കേട്ടോ.',
     englishSubtitle:
       'Word travels fast—since you\'re trusted around town, I\'ll give you the best banana bunch at special local rate!',
-    choices: [{ label: 'Thank you, Babu chetta!', nextNodeId: null }],
+    choices: [
+      {
+        label: 'What did market folks say happened to ’98 Vayanashala?',
+        nextNodeId: 'babu_witness_1998',
+        action: 'record_witness_babu',
+      },
+      { label: 'Thank you, Babu chetta!', nextNodeId: null },
+    ],
   },
   babu_night_1: {
     id: 'babu_night_1',
@@ -589,6 +723,11 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
       'SIR!! Wait—aren\'t you "Kavala Zidane Shaji" from the Ernakulam District Sevens finals?! Half the market thinks a pro striker just moved here!',
     choices: [
       { label: 'Haha, just delivering parcels around town, Saji chetta!', nextNodeId: null },
+      {
+        label: 'Actually, did you see something on that stormy ’98 night?',
+        nextNodeId: 'saji_witness_1998',
+        action: 'record_witness_saji',
+      },
       { label: 'Keep practicing those bicycle kicks!', nextNodeId: 'roshith_fame_1' },
     ],
   },
@@ -707,12 +846,12 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     speaker: 'Kunjuettan',
     speakerRole: 'Your Uncle & Chronicler • Vellimala',
     malayalamText:
-      'അയ്യോ! 1988-ലെ ഓണക്കാലത്ത് നമ്മൾ മൂവരും കൂടി എടുത്ത പഴയ ഫോട്ടോ കിട്ടിയോ?! കണ്ണ് നിറഞ്ഞു പോയി മോനേ.',
+      'അയ്യോ! 1988-ലെ ഓണക്കാലത്ത് നിന്റെ അച്ഛൻ മാധവനും ഞാനും ചന്ദ്രനും ഉണ്ണിയും കൂടി എടുത്ത ഫോട്ടോ കിട്ടിയോ?! കണ്ണ് നിറഞ്ഞു പോയി മോനേ.',
     englishSubtitle:
-      'Da monu—you actually found our 1988 Onam committee portrait! Look at Chandran and Unniyettan laughing shoulder to shoulder before ’98 broke them apart...',
+      'Da monu—you actually found the 1988 committee portrait?! Look in the center: your father Madhavan of Kuttan Tharavadu with his arm around Chandran, Unniyettan, and me—before ’98 fractured this village.',
     choices: [
       {
-        label: 'Give me the Archive key—let me uncover what really happened.',
+        label: 'Appan was part of the Vayanashala committee? Unlock the Archive!',
         nextNodeId: 'story_ch2_unlock_archive',
         action: 'advance_chapter_3',
       },
@@ -735,12 +874,12 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     speaker: 'Unniyettan',
     speakerRole: 'Vayanashala Carrom Champion',
     malayalamText:
-      'നീ ആ പഴയ കത്തും കണക്ക് പുസ്തകവും കണ്ടോ?! ₹4,200 കുറഞ്ഞപ്പോൾ ചന്ദ്രൻ മറുപടി പറയാതെ മുഖം തിരിച്ചു—അതാണ് ഞാൻ വാതിൽ പൂട്ടിയത്.',
+      'നീ ആ പഴയ കത്തും കണക്ക് പുസ്തകവും കണ്ടോ?! നിന്റെ അച്ഛൻ മാധവന്റെയും ചന്ദ്രന്റെയും ഒപ്പുകൾ കണ്ടപ്പോൾ ഞാൻ കരുതിയത് അവർ എന്നെ ചതിച്ചുവെന്നാണ്.',
     englishSubtitle:
-      'You read the ’98 clipping and torn ledger?! When ₹4,200 vanished from my library tin in the July floods, Chandran refused to explain—so I padlocked the upstairs room for 28 monsoons.',
+      'You read the ’98 letter and ledger?! When ₹4,200 vanished from my tin and I saw Madhavan and Chandran’s signatures without explanation, I locked this room out of hurt pride for 28 monsoons.',
     choices: [
       {
-        label: 'Wait—the ledger mentions roof rafters, not selfish theft!',
+        label: 'Wait—Appan and Chandran spent it on Menon roof rafters, not themselves!',
         nextNodeId: 'story_ch3_unni_2',
       },
     ],

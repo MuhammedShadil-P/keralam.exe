@@ -19,6 +19,7 @@ import type {
   Vec3Tuple,
   WalletTransaction,
   WeatherMode,
+  WitnessAccountId,
   WorldMemoryState,
 } from '../types/game';
 import { createInitialNpcTrustMap, createInitialWorldMemory } from '../data/story';
@@ -269,6 +270,15 @@ const VALID_LORE_IDS = new Set<string>([
   'lore_archive_ledger',
 ]);
 
+const VALID_WITNESS_IDS = new Set<string>([
+  'witness_unni',
+  'witness_chandran',
+  'witness_babu',
+  'witness_saji',
+  'witness_kuttappan',
+  'witness_saraswathi',
+]);
+
 function sanitizeWorldMemory(raw: unknown): WorldMemoryState {
   const base = createInitialWorldMemory();
   if (!isRecord(raw)) return base;
@@ -281,6 +291,9 @@ function sanitizeWorldMemory(raw: unknown): WorldMemoryState {
     : [];
   const discoveredLoreIds = asStringArray(raw.discoveredLoreIds).filter((id): id is StoryLoreId =>
     VALID_LORE_IDS.has(id),
+  );
+  const witnessIdsRecorded = asStringArray(raw.witnessIdsRecorded).filter(
+    (id): id is WitnessAccountId => VALID_WITNESS_IDS.has(id),
   );
   const memoriesRecorded = asStringArray(raw.memoriesRecorded).slice(0, 24);
   const disputeResolution =
@@ -304,6 +317,7 @@ function sanitizeWorldMemory(raw: unknown): WorldMemoryState {
     storyChapter,
     completedChapters,
     discoveredLoreIds,
+    witnessIdsRecorded,
     memoriesRecorded: memoriesRecorded.length > 0 ? memoriesRecorded : base.memoriesRecorded,
     disputeResolution,
     vayanashalaPurpose,

@@ -7,6 +7,7 @@ import type {
   StoryLoreId,
   StoryLoreItem,
   VayanashalaPurposeChoice,
+  WitnessAccountId,
   WorldMemoryState,
 } from '../types/game';
 
@@ -80,9 +81,9 @@ export const STORY_LORE_ITEMS: readonly StoryLoreItem[] = [
     chapterHint: 2,
     position: [-15.2, 0, 15.8],
     summary:
-      'Faded black-and-white group portrait outside Vayanashala: young Kunjuettan, Chandrettan, and Unniyettan laughing beneath a hand-painted festival banner.',
+      'Faded studio portrait outside Vayanashala: your late father Madhavan standing proudly with young Kunjuettan, Chandrettan, and Unniyettan beneath a carved Onam arch.',
     fullText:
-      'On the back in fountain pen: "Vellimala Yuva Vayanashala Sports & Reading Committee, Onam 1988 — Friends Before Everything."',
+      'On the back in fountain pen (Appan’s handwriting): "Vellimala Yuva Vayanashala Committee, Onam 1988 — Madhavan, Kunjuettan, Chandran & Unni: Friends Before Everything."',
   },
   {
     id: 'lore_vayanashala_letter',
@@ -92,9 +93,9 @@ export const STORY_LORE_ITEMS: readonly StoryLoreItem[] = [
     chapterHint: 3,
     position: [-18.4, 0, -28.0],
     summary:
-      'Folded inland letter tucked beside the Vayanashala porch post, signed "Your lifelong friend, Chandran."',
+      'Folded inland letter tucked beside the Vayanashala porch post, signed "Your lifelong friend, Chandran" and addressed beside your father Madhavan’s initial.',
     fullText:
-      '"Unniya, let the town gossip blame my bookkeeping if they must—I could never tell Saraswathi or her pupils that we spent the library roof money on her emergency monsoon clinic bills."',
+      '"Unniya, Madhavan promised before his illness that we would protect Saraswathi Teacher’s dignity. Let gossip blame my bookkeeping—I could never tell her we spent the library fund on her flooded roof & emergency clinic bills."',
   },
   {
     id: 'lore_newspaper_1998',
@@ -118,9 +119,97 @@ export const STORY_LORE_ITEMS: readonly StoryLoreItem[] = [
     summary:
       'Water-stained ledger hidden behind the Utsava ground committee pillar with matching carbon receipts.',
     fullText:
-      'Entry #47: "Paid ₹4,200 directly for Menon roof rafters & kerosene lamps — Co-signed secretly by Kunjuettan & Chandran. Receipt held back from Unni to protect his strict audit pride."',
+      'Entry #47: "Paid ₹4,200 directly for Menon roof rafters & kerosene lamps — Co-signed secretly by Madhavan (Kuttan Tharavadu), Kunjuettan & Chandran. Receipt held back from Unni to protect his strict audit pride."',
   },
 ];
+
+export interface WitnessAccountDef {
+  readonly id: WitnessAccountId;
+  readonly speakerName: string;
+  readonly npcId: string;
+  readonly headlineClaim: string;
+  readonly malayalamQuote: string;
+  readonly conflictingVersion: string;
+  readonly biasReason: string;
+}
+
+/**
+ * Rashomon-style conflicting accounts of the 1998 Monsoon Night & struggling bazaar:
+ * "The village remembers everything. But nobody remembers the truth."
+ */
+export const VILLAGE_WITNESS_ACCOUNTS: readonly WitnessAccountDef[] = [
+  {
+    id: 'witness_unni',
+    speakerName: 'Unniyettan',
+    npcId: 'npc_unniyettan',
+    headlineClaim: 'The Vanished ₹4,200 Audit Ledger',
+    malayalamQuote:
+      'ചന്ദ്രനും നിന്റെ അച്ഛൻ മാധവനും കൂടി ഒരു വാക്ക് പറയാതെ ആ കണക്ക് പുസ്തകം മാറ്റിവെച്ചു!',
+    conflictingVersion:
+      'Swears your late father Madhavan and Chandrettan bypassed the committee on a flooded Tuesday night and emptied the ₹4,200 Vayanashala tin without a single receipt.',
+    biasReason: 'Guarded his strict club treasurer pride so closely he never asked why.',
+  },
+  {
+    id: 'witness_chandran',
+    speakerName: 'Chandrettan',
+    npcId: 'npc_chandran',
+    headlineClaim: 'Highway Rumors & Silent Pride',
+    malayalamQuote:
+      'മഴയിൽ തകർന്ന മേൽക്കൂര കമ്മിറ്റി കൂടാൻ കാത്തുനിൽക്കില്ല മോനേ... അന്നത്തെ വിളി ഇന്നും നാട് തിരിച്ചു പറഞ്ഞിട്ടില്ല.',
+    conflictingVersion:
+      'Refuses to defend himself publicly while losing regulars to the new bypass bakery, saying only that "a falling roof cannot wait for committee tea," and hoping you revive Chaya Kada’s warmth.',
+    biasReason: 'Too proud to expose Saraswathi Teacher’s private crisis—even as his shop struggles.',
+  },
+  {
+    id: 'witness_babu',
+    speakerName: 'Babu Chettan',
+    npcId: 'npc_babu',
+    headlineClaim: 'Midnight Jackfruit-Timber Tale',
+    malayalamQuote:
+      'അന്ന് അർദ്ധരാത്രി നനഞ്ഞ നോട്ടുകളുമായി ആരോ മില്ലിൽ നിന്ന് തടി വാങ്ങിയെന്ന് ചന്തയിൽ പാട്ടായിരുന്നു!',
+    conflictingVersion:
+      'Claims someone bought emergency jackfruit rafters at midnight in ’98 using soaked committee cash, leading Chanthapadi traders to whisper Chandran built a secret shop shed.',
+    biasReason: 'Market gossip turned timber delivery into a spice-trade exaggeration.',
+  },
+  {
+    id: 'witness_saji',
+    speakerName: 'Turbo Saji',
+    npcId: 'npc_saji',
+    headlineClaim: 'A Rainstorm Brown Envelope',
+    malayalamQuote:
+      'മിന്നൽ വെളിച്ചത്തിൽ രണ്ട് പേർ മണ്ണെണ്ണ വിളക്കുമായി തവിട്ടു കവറുമായി ഓടുന്നത് ഞാൻ കണ്ടു!',
+    conflictingVersion:
+      'Insists he spotted two drenched silhouettes dashing down Menon Lane with a brown envelope and hurricane lamp during the ’98 blackout—swearing it looked like election-night cash.',
+    biasReason: 'Mistook Kunjuettan & Madhavan rushing carpenter wages in the dark.',
+  },
+  {
+    id: 'witness_kuttappan',
+    speakerName: 'Kuttappan',
+    npcId: 'npc_kuttappan',
+    headlineClaim: 'The Missing Panchayat Culvert Slip',
+    malayalamQuote:
+      'എന്റെ ക്ലിപ്പ്ബോർഡിൽ കവല റോഡിന് കേടില്ലെന്ന് എഴുതിയിട്ടുണ്ടായിരുന്നു—പിന്നെ ആ പണം എവിടെ പോയി?',
+    conflictingVersion:
+      'Produces his faded ’98 clipboard proving zero Panchayat road repairs were billed that week, concluding the missing ₹4,200 must have vanished inside Vayanashala’s leaking ceiling.',
+    biasReason: 'Assumed every repair in Vellimala had to pass through his official clipboard.',
+  },
+  {
+    id: 'witness_saraswathi',
+    speakerName: 'Saraswathi Teacher',
+    npcId: 'npc_saraswathi',
+    headlineClaim: 'The Anonymous Carpenter Blessing',
+    malayalamQuote:
+      'പ്രളയരാത്രിയിൽ തകർന്ന മേൽക്കൂര നേരം വെളുത്തപ്പോൾ ആരോ ശരിയാക്കി തന്നിരുന്നു... ആരാണെന്ന് ഇന്നും അറിയില്ല.',
+    conflictingVersion:
+      'Remembers only waking up after the ’98 storm to find carpenters quietly mending Menon House roof, believing a distant school benefactor paid—completely unaware of the Vayanashala sacrifice.',
+    biasReason: 'Protected by Madhavan & Chandran’s silent pact for twenty-eight years.',
+  },
+];
+
+export const WITNESS_ACCOUNT_MAP: Readonly<Record<WitnessAccountId, WitnessAccountDef>> =
+  Object.fromEntries(VILLAGE_WITNESS_ACCOUNTS.map((w) => [w.id, w])) as Readonly<
+    Record<WitnessAccountId, WitnessAccountDef>
+  >;
 
 export const STORY_LORE_MAP: Readonly<Record<StoryLoreId, StoryLoreItem>> = Object.fromEntries(
   STORY_LORE_ITEMS.map((item) => [item.id, item]),
@@ -239,6 +328,7 @@ export function createInitialWorldMemory(): WorldMemoryState {
     storyChapter: 1,
     completedChapters: [],
     discoveredLoreIds: [],
+    witnessIdsRecorded: [],
     memoriesRecorded: ['Returned home to Vellimala after years away in the city.'],
     disputeResolution: null,
     vayanashalaPurpose: null,
@@ -281,36 +371,36 @@ export function computeFestivalReadiness(input: {
 
 export const OPENING_CINEMATIC: CinematicSequence = {
   id: 'opening_return',
-  heading: 'CHAPTER 1 · THE RETURN TO VELLIMALA',
+  heading: 'CHAPTER 1 · THE LAST LOCAL',
   chapterTag: 'വെള്ളിമല — കവല ജംഗ്ഷൻ',
   slides: [
     {
       id: 'intro_1',
-      title: 'Back After Four Monsoon Seasons',
-      speakerLabel: 'Nostalgia on Laterite Dust',
-      malayalamLine: 'വർഷങ്ങൾക്ക് ശേഷം വീണ്ടും വെള്ളിമലയിലെ മണ്ണിലേക്ക്. കവലയുടെ മണം പോലും മാറിയിട്ടില്ല.',
+      title: 'A Quiet Visit That Never Stayed Quiet',
+      speakerLabel: 'Kuttan Tharavadu • Homecoming',
+      malayalamLine: 'വർഷങ്ങൾക്ക് ശേഷം വീട്ടിൽ ഒരു ചെറിയ സന്ദർശനം... പക്ഷെ വെള്ളിമല പഴയ പോലെയല്ല.',
       englishLine:
-        'After four years in distant city traffic, your muddy shoes touch Vellimala’s red laterite lane once more.',
+        'You returned home to Vellimala expecting a peaceful few days—yet the village remembers everything, and nobody tells the same version of the truth.',
       cameraPos: [0, 8.5, 22],
       cameraLookAt: [0, 1.5, 0],
     },
     {
       id: 'intro_2',
-      title: "Chandran's Steam & Kunjuettan's Voice",
-      speakerLabel: 'Chandran’s Chaya Kada',
-      malayalamLine: 'ചായക്കടയിലെ തിളയ്ക്കുന്ന വെള്ളവും കുഞ്ഞുവേട്ടന്റെ ഒച്ചയും—നാട് ഇപ്പോഴും ജീവിക്കുന്നു.',
+      title: "A Struggling Childhood Chaya Kada",
+      speakerLabel: 'Chandran’s Tea Shop',
+      malayalamLine: 'പുതിയ ബൈപ്പാസ് തുറന്നതോടെ ചന്ദ്രേട്ടന്റെ ചായക്കടയിലെ ബഞ്ചുകൾ ഒഴിഞ്ഞുതുടങ്ങി...',
       englishLine:
-        'Across the junction, Chandrettan pulls meter-chai in golden arcs while Kunjuettan waves you over with breaking news—and a suspicious parcel.',
+        'Your childhood tea shop is fighting to survive since the highway bypass opened. Only Kunjuettan still waits on the bench—holding an old parcel and unspoken memories.',
       cameraPos: [14.5, 4.2, -0.5],
       cameraLookAt: [8.8, 1.5, -7.2],
     },
     {
       id: 'intro_3',
-      title: 'A Closed Door Up The Wooden Stairs',
+      title: 'The Padlocked Reading Room & Appan’s Past',
       speakerLabel: 'Vayanashala Reading Room',
-      malayalamLine: 'പക്ഷേ മുകളിലെ പഴയ വായനശാലയുടെ വാതിൽ ഇന്നും പൂട്ടിക്കിടക്കുകയാണ്...',
+      malayalamLine: 'അച്ഛനും കൂട്ടുകാരും കൂടി പണിത വായനശാല ഇന്നും പൂട്ടിക്കിടക്കുന്നു—ഓരോരുത്തർക്കും ഓരോ കഥയാണ്.',
       englishLine:
-        'Yet on the north lane, the upper reading archive of Vayanashala remains padlocked since the monsoon of ’98. Some stories waited for you to come home.',
+        'Up the wooden steps, the Vayanashala Reading Room your late father Madhavan helped build has been shuttered since ’98. One faded photograph still binds your family to Kunjuettan and this town.',
       cameraPos: [-11.0, 5.8, -22.5],
       cameraLookAt: [-14.5, 3.2, -33.5],
     },

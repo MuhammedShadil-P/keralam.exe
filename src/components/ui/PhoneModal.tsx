@@ -9,6 +9,7 @@ import {
   NPC_PROFILE_MAP,
   STORY_LORE_ITEMS,
   VELLIMALA_STORY_CHAPTERS,
+  VILLAGE_WITNESS_ACCOUNTS,
 } from '../../data/story';
 import { KAVALA_TITLES } from '../../data/titles';
 import {
@@ -1062,6 +1063,57 @@ export function PhoneModal() {
                                   {found
                                     ? lore.fullText
                                     : 'Explore Vayanashala, Tharavadu lane, Canal or Utsava pillars.'}
+                                </div>
+                              </div>
+                            );
+                          })}
+
+                          <div
+                            style={{
+                              background: lcdBgLight,
+                              border: `1px solid ${lcdDark}`,
+                              borderRadius: 5,
+                              padding: '4px 6px',
+                              fontSize: 9.8,
+                            }}
+                          >
+                            <div style={{ fontWeight: 800 }}>
+                              Chaya Kada Revival:{' '}
+                              {state.teaPurchasedCount >= 3 || state.worldMemory.endingUnlocked !== null
+                                ? '✓ Thriving Again!'
+                                : `Struggling (${state.teaPurchasedCount}/3 paid teas)`}
+                            </div>
+                            <div>
+                              {state.teaPurchasedCount >= 3 || state.worldMemory.endingUnlocked !== null
+                                ? 'Regulars have returned to Chandran’s benches despite bypass competition.'
+                                : 'Bypass stalls hurt Chandran’s shop—order 3+ teas or clear old ’98 rumors to help.'}
+                            </div>
+                          </div>
+
+                          <div style={{ fontSize: 10.5, fontWeight: 800 }}>
+                            Conflicting ’98 Accounts ({state.worldMemory.witnessIdsRecorded.length}/
+                            {VILLAGE_WITNESS_ACCOUNTS.length}):
+                          </div>
+                          {VILLAGE_WITNESS_ACCOUNTS.map((w) => {
+                            const heard = state.worldMemory.witnessIdsRecorded.includes(w.id);
+                            return (
+                              <div
+                                key={w.id}
+                                style={{
+                                  background: lcdBgLight,
+                                  border: `1px solid ${lcdDark}`,
+                                  borderRadius: 5,
+                                  padding: '4px 6px',
+                                  fontSize: 9.5,
+                                }}
+                              >
+                                <div style={{ fontWeight: 800 }}>
+                                  {heard ? `🗣 ${w.speakerName}: ${w.headlineClaim}` : `❓ Ask ${w.speakerName} about 1998`}
+                                </div>
+                                <div>
+                                  {heard
+                                    ? w.conflictingVersion
+                                    : 'Talk to them in town and ask about the 1998 Vayanashala fallout.'}
                                 </div>
                               </div>
                             );

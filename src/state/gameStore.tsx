@@ -20,6 +20,7 @@ import {
   createInitialWorldMemory,
   OPENING_CINEMATIC,
   STORY_LORE_MAP,
+  WITNESS_ACCOUNT_MAP,
 } from '../data/story';
 import { NPC_MAP } from '../data/npcs';
 import { EAVESDROP_CONVERSATIONS, WORLD_COLLECTIBLES } from '../data/rumors';
@@ -127,6 +128,7 @@ import type {
   TimeOfDay,
   Vec3Tuple,
   WeatherMode,
+  WitnessAccountId,
   WorldMemoryState,
 } from '../types/game';
 
@@ -264,6 +266,7 @@ function computeHeadlinesForState(state: {
     storyChapter: state.worldMemory?.storyChapter,
     disputeResolution: state.worldMemory?.disputeResolution,
     vayanashalaPurpose: state.worldMemory?.vayanashalaPurpose,
+    witnessCount: state.worldMemory?.witnessIdsRecorded.length ?? 0,
   });
 }
 
@@ -1268,6 +1271,50 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
           { type: 'damage_control_cleared' },
         );
       }
+
+      const witnessActionMap: Partial<Record<DialogueAction, WitnessAccountId>> = {
+        record_witness_unni: 'witness_unni',
+        record_witness_chandran: 'witness_chandran',
+        record_witness_babu: 'witness_babu',
+        record_witness_saji: 'witness_saji',
+        record_witness_kuttappan: 'witness_kuttappan',
+        record_witness_saraswathi: 'witness_saraswathi',
+      };
+      const witnessId = witnessActionMap[action.action];
+      if (witnessId) {
+        const witness = WITNESS_ACCOUNT_MAP[witnessId];
+        const alreadyRecorded = state.worldMemory.witnessIdsRecorded.includes(witnessId);
+        const nextWitnessIds = alreadyRecorded
+          ? state.worldMemory.witnessIdsRecorded
+          : [...state.worldMemory.witnessIdsRecorded, witnessId];
+        const mem = `${witness.speakerName}’s ’98 Account: ${witness.headlineClaim}.`;
+        const nextMemories = state.worldMemory.memoriesRecorded.includes(mem)
+          ? state.worldMemory.memoriesRecorded
+          : [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24);
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          witnessIdsRecorded: nextWitnessIds,
+          memoriesRecorded: nextMemories,
+        };
+        const updatedState: CentralGameState = {
+          ...state,
+          worldMemory: nextWorldMemory,
+          npcTrust: {
+            ...state.npcTrust,
+            [witness.npcId]: alreadyRecorded
+              ? (state.npcTrust[witness.npcId] ?? 25)
+              : Math.min(100, (state.npcTrust[witness.npcId] ?? 25) + 6),
+          },
+          morningHeadlines: computeHeadlinesForState({ ...state, worldMemory: nextWorldMemory }),
+        };
+        return alreadyRecorded
+          ? updatedState
+          : withNotification(
+              updatedState,
+              `🗣 ${witness.speakerName}’s ’98 Version Recorded (${nextWitnessIds.length}/6) — Check Story Journal [P]!`,
+              'info',
+            );
+      }
       return state;
     }
 
@@ -1389,17 +1436,44 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         return triggerReputationEvent(credited, 'tea_credit_borrowed');
       }
 
+      const nextTeaCount = state.teaPurchasedCount + 1;
+      const reachedRevival = nextTeaCount === 3;
+      const revivalMem = 'Helped revive Chandran’s struggling Chaya Kada (3+ honest teas ordered)!';
+      const nextWorldMemory: WorldMemoryState = reachedRevival
+        ? {
+            ...state.worldMemory,
+            memoriesRecorded: state.worldMemory.memoriesRecorded.includes(revivalMem)
+              ? state.worldMemory.memoriesRecorded
+              : [revivalMem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+          }
+        : state.worldMemory;
+      const nextNpcTrust = reachedRevival
+        ? {
+            ...state.npcTrust,
+            npc_chandran: Math.min(100, (state.npcTrust.npc_chandran ?? 35) + 8),
+          }
+        : state.npcTrust;
+
       const paid = withNotification(
         withWallet(
           {
             ...state,
-            teaPurchasedCount: state.teaPurchasedCount + 1,
+            teaPurchasedCount: nextTeaCount,
             inventory: nextInventory,
             teaSipTick: state.teaSipTick + 1,
+            worldMemory: nextWorldMemory,
+            npcTrust: nextNpcTrust,
+            morningHeadlines: computeHeadlinesForState({
+              ...state,
+              teaPurchasedCount: nextTeaCount,
+              worldMemory: nextWorldMemory,
+            }),
           },
           purchase.wallet,
         ),
-        `Bought ${catalogItem.name} for ₹${catalogItem.price}! Enjoy your hot sip.`,
+        reachedRevival
+          ? `Bought ${catalogItem.name}! Regulars are returning to Chandran’s Chaya Kada!`
+          : `Bought ${catalogItem.name} for ₹${catalogItem.price}! Enjoy your hot sip.`,
         'success',
       );
       return triggerReputationEvent(paid, 'tea_paid');

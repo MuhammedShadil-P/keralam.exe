@@ -20,6 +20,8 @@ import { BananaPlant } from './Foliage';
 export function ChandranTeaShop() {
   const { state } = useGameStore();
   const isPowerCut = isEventActive(state.eventManager, 'power_cut');
+  const isTeaShopRevived =
+    state.teaPurchasedCount >= 3 || state.worldMemory.endingUnlocked !== null;
   const lanternLightRef = useRef<THREE.PointLight>(null);
 
   useFrame(({ clock }) => {
@@ -138,8 +140,8 @@ export function ChandranTeaShop() {
         <cylinderGeometry args={[0.19, 0.21, 0.48, 12]} />
         <meshStandardMaterial color="#d9a13b" metalness={0.65} roughness={0.3} />
       </mesh>
-      {/* Glass chaya tumblers & banana-leaf vada plate on counter */}
-      {[-0.22, -0.06, 0.48].map((tx, idx) => (
+      {/* Glass chaya tumblers & banana-leaf vada plate on counter (scales as Chaya Kada revives!) */}
+      {(isTeaShopRevived ? [-0.22, -0.06, 0.48] : [-0.22]).map((tx, idx) => (
         <mesh key={`tea_glass_${idx}`} position={[tx, 1.35, 2.66]} castShadow>
           <cylinderGeometry args={[0.045, 0.036, 0.13, 8]} />
           <meshStandardMaterial color="#c87a32" transparent opacity={0.85} roughness={0.2} />
@@ -149,12 +151,15 @@ export function ChandranTeaShop() {
         <cylinderGeometry args={[0.16, 0.14, 0.03, 10]} />
         <meshStandardMaterial color="#3c7a36" roughness={0.7} />
       </mesh>
-      {[-0.7, -0.6].map((vx, i) => (
+      {(isTeaShopRevived ? [-0.7, -0.6] : [-0.65]).map((vx, i) => (
         <mesh key={`cnt_vada_${i}`} position={[vx, 1.35, 2.68]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.038, 0.016, 6, 10]} />
           <meshStandardMaterial color="#d98c2b" roughness={0.6} />
         </mesh>
       ))}
+      {isTeaShopRevived && (
+        <pointLight position={[0, 2.25, 2.9]} color="#ffd48a" intensity={1.15} distance={7.5} decay={1.8} />
+      )}
       {/* Newspaper headlines stack on Tea Bench corner */}
       <group position={[-2.25, 0.47, 3.8]} rotation={[0, 0.18, 0]}>
         <mesh castShadow>
@@ -269,8 +274,11 @@ export function ChandranTeaShop() {
 }
 
 export function VayanashalaBuilding() {
+  const { state } = useGameStore();
   const tileTex = useMemo(() => getTileRoofTexture(), []);
   const plasterTex = useMemo(() => getWeatheredPlasterTexture(), []);
+  const isReadingRoomRestored = state.worldMemory.endingUnlocked !== null;
+  const isArchiveUnlocked = state.worldMemory.readingRoomUnlocked;
 
   return (
     <group position={[VAYANASHALA_POS[0], VAYANASHALA_POS[1], VAYANASHALA_POS[2]]}>
@@ -291,6 +299,43 @@ export function VayanashalaBuilding() {
         <boxGeometry args={[8.8, 2.4, 5.4]} />
         <meshStandardMaterial map={plasterTex} roughness={0.9} />
       </mesh>
+
+      {/* Upper story Vayanashala windows: abandoned/boarded pre-Chapter 6 vs warmly lit once restored */}
+      {[-2.2, 1.4].map((wx, idx) => (
+        <group key={`upper_win_${idx}`} position={[wx, 4.35, 2.42]}>
+          {/* Window frame */}
+          <mesh>
+            <boxGeometry args={[1.38, 1.18, 0.08]} />
+            <meshStandardMaterial color="#473020" roughness={0.85} />
+          </mesh>
+          {/* Window pane: dusty dark vs glowing golden archive lamps */}
+          <mesh position={[0, 0, 0.02]}>
+            <boxGeometry args={[1.18, 0.98, 0.06]} />
+            <meshStandardMaterial
+              color={isReadingRoomRestored ? '#ffd98e' : '#1b1d20'}
+              emissive={isReadingRoomRestored ? '#ffad3b' : '#000000'}
+              emissiveIntensity={isReadingRoomRestored ? 1.5 : 0}
+              roughness={0.5}
+            />
+          </mesh>
+          {/* Crossed weathered boarding planks while shuttered (until Chapter 6 finale) */}
+          {!isReadingRoomRestored && (
+            <>
+              <mesh position={[0, 0.14, 0.07]} rotation={[0, 0, 0.18]}>
+                <boxGeometry args={[1.34, 0.14, 0.05]} />
+                <meshStandardMaterial color={isArchiveUnlocked ? '#6e563f' : '#574331'} roughness={0.92} />
+              </mesh>
+              <mesh position={[0, -0.16, 0.07]} rotation={[0, 0, -0.14]}>
+                <boxGeometry args={[1.34, 0.14, 0.05]} />
+                <meshStandardMaterial color={isArchiveUnlocked ? '#6e563f' : '#574331'} roughness={0.92} />
+              </mesh>
+            </>
+          )}
+        </group>
+      ))}
+      {isReadingRoomRestored && (
+        <pointLight position={[-0.4, 4.4, 3.2]} color="#ffbe55" intensity={2.1} distance={10} decay={1.7} />
+      )}
 
       {/* Dark ground doorways */}
       {[-2.4, 0.4].map((dx, i) => (

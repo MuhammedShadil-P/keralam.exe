@@ -19,6 +19,7 @@ export interface RumorSnapshot {
   readonly storyChapter?: StoryChapterNumber;
   readonly disputeResolution?: DisputeResolutionChoice | null;
   readonly vayanashalaPurpose?: VayanashalaPurposeChoice | null;
+  readonly witnessCount?: number;
 }
 
 /**
@@ -154,13 +155,39 @@ export function generateMorningHeadlines(snapshot: RumorSnapshot): readonly Rumo
     });
   }
 
-  if (snapshot.teaPurchasedCount > 0 && snapshot.unpaidTeaCount === 0) {
+  if (snapshot.teaPurchasedCount >= 3 && snapshot.unpaidTeaCount === 0) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_tea_revived`,
+      malayalamHeadline: 'ചന്ദ്രേട്ടന്റെ ചായക്കടയിലെ ബഞ്ചുകൾ വീണ്ടും സജീവമായി!',
+      englishHeadline:
+        'Chaya Kada Revival: Old benches at Chandran’s Tea Shop are humming with regulars again!',
+      sourceEvent: `${snapshot.teaPurchasedCount} paid orders revived Chandran's tea shop`,
+    });
+  } else if (snapshot.teaPurchasedCount > 0 && snapshot.unpaidTeaCount === 0) {
     headlines.push({
       id: `day_${snapshot.dayNumber}_tea_patron`,
-      malayalamHeadline: 'ചന്ദ്രേട്ടന്റെ കടയിൽ കട്ടനും ചായയും കച്ചവടം ഉഷാർ!',
+      malayalamHeadline: 'ചന്ദ്രേട്ടന്റെ കടയിൽ കട്ടനും ചായയും കച്ചവടം മെച്ചപ്പെടുന്നു.',
       englishHeadline:
-        'Tea Counter Notes: Honest customers keeping the brass samovar humming today.',
+        'Tea Counter Notes: Honest customers keeping the brass samovar warm against bypass competition.',
       sourceEvent: 'Paid Chaya Kada orders',
+    });
+  } else if (snapshot.teaPurchasedCount === 0 && snapshot.unpaidTeaCount === 0 && headlines.length < 4) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_tea_quiet`,
+      malayalamHeadline: 'ബൈപ്പാസ് വന്നതോടെ ചന്ദ്രേട്ടന്റെ ചായക്കട ബഞ്ചുകൾ ഒഴിഞ്ഞു കിടക്കുന്നു.',
+      englishHeadline:
+        'Kavala Concern: New bypass bakery stalls leave Chandran’s Tea Shop benches unusually quiet.',
+      sourceEvent: 'Verified Chaya Kada patronage observation',
+    });
+  }
+
+  if ((snapshot.witnessCount ?? 0) >= 2 && headlines.length < 5) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_conflicting_memories`,
+      malayalamHeadline: '1998 പ്രളയ രാത്രിയെക്കുറിച്ച് കവലയിൽ ഓരോരുത്തർക്കും ഓരോ കഥ!',
+      englishHeadline:
+        'Rashomon at Kavala: Every villager remembers a different version of the 1998 Vayanashala night!',
+      sourceEvent: `Collected ${snapshot.witnessCount} conflicting villager accounts`,
     });
   }
 
