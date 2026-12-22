@@ -162,6 +162,26 @@ try {
       false,
     );
 
+    const flagCtx = {
+      ...ctx,
+      storyFlags: ['helped_kunjuettan_parcel', 'secret_promise_kept'],
+    };
+    assert.equal(
+      dialogueMod.matchesCondition(
+        { requiresFlags: ['secret_promise_kept'], forbidsFlags: ['secret_truth_told'] },
+        flagCtx,
+      ),
+      true,
+    );
+    assert.equal(
+      dialogueMod.matchesCondition({ forbidsFlags: ['secret_promise_kept'] }, flagCtx),
+      false,
+    );
+    assert.ok(storyMod.FLASHBACK_SEQUENCES.flashback_appan_photo.isFlashback);
+    assert.ok(
+      storyMod.NPC_PROFILES.every((p) => p.dailyRoutineSummary && p.personalHistory && p.hiddenSecret),
+    );
+
     const saved = saveMod.parseAndMigrateSave(
       JSON.stringify({
         version: 2,
@@ -171,6 +191,7 @@ try {
           storyChapter: 5,
           completedChapters: [1, 2, 3, 4],
           witnessIdsRecorded: ['witness_unni', 'witness_chandran', 'invalid_id'],
+          storyFlags: ['helped_kunjuettan_parcel', 'flashback_appan_complete', 'fake_flag'],
           disputeResolution: 'mediate_peace',
           hasBicycle: true,
         },
@@ -180,6 +201,10 @@ try {
     assert.equal(saved.status, 'ok');
     assert.equal(saved.data.worldMemory.storyChapter, 5);
     assert.deepEqual(saved.data.worldMemory.witnessIdsRecorded, ['witness_unni', 'witness_chandran']);
+    assert.deepEqual(saved.data.worldMemory.storyFlags, [
+      'helped_kunjuettan_parcel',
+      'flashback_appan_complete',
+    ]);
     assert.equal(saved.data.worldMemory.disputeResolution, 'mediate_peace');
     assert.equal(saved.data.worldMemory.hasBicycle, true);
     assert.equal(saved.data.npcTrust.kunjuettan, 80);

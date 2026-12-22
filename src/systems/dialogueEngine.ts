@@ -7,6 +7,7 @@ import type {
   MissionStage,
   NpcDefinition,
   StoryChapterNumber,
+  StoryFlagId,
   StoryLoreId,
   TimeOfDay,
   WeatherMode,
@@ -27,6 +28,7 @@ export interface DialogueContext {
   readonly storyChapter?: StoryChapterNumber;
   readonly discoveredLoreIds?: readonly StoryLoreId[];
   readonly npcTrust?: number;
+  readonly storyFlags?: readonly StoryFlagId[];
 }
 
 export function matchesCondition(
@@ -81,6 +83,21 @@ export function matchesCondition(
   }
   if (condition.minNpcTrust !== undefined && (ctx.npcTrust ?? 0) < condition.minNpcTrust) {
     return false;
+  }
+  if (condition.maxNpcTrust !== undefined && (ctx.npcTrust ?? 0) > condition.maxNpcTrust) {
+    return false;
+  }
+  if (condition.requiresFlags && condition.requiresFlags.length > 0) {
+    const flags = ctx.storyFlags ?? [];
+    if (!condition.requiresFlags.every((flag) => flags.includes(flag))) {
+      return false;
+    }
+  }
+  if (condition.forbidsFlags && condition.forbidsFlags.length > 0) {
+    const flags = ctx.storyFlags ?? [];
+    if (condition.forbidsFlags.some((flag) => flags.includes(flag))) {
+      return false;
+    }
   }
   return true;
 }

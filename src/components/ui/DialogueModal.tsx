@@ -23,6 +23,7 @@ export function DialogueModal() {
         storyChapter: state.worldMemory.storyChapter,
         discoveredLoreIds: state.worldMemory.discoveredLoreIds,
         npcTrust: state.activeNpcId ? (state.npcTrust[state.activeNpcId] ?? 20) : 20,
+        storyFlags: state.worldMemory.storyFlags,
       })
     : [];
 

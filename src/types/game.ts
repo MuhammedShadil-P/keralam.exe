@@ -87,11 +87,21 @@ export interface StoryChapterDef {
 
 export type NpcFriendshipTier = 'Stranger' | 'Acquaintance' | 'Friend' | 'Confidant';
 
+export interface NpcWatchedFlagDef {
+  readonly flag: StoryFlagId;
+  readonly reactionNote: string;
+}
+
 export interface NpcRelationshipProfile {
   readonly npcId: string;
   readonly storyRole: string;
   readonly favoriteTopic: string;
   readonly memoryNote: string;
+  readonly dailyRoutineSummary: string;
+  readonly personalHistory: string;
+  readonly hiddenSecret: string;
+  readonly secretRequiresTrust?: number;
+  readonly watchedFlags?: readonly NpcWatchedFlagDef[];
   readonly sideQuestId?: string;
   readonly initialTrust: number;
 }
@@ -128,17 +138,37 @@ export type WitnessAccountId =
   | 'witness_kuttappan'
   | 'witness_saraswathi';
 
+export type StoryFlagId =
+  | 'helped_kunjuettan_parcel'
+  | 'abandoned_an_errand'
+  | 'spread_gossip_about_player'
+  | 'secret_promise_kept'
+  | 'secret_truth_told'
+  | 'secret_investigated_first'
+  | 'deduced_evidence_comparison'
+  | 'flashback_appan_complete'
+  | 'flashback_football_complete'
+  | 'flashback_chaya_rain_complete'
+  | 'kunjuettan_special_trust'
+  | 'tea_shop_revived';
+
 export interface WorldMemoryState {
   readonly storyChapter: StoryChapterNumber;
   readonly completedChapters: readonly StoryChapterNumber[];
   readonly discoveredLoreIds: readonly StoryLoreId[];
   readonly witnessIdsRecorded: readonly WitnessAccountId[];
+  readonly storyFlags: readonly StoryFlagId[];
   readonly memoriesRecorded: readonly string[];
   readonly disputeResolution: DisputeResolutionChoice | null;
   readonly vayanashalaPurpose: VayanashalaPurposeChoice | null;
   readonly endingUnlocked: VayanashalaPurposeChoice | null;
   readonly readingRoomUnlocked: boolean;
   readonly hasBicycle: boolean;
+}
+
+export interface FlashbackChoice {
+  readonly label: string;
+  readonly action: DialogueAction;
 }
 
 export interface CinematicSlide {
@@ -149,12 +179,15 @@ export interface CinematicSlide {
   readonly speakerLabel?: string;
   readonly cameraPos: Vec3Tuple;
   readonly cameraLookAt: Vec3Tuple;
+  readonly choices?: readonly FlashbackChoice[];
 }
 
 export interface CinematicSequence {
   readonly id: string;
   readonly heading: string;
   readonly chapterTag: string;
+  readonly isFlashback?: boolean;
+  readonly memoryYear?: string;
   readonly slides: readonly CinematicSlide[];
 }
 
@@ -368,7 +401,17 @@ export type DialogueAction =
   | 'record_witness_babu'
   | 'record_witness_saji'
   | 'record_witness_kuttappan'
-  | 'record_witness_saraswathi';
+  | 'record_witness_saraswathi'
+  | 'promise_keep_secret'
+  | 'promise_tell_truth'
+  | 'promise_investigate_first'
+  | 'flashback_appan_ask_why'
+  | 'flashback_appan_vow_guard'
+  | 'flashback_football_pass'
+  | 'flashback_football_shoot'
+  | 'flashback_chaya_share'
+  | 'flashback_chaya_run'
+  | 'claim_kunjuettan_special_errand';
 
 export interface DialogueCondition {
   readonly missionStages?: readonly MissionStage[];
@@ -385,6 +428,9 @@ export interface DialogueCondition {
   readonly maxChapter?: StoryChapterNumber;
   readonly requiresLoreIds?: readonly StoryLoreId[];
   readonly minNpcTrust?: number;
+  readonly maxNpcTrust?: number;
+  readonly requiresFlags?: readonly StoryFlagId[];
+  readonly forbidsFlags?: readonly StoryFlagId[];
 }
 
 export interface DialogueChoice {

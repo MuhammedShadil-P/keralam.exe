@@ -56,6 +56,15 @@ export const NPCS: readonly NpcDefinition[] = [
         condition: { minChapter: 6, maxChapter: 6 },
       },
       {
+        id: 'kunj_special_errand',
+        entryNodeId: 'kunjuettan_special_errand_1',
+        priority: 86,
+        condition: {
+          requiresFlags: ['helped_kunjuettan_parcel', 'flashback_appan_complete'],
+          forbidsFlags: ['kunjuettan_special_trust'],
+        },
+      },
+      {
         id: 'kunj_story_ch2_photo',
         entryNodeId: 'story_ch2_photo_1',
         priority: 92,
@@ -156,6 +165,18 @@ export const NPCS: readonly NpcDefinition[] = [
         entryNodeId: 'story_ch5_truth_1',
         priority: 92,
         condition: { minChapter: 5, maxChapter: 5 },
+      },
+      {
+        id: 'chandran_promise_kept_react',
+        entryNodeId: 'chandran_promise_kept_1',
+        priority: 62,
+        condition: { minChapter: 3, requiresFlags: ['secret_promise_kept'] },
+      },
+      {
+        id: 'chandran_truth_told_react',
+        entryNodeId: 'chandran_truth_told_1',
+        priority: 64,
+        condition: { minChapter: 3, maxChapter: 4, requiresFlags: ['secret_truth_told'] },
       },
       {
         id: 'chandran_powercut',
@@ -381,6 +402,22 @@ export const NPCS: readonly NpcDefinition[] = [
         },
       },
       {
+        id: 'unni_promise_choice',
+        entryNodeId: 'unni_promise_confront_1',
+        priority: 85,
+        condition: {
+          minChapter: 3,
+          maxChapter: 4,
+          forbidsFlags: ['secret_promise_kept', 'secret_truth_told', 'secret_investigated_first'],
+        },
+      },
+      {
+        id: 'unni_promise_suspect',
+        entryNodeId: 'unni_suspects_promise_1',
+        priority: 62,
+        condition: { minChapter: 3, maxChapter: 4, requiresFlags: ['secret_promise_kept'] },
+      },
+      {
         id: 'unni_rep_high',
         entryNodeId: 'unni_rep_high_1',
         priority: 40,
@@ -543,6 +580,12 @@ export const NPCS: readonly NpcDefinition[] = [
     nightSpot: [10.5, 0, 26.2],
     conversations: [
       {
+        id: 'babu_abandoned_react',
+        entryNodeId: 'babu_abandoned_react_1',
+        priority: 52,
+        condition: { requiresFlags: ['abandoned_an_errand'] },
+      },
+      {
         id: 'babu_rep_high',
         entryNodeId: 'babu_rep_high_1',
         priority: 40,
@@ -594,6 +637,12 @@ export const NPCS: readonly NpcDefinition[] = [
     eveningSpot: [-10.5, 0, -4.8],
     nightSpot: [11.8, 0, 25.8],
     conversations: [
+      {
+        id: 'meera_gossip_spread',
+        entryNodeId: 'meera_gossip_spread_1',
+        priority: 56,
+        condition: { requiresFlags: ['spread_gossip_about_player'] },
+      },
       {
         id: 'meera_wet',
         entryNodeId: 'wet_reaction_meera_1',

@@ -104,6 +104,8 @@ export function PhoneModal() {
     setShowTitleAbovePlayer,
     openPhotoMode,
     deletePhoto,
+    replayFlashback,
+    solveEvidenceComparison,
   } = useGameStore();
 
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
@@ -112,6 +114,7 @@ export function PhoneModal() {
   const [selectedMapPinId, setSelectedMapPinId] = useState<string>('kavala');
   const [inventoryFilter, setInventoryFilter] = useState<CategoryFilter>('all');
   const [gossipSubTab, setGossipSubTab] = useState<'rumors' | 'journal'>('journal');
+  const [deduceMsg, setDeduceMsg] = useState<string | null>(null);
   const [pressedKey, setPressedKey] = useState<string | null>(null);
 
   const isPhoneVisible = state.isPhoneOpen && !state.isPaused && state.activeMiniGame === null;
@@ -858,8 +861,37 @@ export function PhoneModal() {
                                 {prof && (
                                   <>
                                     <div><strong>Role:</strong> {prof.storyRole}</div>
+                                    <div><strong>Routine:</strong> {prof.dailyRoutineSummary}</div>
+                                    <div><strong>History:</strong> {prof.personalHistory}</div>
                                     <div><strong>Memory:</strong> {prof.memoryNote}</div>
                                     <div><strong>Topic:</strong> {prof.favoriteTopic}</div>
+                                    <div>
+                                      <strong>Secret:</strong>{' '}
+                                      {trust >= (prof.secretRequiresTrust ?? 45)
+                                        ? prof.hiddenSecret
+                                        : `🔒 Reach ${prof.secretRequiresTrust ?? 45}+ Trust to uncover`}
+                                    </div>
+                                    {prof.watchedFlags &&
+                                      prof.watchedFlags.some((wf) =>
+                                        state.worldMemory.storyFlags.includes(wf.flag),
+                                      ) && (
+                                        <div
+                                          style={{
+                                            marginTop: 2,
+                                            paddingTop: 2,
+                                            borderTop: `1px dashed ${lcdDark}`,
+                                          }}
+                                        >
+                                          <strong>Remembers Your Choices:</strong>
+                                          {prof.watchedFlags
+                                            .filter((wf) =>
+                                              state.worldMemory.storyFlags.includes(wf.flag),
+                                            )
+                                            .map((wf) => (
+                                              <div key={wf.flag}>• {wf.reactionNote}</div>
+                                            ))}
+                                        </div>
+                                      )}
                                   </>
                                 )}
                                 {linkedQuest && (
@@ -1115,6 +1147,133 @@ export function PhoneModal() {
                                     ? w.conflictingVersion
                                     : 'Talk to them in town and ask about the 1998 Vayanashala fallout.'}
                                 </div>
+                              </div>
+                            );
+                          })}
+
+                          <div style={{ fontSize: 10.5, fontWeight: 800 }}>
+                            🔍 Compare Evidence ({state.worldMemory.storyFlags.includes('deduced_evidence_comparison') ? 'Solved!' : 'Cross-Check'}):
+                          </div>
+                          <div
+                            style={{
+                              background: lcdBgLight,
+                              border: `1.5px solid ${lcdDark}`,
+                              borderRadius: 5,
+                              padding: '5px 6px',
+                              fontSize: 9.5,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 4,
+                            }}
+                          >
+                            {state.worldMemory.storyFlags.includes('deduced_evidence_comparison') ? (
+                              <div>
+                                <strong>✓ Truth Cross-Checked:</strong> Unniyettan’s missing ₹4,200 matched
+                                Teacher’s dawn roof repair—paid quietly by Madhavan & Chandrettan!
+                              </div>
+                            ) : state.worldMemory.witnessIdsRecorded.length >= 2 ||
+                              state.worldMemory.discoveredLoreIds.length >= 2 ? (
+                              <>
+                                <div style={{ fontWeight: 700 }}>
+                                  Compare conflicting claims: Where did the ’98 ₹4,200 actually go?
+                                </div>
+                                {[
+                                  { id: 'wrong1', label: 'Spent on election posters', ok: false },
+                                  { id: 'roof', label: 'Fixed Menon House’s flooded roof', ok: true },
+                                  { id: 'wrong2', label: 'Pocketed at Chanthapadi mill', ok: false },
+                                ].map((opt) => (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => {
+                                      if (opt.ok) {
+                                        solveEvidenceComparison();
+                                        setDeduceMsg(null);
+                                      } else {
+                                        setDeduceMsg(
+                                          'Mismatch! Check Saraswathi Teacher & the 1998 Newspaper Clipping again.',
+                                        );
+                                      }
+                                    }}
+                                    style={{
+                                      textAlign: 'left',
+                                      background: lcdDark,
+                                      color: lcdBgLight,
+                                      border: 'none',
+                                      borderRadius: 4,
+                                      padding: '3px 6px',
+                                      fontSize: 9.2,
+                                      fontWeight: 700,
+                                    }}
+                                  >
+                                    ▸ {opt.label}
+                                  </button>
+                                ))}
+                                {deduceMsg && <div style={{ fontWeight: 700 }}>{deduceMsg}</div>}
+                              </>
+                            ) : (
+                              <div>
+                                Gather 2+ villager ’98 accounts or Archive lore items to unlock cross-checking.
+                              </div>
+                            )}
+                          </div>
+
+                          <div style={{ fontSize: 10.5, fontWeight: 800 }}>
+                            📼 Childhood Flashbacks:
+                          </div>
+                          {(
+                            [
+                              {
+                                id: 'flashback_appan_photo' as const,
+                                flag: 'flashback_appan_complete' as const,
+                                label: '1998 Appan at Vayanashala',
+                              },
+                              {
+                                id: 'flashback_football_turf' as const,
+                                flag: 'flashback_football_complete' as const,
+                                label: '2016 Parambu Turf With Roshith',
+                              },
+                              {
+                                id: 'flashback_chaya_rain' as const,
+                                flag: 'flashback_chaya_rain_complete' as const,
+                                label: '1998 Monsoon Tea Shop Eaves',
+                              },
+                            ] as const
+                          ).map((fb) => {
+                            const unlocked = state.worldMemory.storyFlags.includes(fb.flag);
+                            return (
+                              <div
+                                key={fb.id}
+                                style={{
+                                  background: lcdBgLight,
+                                  border: `1px solid ${lcdDark}`,
+                                  borderRadius: 4,
+                                  padding: '3px 6px',
+                                  fontSize: 9.5,
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: 6,
+                                }}
+                              >
+                                <span>{unlocked ? `📼 ${fb.label}` : `🔒 ${fb.label}`}</span>
+                                {unlocked && (
+                                  <button
+                                    type="button"
+                                    onClick={() => replayFlashback(fb.id)}
+                                    style={{
+                                      background: lcdDark,
+                                      color: lcdBgLight,
+                                      border: 'none',
+                                      borderRadius: 3,
+                                      padding: '2px 6px',
+                                      fontSize: 9,
+                                      fontWeight: 800,
+                                    }}
+                                  >
+                                    ▶ Replay
+                                  </button>
+                                )}
                               </div>
                             );
                           })}

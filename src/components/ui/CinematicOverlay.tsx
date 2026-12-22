@@ -3,7 +3,7 @@ import { useGameStore } from '../../state/gameStore';
 import { LIVE_CINEMATIC_CAMERA } from '../../systems/cinematicCamera';
 
 export function CinematicOverlay() {
-  const { state, dismissCinematic } = useGameStore();
+  const { state, dismissCinematic, applyDialogueAction } = useGameStore();
   const seq = state.activeCinematic;
   const [slideIdx, setSlideIdx] = useState(0);
 
@@ -51,6 +51,7 @@ export function CinematicOverlay() {
   if (!seq || !currentSlide) return null;
 
   const isLast = slideIdx + 1 >= seq.slides.length;
+  const isFlashback = Boolean(seq.isFlashback);
 
   return (
     <div
@@ -64,6 +65,10 @@ export function CinematicOverlay() {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
+        background: isFlashback
+          ? 'radial-gradient(circle at center, rgba(120, 76, 26, 0.16) 40%, rgba(28, 16, 4, 0.62) 100%)'
+          : 'transparent',
+        backdropFilter: isFlashback ? 'sepia(0.58) contrast(1.06)' : 'none',
       }}
     >
       {/* Top Cinema Letterbox Bar */}
@@ -82,6 +87,7 @@ export function CinematicOverlay() {
             className="mono"
             style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-gold)', letterSpacing: '0.1em' }}
           >
+            {isFlashback ? `📼 ${seq.memoryYear ?? 'CHILDHOOD FLASHBACK'} • ` : ''}
             {seq.heading}
           </div>
           <div style={{ fontSize: 13, color: '#cfe7d6', marginTop: 2 }}>{seq.chapterTag}</div>
@@ -130,23 +136,50 @@ export function CinematicOverlay() {
           <div style={{ fontSize: 14, color: '#eef4ef', lineHeight: 1.55 }}>
             {currentSlide.englishLine}
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
-            <button
-              type="button"
-              onClick={advanceOrFinish}
-              style={{
-                background: 'linear-gradient(135deg, #2d8a4e, #1f6b3a)',
-                border: '1.5px solid #86efac',
-                color: '#fff',
-                borderRadius: 9,
-                padding: '8px 18px',
-                fontSize: 13,
-                fontWeight: 800,
-              }}
-            >
-              {isLast ? 'Continue Adventure [Space]' : 'Next Beat [Space] →'}
-            </button>
-          </div>
+          {currentSlide.choices && currentSlide.choices.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+              {currentSlide.choices.map((c, idx) => (
+                <button
+                  key={c.action}
+                  type="button"
+                  onClick={() => {
+                    applyDialogueAction(c.action);
+                    advanceOrFinish();
+                  }}
+                  style={{
+                    textAlign: 'left',
+                    background: 'rgba(245, 185, 66, 0.14)',
+                    border: '1.5px solid rgba(245, 185, 66, 0.65)',
+                    color: '#fff7e6',
+                    borderRadius: 9,
+                    padding: '9px 14px',
+                    fontSize: 13,
+                    fontWeight: 700,
+                  }}
+                >
+                  [{idx + 1}] {c.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+              <button
+                type="button"
+                onClick={advanceOrFinish}
+                style={{
+                  background: 'linear-gradient(135deg, #2d8a4e, #1f6b3a)',
+                  border: '1.5px solid #86efac',
+                  color: '#fff',
+                  borderRadius: 9,
+                  padding: '8px 18px',
+                  fontSize: 13,
+                  fontWeight: 800,
+                }}
+              >
+                {isLast ? 'Continue Adventure [Space]' : 'Next Beat [Space] →'}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

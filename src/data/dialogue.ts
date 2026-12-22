@@ -1013,6 +1013,130 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     choices: [{ label: 'Proceed to Chapter 6: Nammude Naadu.', nextNodeId: null }],
   },
 
+  // ================= MEANINGFUL PROMISE & FLAG REACTIONS (MECHANICS A & D) =================
+  unni_promise_confront_1: {
+    id: 'unni_promise_confront_1',
+    speaker: 'Unniyettan',
+    speakerRole: 'Vayanashala Carrom Champion',
+    malayalamText:
+      'മോനേ, നീയും ചന്ദ്രനും കൂടി എന്തോ എന്നോട് മറച്ചുവെക്കുന്നുണ്ടല്ലോ? ആ 1998 കണക്ക് രസീതിനെക്കുറിച്ച് സത്യം പറ!',
+    englishSubtitle:
+      'Wait a second—Chandrettan whispered something to you behind the samovar yesterday! Tell me straight: did Madhavan and Chandran hide a receipt from me in ’98?',
+    choices: [
+      {
+        label: '[Keep Promise] Stay loyal to Chandrettan’s silence for now.',
+        nextNodeId: 'unni_promise_kept_reply',
+        action: 'promise_keep_secret',
+      },
+      {
+        label: '[Tell the Truth] Reveal that they used the ₹4,200 on Menon House.',
+        nextNodeId: 'unni_truth_told_reply',
+        action: 'promise_tell_truth',
+      },
+      {
+        label: '[Investigate First] Ask for time until you compare all clippings & accounts.',
+        nextNodeId: 'unni_investigate_first_reply',
+        action: 'promise_investigate_first',
+      },
+    ],
+  },
+  unni_promise_kept_reply: {
+    id: 'unni_promise_kept_reply',
+    speaker: 'Unniyettan',
+    speakerRole: 'Vayanashala Carrom Champion',
+    malayalamText:
+      'മിണ്ടാതിരുന്നോ... അന്ന് നിന്റെ അച്ഛനും ഇതുപോലെ ഒഴിഞ്ഞുമാറി. വാക്ക് പാലിക്കാനാണെങ്കിൽ ശരി—പക്ഷേ സത്യം കാത്തിരിക്കും.',
+    englishSubtitle:
+      'So you’re protecting Chandran’s secret just like Madhavan used to? Fine—I won’t pry. But silence doesn’t heal a locked door, youngster.',
+    choices: [{ label: 'Kept my word for now.', nextNodeId: null }],
+  },
+  unni_truth_told_reply: {
+    id: 'unni_truth_told_reply',
+    speaker: 'Unniyettan',
+    speakerRole: 'Vayanashala Carrom Champion',
+    malayalamText:
+      'എന്താ?! സരസ്വതി ടീച്ചറുടെ വീടിനാണോ ആ പണം പോയത്? അയ്യോ... പക്ഷേ ചന്ദ്രൻ എന്നോട് ഒരു വാക്ക് പറഞ്ഞിരുന്നെങ്കിൽ!',
+    englishSubtitle:
+      'Wait—the ₹4,200 saved Saraswathi Teacher’s roof?! Why didn’t Chandran just trust me enough to tell me? Go—though Chandran might feel hurt that you spoke before he was ready.',
+    choices: [{ label: 'You deserved to know the real reason, Unniyettan.', nextNodeId: null }],
+  },
+  unni_investigate_first_reply: {
+    id: 'unni_investigate_first_reply',
+    speaker: 'Unniyettan',
+    speakerRole: 'Vayanashala Carrom Champion',
+    malayalamText:
+      'ബുദ്ധിയുള്ള മറുപടി. രേഖകളും നാട്ടുകാരുടെ ഓർമ്മകളും ഒത്തുനോക്കിയിട്ട് തന്നെ വരൂ—എനിക്ക് വാക്കുകൾ പോരാ, തെളിവ് വേണം.',
+    englishSubtitle:
+      'Fair enough. Don’t rush into gossip—compare the newspaper clipping, ledger, and villager accounts in your Phone Story Journal first. Bring me proof, not rumours.',
+    choices: [{ label: 'I will compare every piece of evidence first.', nextNodeId: null }],
+  },
+  unni_suspects_promise_1: {
+    id: 'unni_suspects_promise_1',
+    speaker: 'Unniyettan',
+    speakerRole: 'Vayanashala Carrom Champion',
+    malayalamText:
+      'നീ ഇപ്പോഴും ചന്ദ്രന് വേണ്ടി മൗനം പാലിക്കുകയാണല്ലേ? അത്രയും വിശ്വാസം ഉണ്ടെങ്കിൽ അത് അവനോട് പറയൂ.',
+    englishSubtitle:
+      'Still keeping that promise to Chandran, I see. Gather all four historical clues before Utsava—because half-truths won’t survive the festival lights.',
+    choices: [{ label: 'Understood, Unniyettan.', nextNodeId: null }],
+  },
+  chandran_promise_kept_1: {
+    id: 'chandran_promise_kept_1',
+    speaker: 'Chandrettan',
+    speakerRole: "Chandran's Tea Shop Owner",
+    malayalamText:
+      'ഉണ്ണിയോട് ഒന്നും പറയാതെ വാക്ക് പാലിച്ചതിന് നന്ദി മോനേ... സമയം വരുമ്പോൾ ഞാൻ തന്നെ നേരിട്ട് പറയാം.',
+    englishSubtitle:
+      'I heard Unniyettan grilled you and you kept your promise not to spill our secret prematurely. Madhavan raised an honest son—thank you, monu.',
+    choices: [{ label: 'I stood by my promise, Chandrettan.', nextNodeId: null }],
+  },
+  chandran_truth_told_1: {
+    id: 'chandran_truth_told_1',
+    speaker: 'Chandrettan',
+    speakerRole: "Chandran's Tea Shop Owner",
+    malayalamText:
+      'നീ ഉണ്ണിയോട് എല്ലാം തുറന്നു പറഞ്ഞോ മോനേ? സരസ്വതി ടീച്ചർ അറിഞ്ഞാൽ എത്ര വിഷമിക്കും എന്ന് ചിന്തിച്ചില്ലേ?',
+    englishSubtitle:
+      'Unniyettan already came glaring at my tea counter knowing everything... I understand you meant well, monu, yet it hurts that you didn’t let me face him myself.',
+    choices: [{ label: 'I am sorry, Chandrettan—let’s mend this properly.', nextNodeId: null }],
+  },
+  babu_abandoned_react_1: {
+    id: 'babu_abandoned_react_1',
+    speaker: 'Babu Chettan',
+    speakerRole: 'Chanthapadi Market Shopkeeper',
+    malayalamText:
+      'കവലയിൽ നിന്ന് ഓടിയതാണോ? മുമ്പൊരു പണി പാതിവഴിയിൽ വിട്ടിട്ട് പോയ കാര്യം മാർക്കറ്റിൽ അറിഞ്ഞു കേട്ടോ!',
+    englishSubtitle:
+      'Whoa there—market folks remember you abandoned an earlier town mission mid-way! Finish what you promise around Vellimala if you want Babu’s trust back!',
+    choices: [{ label: 'Fair point, Babu chetta—I won’t walk out again.', nextNodeId: null }],
+  },
+  meera_gossip_spread_1: {
+    id: 'meera_gossip_spread_1',
+    speaker: 'Meera',
+    speakerRole: 'College Student • KSRTC Commuter',
+    malayalamText:
+      'ഹഹ, ചായക്കട ബഞ്ചിൽ നിന്നുള്ള വർത്തമാനം ബസ് സ്റ്റോപ്പിലും എത്തിക്കഴിഞ്ഞു! നിന്റെ പേര് ഇപ്പോൾ വെള്ളിമല ബ്രേക്കിംഗ് ന്യൂസാണ്!',
+    englishSubtitle:
+      'Haha, rumours from the Chaya Kada bench reached the bus queue before KSRTC did! Everyone here repeats what they hear about you—make sure they hear your side too!',
+    choices: [{ label: 'Word really flies fast in Kavala!', nextNodeId: null }],
+  },
+  kunjuettan_special_errand_1: {
+    id: 'kunjuettan_special_errand_1',
+    speaker: 'Kunjuettan',
+    speakerRole: 'Your Uncle & Chronicler • Vellimala',
+    malayalamText:
+      'നീ അച്ഛന്റെ പഴയ ഓർമ്മയിലൂടെ കടന്നുപോയതും എനിക്ക് വേണ്ടി കവലയെ സഹായിച്ചതും കണ്ടു—ഈ ₹75 മാധവൻ നിനക്കായി കരുതിയിരുന്നതാണ്!',
+    englishSubtitle:
+      'Because you helped me selflessly and remembered Appan’s vow from the ’88 photograph, I’m unlocking something special: Madhavan left ₹75 in this brass snuffbox for the day his son truly came home to Vellimala!',
+    choices: [
+      {
+        label: 'Accept Appan’s Brass-Box Blessing (+₹75 & Special Trust).',
+        nextNodeId: null,
+        action: 'claim_kunjuettan_special_errand',
+      },
+    ],
+  },
+
   // Chapter 6 Finale Decision (Vayanashala Purpose -> 4 Tailored Endings)
   story_ch6_finale_1: {
     id: 'story_ch6_finale_1',

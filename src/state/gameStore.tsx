@@ -18,6 +18,7 @@ import {
   computeFestivalReadiness,
   createInitialNpcTrustMap,
   createInitialWorldMemory,
+  FLASHBACK_SEQUENCES,
   OPENING_CINEMATIC,
   STORY_LORE_MAP,
   WITNESS_ACCOUNT_MAP,
@@ -124,6 +125,7 @@ import type {
   SavedPhoto,
   SavePlayerTransform,
   ShopId,
+  StoryFlagId,
   StoryLoreId,
   TimeOfDay,
   Vec3Tuple,
@@ -542,6 +544,8 @@ type GameAction =
   | { type: 'TOGGLE_BICYCLE' }
   | { type: 'DISMISS_CINEMATIC' }
   | { type: 'TRIGGER_OPENING_CINEMATIC' }
+  | { type: 'PLAY_FLASHBACK'; flashbackId: keyof typeof FLASHBACK_SEQUENCES }
+  | { type: 'SOLVE_EVIDENCE_COMPARISON' }
   | { type: 'EXIT_ARCHIVE' }
   | { type: 'READ_ARCHIVE_REGISTER' }
   | { type: 'CELEBRATE_FESTIVAL_CROWD' }
@@ -613,6 +617,10 @@ type GameAction =
       fame: number;
       message: string;
     };
+
+function addStoryFlag(flags: readonly StoryFlagId[], flag: StoryFlagId): readonly StoryFlagId[] {
+  return flags.includes(flag) ? flags : [...flags, flag];
+}
 
 function withNotification(
   state: CentralGameState,
@@ -702,14 +710,24 @@ function triggerReputationEvent(
     nextState.gossip >= GOSSIP_RUMOR_THRESHOLD &&
     nextState.damageControlStage === 'inactive'
   ) {
+    const nextFlags = addStoryFlag(nextState.worldMemory.storyFlags, 'spread_gossip_about_player');
     nextState = withNotification(
       {
         ...nextState,
         damageControlStage: 'investigate_speaker',
+        worldMemory: { ...nextState.worldMemory, storyFlags: nextFlags },
       },
       'GOSSIP ALERT: Rumor blames YOU for breaking the Kavala Junction loudspeaker! Inspect the pole [E].',
       'comedy',
     );
+  } else if (nextState.gossip >= GOSSIP_RUMOR_THRESHOLD) {
+    nextState = {
+      ...nextState,
+      worldMemory: {
+        ...nextState.worldMemory,
+        storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'spread_gossip_about_player'),
+      },
+    };
   }
 
   return syncUnlockedTitles(nextState);
@@ -924,6 +942,7 @@ function buildDialogueContext(state: CentralGameState, npcId?: string): Dialogue
     storyChapter: state.worldMemory.storyChapter,
     discoveredLoreIds: state.worldMemory.discoveredLoreIds,
     npcTrust: npcId ? (state.npcTrust[npcId] ?? 20) : 20,
+    storyFlags: state.worldMemory.storyFlags,
   };
 }
 
@@ -1046,6 +1065,10 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
               ...state,
               missionStage: 'completed',
               inventory: consumeItemFromInventory(state.inventory, 'tea_shop_parcel', 1),
+              worldMemory: {
+                ...state.worldMemory,
+                storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'helped_kunjuettan_parcel'),
+              },
             },
             nextWallet,
           ),
@@ -1381,6 +1404,183 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
               'info',
             );
       }
+
+      if (
+        action.action === 'promise_keep_secret' ||
+        action.action === 'promise_tell_truth' ||
+        action.action === 'promise_investigate_first'
+      ) {
+        const flag: StoryFlagId =
+          action.action === 'promise_keep_secret'
+            ? 'secret_promise_kept'
+            : action.action === 'promise_tell_truth'
+              ? 'secret_truth_told'
+              : 'secret_investigated_first';
+        const mem =
+          action.action === 'promise_keep_secret'
+            ? 'Kept your promise to Chandrettan—refused to spill his ’98 secret to Unniyettan.'
+            : action.action === 'promise_tell_truth'
+              ? 'Told Unniyettan the raw ’98 truth directly (Chandran felt caught off-guard).'
+              : 'Held judgment with Unniyettan until comparing every ’98 document & account.';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyFlags: addStoryFlag(state.worldMemory.storyFlags, flag),
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        const nextNpcTrust =
+          action.action === 'promise_keep_secret'
+            ? {
+                ...state.npcTrust,
+                npc_chandran: Math.min(100, (state.npcTrust.npc_chandran ?? 35) + 12),
+                npc_unniyettan: Math.max(0, (state.npcTrust.npc_unniyettan ?? 20) - 6),
+              }
+            : action.action === 'promise_tell_truth'
+              ? {
+                  ...state.npcTrust,
+                  npc_unniyettan: Math.min(100, (state.npcTrust.npc_unniyettan ?? 20) + 12),
+                  npc_chandran: Math.max(0, (state.npcTrust.npc_chandran ?? 35) - 10),
+                }
+              : {
+                  ...state.npcTrust,
+                  npc_unniyettan: Math.min(100, (state.npcTrust.npc_unniyettan ?? 20) + 6),
+                  npc_chandran: Math.min(100, (state.npcTrust.npc_chandran ?? 35) + 5),
+                };
+        return withNotification(
+          {
+            ...state,
+            reputation: clampReputationStat(
+              state.reputation + (action.action === 'promise_investigate_first' ? 6 : 4),
+              0,
+              100,
+            ),
+            worldMemory: nextWorldMemory,
+            npcTrust: nextNpcTrust,
+          },
+          action.action === 'promise_keep_secret'
+            ? '🤝 Kept promise to Chandrettan! Unniyettan remains suspicious.'
+            : action.action === 'promise_tell_truth'
+              ? '🗣 Told Unniyettan the truth! Relationships shifted at Chaya Kada.'
+              : '🔍 Chose to investigate conflicting evidence before answering!',
+          'info',
+        );
+      }
+
+      if (
+        action.action === 'flashback_appan_ask_why' ||
+        action.action === 'flashback_appan_vow_guard'
+      ) {
+        const mem =
+          action.action === 'flashback_appan_ask_why'
+            ? 'Flashback Memory: Appan taught you silent kindness preserves people’s dignity.'
+            : 'Flashback Memory: Vowed to young Appan that you would reopen Vayanashala someday.';
+        return withNotification(
+          {
+            ...state,
+            reputation: clampReputationStat(state.reputation + 5, 0, 100),
+            worldMemory: {
+              ...state.worldMemory,
+              storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'flashback_appan_complete'),
+              memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+            },
+            npcTrust: {
+              ...state.npcTrust,
+              kunjuettan: Math.min(100, (state.npcTrust.kunjuettan ?? 45) + 8),
+            },
+          },
+          '📼 Appan’s 1998 Memory unlocked! Speak to Kunjuettan for his special trust.',
+          'success',
+        );
+      }
+
+      if (
+        action.action === 'flashback_football_pass' ||
+        action.action === 'flashback_football_shoot'
+      ) {
+        const isPass = action.action === 'flashback_football_pass';
+        const mem = isPass
+          ? 'Flashback Memory: Passed cleanly to young Roshith on Parambu turf in 2016.'
+          : 'Flashback Memory: Buried a top-corner monsoon free kick beside young Roshith.';
+        return withNotification(
+          {
+            ...state,
+            fame: clampReputationStat(state.fame + 5, 0, 100),
+            worldMemory: {
+              ...state.worldMemory,
+              storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'flashback_football_complete'),
+              memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+            },
+            npcTrust: {
+              ...state.npcTrust,
+              npc_roshith: Math.min(100, (state.npcTrust.npc_roshith ?? 22) + (isPass ? 12 : 8)),
+            },
+          },
+          '📼 Parambu Turf Flashback complete! (+Roshith Trust & +5 Fame)',
+          'success',
+        );
+      }
+
+      if (
+        action.action === 'flashback_chaya_share' ||
+        action.action === 'flashback_chaya_run'
+      ) {
+        const isShare = action.action === 'flashback_chaya_share';
+        const mem = isShare
+          ? 'Flashback Memory: Split hot pazhampori with Unniyettan under ’98 monsoon eaves.'
+          : 'Flashback Memory: Ran beside Appan through ’98 storm toward Menon Lane.';
+        return withNotification(
+          {
+            ...state,
+            reputation: clampReputationStat(state.reputation + 5, 0, 100),
+            worldMemory: {
+              ...state.worldMemory,
+              storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'flashback_chaya_rain_complete'),
+              memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+            },
+            npcTrust: {
+              ...state.npcTrust,
+              npc_chandran: Math.min(100, (state.npcTrust.npc_chandran ?? 35) + 10),
+              npc_unniyettan: Math.min(
+                100,
+                (state.npcTrust.npc_unniyettan ?? 20) + (isShare ? 8 : 2),
+              ),
+            },
+          },
+          '📼 Monsoon Chaya Kada Flashback complete! (+Trust & +5 Respect)',
+          'success',
+        );
+      }
+
+      if (action.action === 'claim_kunjuettan_special_errand') {
+        if (state.worldMemory.storyFlags.includes('kunjuettan_special_trust')) return state;
+        const nextWallet = recordEarnings(
+          state.wallet,
+          75,
+          'Appan Brass-Box Blessing',
+          state.dayNumber,
+          state.timeOfDay,
+        );
+        const mem = 'Kunjuettan entrusted Appan’s hidden ₹75 brass snuffbox savings to you.';
+        return withNotification(
+          withWallet(
+            {
+              ...state,
+              reputation: clampReputationStat(state.reputation + 10, 0, 100),
+              worldMemory: {
+                ...state.worldMemory,
+                storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'kunjuettan_special_trust'),
+                memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+              },
+              npcTrust: {
+                ...state.npcTrust,
+                kunjuettan: Math.min(100, (state.npcTrust.kunjuettan ?? 45) + 12),
+              },
+            },
+            nextWallet,
+          ),
+          '💛 Kunjuettan gifted Appan’s brass-box blessing (+₹75 & +10 Respect)!',
+          'success',
+        );
+      }
       return state;
     }
 
@@ -1508,6 +1708,7 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
       const nextWorldMemory: WorldMemoryState = reachedRevival
         ? {
             ...state.worldMemory,
+            storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'tea_shop_revived'),
             memoriesRecorded: state.worldMemory.memoriesRecorded.includes(revivalMem)
               ? state.worldMemory.memoriesRecorded
               : [revivalMem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
@@ -1626,16 +1827,25 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         state.timeOfDay,
       );
 
+      const triggersFootballFlashback =
+        def.id === 'collectible_football_card' &&
+        !state.worldMemory.storyFlags.includes('flashback_football_complete');
+
       const collected = withNotification(
         withWallet(
           {
             ...state,
             collectedItemIds: [...state.collectedItemIds, def.id],
             inventory: nextInventory,
+            activeCinematic: triggersFootballFlashback
+              ? FLASHBACK_SEQUENCES.flashback_football_turf
+              : state.activeCinematic,
           },
           nextWallet,
         ),
-        `Found ${def.name}! +₹${def.rewardMoney} reward!`,
+        triggersFootballFlashback
+          ? `Found ${def.name}! Childhood flashback triggered...`
+          : `Found ${def.name}! +₹${def.rewardMoney} reward!`,
         'success',
       );
       return processQuestEvent(
@@ -2046,6 +2256,12 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         discoveredLoreIds: [...state.worldMemory.discoveredLoreIds, action.loreId],
         memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
       };
+      const triggeredFlashback =
+        action.loreId === 'lore_studio_photo_1988'
+          ? FLASHBACK_SEQUENCES.flashback_appan_photo
+          : action.loreId === 'lore_vayanashala_letter'
+            ? FLASHBACK_SEQUENCES.flashback_chaya_rain
+            : state.activeCinematic;
       return withNotification(
         withWallet(
           {
@@ -2053,6 +2269,7 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
             reputation: clampReputationStat(state.reputation + 8, 0, 100),
             fame: clampReputationStat(state.fame + 6, 0, 100),
             worldMemory: nextWorldMemory,
+            activeCinematic: triggeredFlashback,
             checkpointSeq: state.checkpointSeq + 1,
           },
           nextWallet,
@@ -2180,6 +2397,41 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         activeCinematic: OPENING_CINEMATIC,
         isPaused: false,
       };
+
+    case 'PLAY_FLASHBACK':
+      return {
+        ...state,
+        activeCinematic: FLASHBACK_SEQUENCES[action.flashbackId],
+        isPhoneOpen: false,
+        isPaused: false,
+      };
+
+    case 'SOLVE_EVIDENCE_COMPARISON': {
+      if (state.worldMemory.storyFlags.includes('deduced_evidence_comparison')) {
+        return state;
+      }
+      const mem =
+        'Evidence Cross-Check Solved: Conflicting ’98 accounts prove Madhavan & Chandran spent ₹4,200 to rescue Menon House’s collapsed roof.';
+      return withNotification(
+        {
+          ...state,
+          reputation: clampReputationStat(state.reputation + 10, 0, 100),
+          fame: clampReputationStat(state.fame + 8, 0, 100),
+          worldMemory: {
+            ...state.worldMemory,
+            storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'deduced_evidence_comparison'),
+            memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+          },
+          npcTrust: {
+            ...state.npcTrust,
+            npc_unniyettan: Math.min(100, (state.npcTrust.npc_unniyettan ?? 20) + 10),
+          },
+          checkpointSeq: state.checkpointSeq + 1,
+        },
+        '🧠 Evidence Deduction Verified! (+10 Respect, +10 Unniyettan Trust)',
+        'success',
+      );
+    }
 
     case 'BUY_SNACK_PARCEL': {
       const alreadyCarrying = state.inventory.some((item) => item.id === 'snack_parcel');
@@ -2597,14 +2849,27 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
       const nextStates = abandonQuest(state.questStates, action.questId);
       const nextTracked =
         state.trackedQuestId === action.questId ? null : state.trackedQuestId;
+      const abandonMem = `Walked away from "${def.title}" — villagers remember broken commitments.`;
       return withNotification(
         {
           ...state,
           questStates: nextStates,
           trackedQuestId: nextTracked,
+          worldMemory: {
+            ...state.worldMemory,
+            storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'abandoned_an_errand'),
+            memoriesRecorded: state.worldMemory.memoriesRecorded.includes(abandonMem)
+              ? state.worldMemory.memoriesRecorded
+              : [abandonMem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+          },
+          npcTrust: {
+            ...state.npcTrust,
+            npc_babu: Math.max(0, (state.npcTrust.npc_babu ?? 22) - 5),
+            npc_appu: Math.max(0, (state.npcTrust.npc_appu ?? 28) - 4),
+          },
         },
-        `Abandoned "${def.title}". You can restart it anytime from Quests [Q].`,
-        'info',
+        `Abandoned "${def.title}". Townspeople noticed you walked away from the task.`,
+        'comedy',
       );
     }
 
@@ -3322,6 +3587,9 @@ export interface GameStoreContextValue {
   readonly toggleBicycle: () => void;
   readonly dismissCinematic: () => void;
   readonly triggerOpeningCinematic: () => void;
+  readonly replayFlashback: (flashbackId: keyof typeof FLASHBACK_SEQUENCES) => void;
+  readonly solveEvidenceComparison: () => void;
+  readonly applyDialogueAction: (action: DialogueAction) => void;
   readonly buySnackParcel: () => void;
   readonly triggerCrowAttack: (isDebug?: boolean) => void;
   readonly resolveCrowAttack: (defended: boolean) => void;
@@ -4006,6 +4274,21 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
     [],
   );
 
+  const replayFlashback = useCallback((flashbackId: keyof typeof FLASHBACK_SEQUENCES) => {
+    playPaChimeSound();
+    dispatch({ type: 'PLAY_FLASHBACK', flashbackId });
+  }, []);
+
+  const solveEvidenceComparison = useCallback(() => {
+    playPaChimeSound();
+    dispatch({ type: 'SOLVE_EVIDENCE_COMPARISON' });
+  }, []);
+
+  const applyDialogueAction = useCallback((action: DialogueAction) => {
+    playUiSound('confirm');
+    dispatch({ type: 'APPLY_DIALOGUE_ACTION', action });
+  }, []);
+
   const value = useMemo<GameStoreContextValue>(
     () => ({
       state,
@@ -4089,6 +4372,9 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       updateSettings,
       grantServerReward,
       pushNotification,
+      replayFlashback,
+      solveEvidenceComparison,
+      applyDialogueAction,
     }),
     [
       state,
@@ -4172,6 +4458,9 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       updateSettings,
       grantServerReward,
       pushNotification,
+      replayFlashback,
+      solveEvidenceComparison,
+      applyDialogueAction,
     ],
   );
 

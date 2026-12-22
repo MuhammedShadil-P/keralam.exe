@@ -14,6 +14,7 @@ import type {
   SavedPhoto,
   SavePlayerTransform,
   StoryChapterNumber,
+  StoryFlagId,
   StoryLoreId,
   TimeOfDay,
   Vec3Tuple,
@@ -279,6 +280,21 @@ const VALID_WITNESS_IDS = new Set<string>([
   'witness_saraswathi',
 ]);
 
+const VALID_STORY_FLAGS = new Set<string>([
+  'helped_kunjuettan_parcel',
+  'abandoned_an_errand',
+  'spread_gossip_about_player',
+  'secret_promise_kept',
+  'secret_truth_told',
+  'secret_investigated_first',
+  'deduced_evidence_comparison',
+  'flashback_appan_complete',
+  'flashback_football_complete',
+  'flashback_chaya_rain_complete',
+  'kunjuettan_special_trust',
+  'tea_shop_revived',
+]);
+
 function sanitizeWorldMemory(raw: unknown): WorldMemoryState {
   const base = createInitialWorldMemory();
   if (!isRecord(raw)) return base;
@@ -294,6 +310,9 @@ function sanitizeWorldMemory(raw: unknown): WorldMemoryState {
   );
   const witnessIdsRecorded = asStringArray(raw.witnessIdsRecorded).filter(
     (id): id is WitnessAccountId => VALID_WITNESS_IDS.has(id),
+  );
+  const storyFlags = asStringArray(raw.storyFlags).filter(
+    (id): id is StoryFlagId => VALID_STORY_FLAGS.has(id),
   );
   const memoriesRecorded = asStringArray(raw.memoriesRecorded).slice(0, 24);
   const disputeResolution =
@@ -320,6 +339,7 @@ function sanitizeWorldMemory(raw: unknown): WorldMemoryState {
     completedChapters,
     discoveredLoreIds,
     witnessIdsRecorded,
+    storyFlags,
     memoriesRecorded: memoriesRecorded.length > 0 ? memoriesRecorded : base.memoriesRecorded,
     disputeResolution,
     vayanashalaPurpose,

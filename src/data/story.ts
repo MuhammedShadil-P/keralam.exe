@@ -227,6 +227,14 @@ export const NPC_PROFILES: readonly NpcRelationshipProfile[] = [
     storyRole: 'Your hometown uncle, Kavala chronicle-keeper, and quiet mentor.',
     favoriteTopic: '1988 festival trophies, tea-shop politics, and your years away in the city.',
     memoryNote: 'Taught you how to balance a parcel on an Atlas cycle before you left Vellimala.',
+    dailyRoutineSummary: 'Tea Shop morning bench -> Kavala Bus Stand afternoon -> Residential lane at night.',
+    personalHistory: 'Co-founded the 1988 Vayanashala Committee with your late father Madhavan, Chandran & Unni.',
+    hiddenSecret: 'Held onto Appan’s small emergency tin savings (₹75) waiting until you proved Vellimala still mattered to you.',
+    secretRequiresTrust: 55,
+    watchedFlags: [
+      { flag: 'helped_kunjuettan_parcel', reactionNote: 'Proudly shares his vintage Atlas cycle & trusts you with town errands.' },
+      { flag: 'kunjuettan_special_trust', reactionNote: 'Entrusted Appan’s hidden Vayanashala blessing fund to you.' },
+    ],
     sideQuestId: 'tea_shop_parcel',
     initialTrust: 45,
   },
@@ -235,6 +243,15 @@ export const NPC_PROFILES: readonly NpcRelationshipProfile[] = [
     storyRole: "Selfless chaya-master of Vellimala who kept a 28-year secret out of pride.",
     favoriteTopic: 'Cardamom kattan ratios, honest Kadam slates, and old monsoon floods.',
     memoryNote: 'Used to pour half-glasses on credit whenever students waited for exam results.',
+    dailyRoutineSummary: 'Stationed at Chandran’s Chaya Kada counter from dawn till late night.',
+    personalHistory: 'Was Madhavan’s closest confidant in ’98 when they rescued Saraswathi Teacher’s flooded home.',
+    hiddenSecret: 'Still keeps the torn edge of ledger page #47 folded inside his tea-powder brass tin.',
+    secretRequiresTrust: 45,
+    watchedFlags: [
+      { flag: 'tea_shop_revived', reactionNote: 'Warms up deeply because your tea orders brought regulars back against the bypass!' },
+      { flag: 'secret_promise_kept', reactionNote: 'Grateful you kept his secret from Unniyettan.' },
+      { flag: 'secret_truth_told', reactionNote: 'Deeply conflicted that you told Unniyettan early without warning him.' },
+    ],
     sideQuestId: 'tea_shop_kadam_crisis',
     initialTrust: 35,
   },
@@ -243,6 +260,15 @@ export const NPC_PROFILES: readonly NpcRelationshipProfile[] = [
     storyRole: 'Vayanashala Carrom champion and keeper of the locked upper reading archive.',
     favoriteTopic: 'Boric-powder striker spin and defending his strict library register.',
     memoryNote: 'Locked the upper archive in 1998 believing someone betrayed the club ledger.',
+    dailyRoutineSummary: 'Vayanashala porch & carrom table by day -> Chandran’s bench debate at night.',
+    personalHistory: 'Felt abandoned when Madhavan and Chandran bypassed his audit book during the ’98 floods.',
+    hiddenSecret: 'Still sweeps the downstairs porch every morning hoping someone will prove his old friends weren’t thieves.',
+    secretRequiresTrust: 45,
+    watchedFlags: [
+      { flag: 'secret_promise_kept', reactionNote: 'Suspects you’re hiding Chandran’s secret at the tea shop!' },
+      { flag: 'secret_truth_told', reactionNote: 'Relieved you were straight with him, though his feud sharpens briefly.' },
+      { flag: 'deduced_evidence_comparison', reactionNote: 'Respects how you pieced conflicting clippings & ledger notes together.' },
+    ],
     sideQuestId: 'missing_carrom_striker',
     initialTrust: 20,
   },
@@ -251,6 +277,13 @@ export const NPC_PROFILES: readonly NpcRelationshipProfile[] = [
     storyRole: 'Beloved retired schoolteacher at Menon House & pillar of Vellimala literacy.',
     favoriteTopic: 'Students’ handwritten letters and preserving Vayanashala books.',
     memoryNote: 'Never knew Chandran and Kunjuettan paid for her flooded roof rafters in 1998.',
+    dailyRoutineSummary: 'Tends Menon House veranda garden -> strolls past Chanthapadi stalls -> evening lamps.',
+    personalHistory: 'Taught you, Roshith, Meera & Appu primary Malayalam inside Vayanashala before it closed.',
+    hiddenSecret: 'Kept a faded list of every student’s childhood essays inside her cedar cupboard.',
+    secretRequiresTrust: 50,
+    watchedFlags: [
+      { flag: 'helped_kunjuettan_parcel', reactionNote: 'Praises your reliability across Residential Streets.' },
+    ],
     sideQuestId: 'tea_shop_parcel',
     initialTrust: 40,
   },
@@ -259,6 +292,11 @@ export const NPC_PROFILES: readonly NpcRelationshipProfile[] = [
     storyRole: 'Philosophical Panchayat inspector who notices every broken wire and stone.',
     favoriteTopic: 'Moss prevention, bridge masonry, and clearing innocent locals of gossip.',
     memoryNote: 'Kept the flood-year bridge repair sketch folded in his Panchayat clipboard.',
+    dailyRoutineSummary: 'Patrols Canal Bridge & Kavala drains -> walks toward Lakshmi Nivas at night.',
+    personalHistory: 'Watched the ’98 floodwater rise to the canal parapet while logging road notes by lantern.',
+    hiddenSecret: 'Quietly fixed a fallen electric wire during ’98 without filing paperwork so Appu’s father avoided a fine.',
+    secretRequiresTrust: 45,
+    watchedFlags: [],
     sideQuestId: 'panchayat_loudspeaker_mystery',
     initialTrust: 25,
   },
@@ -267,6 +305,13 @@ export const NPC_PROFILES: readonly NpcRelationshipProfile[] = [
     storyRole: 'Literature undergraduate cataloging ruined reading-room poetry between buses.',
     favoriteTopic: 'Malayalam short stories, KSRTC delays, and reopening the library.',
     memoryNote: 'Dreamt of turning Vayanashala into an evening student study room.',
+    dailyRoutineSummary: 'KSRTC Bus Stop shelter -> Vayanashala steps -> Residential lane at night.',
+    personalHistory: 'Reads poetry drafts to drown out noisy Kavala rumours while waiting for late buses.',
+    hiddenSecret: 'Cataloged half the wet Vayanashala book spines from ’98 when she was twelve.',
+    secretRequiresTrust: 45,
+    watchedFlags: [
+      { flag: 'spread_gossip_about_player', reactionNote: 'Mentions the hilarious bazaar rumours circulating about you!' },
+    ],
     sideQuestId: 'last_bus_home',
     initialTrust: 30,
   },
@@ -275,6 +320,13 @@ export const NPC_PROFILES: readonly NpcRelationshipProfile[] = [
     storyRole: 'Energetic Navodaya Club festival organizer racing against monsoon clouds.',
     favoriteTopic: 'Chenda acoustics, stage lights, and turning Kavala into a cultural beacon.',
     memoryNote: 'Borrowed an old brass club crest as a kid to win local support for Utsava.',
+    dailyRoutineSummary: 'Utsava Festival Ground -> Kavala Junction -> back under stage lights at night.',
+    personalHistory: 'Took over Navodaya Club after older youth left Vellimala for city jobs.',
+    hiddenSecret: 'Carries unpaid microphone rental IOUs in his pocket so villagers don’t cancel Utsava.',
+    secretRequiresTrust: 45,
+    watchedFlags: [
+      { flag: 'abandoned_an_errand', reactionNote: 'Remembers you walked away from a village task earlier—watches reliability closely.' },
+    ],
     sideQuestId: 'festival_mic_disaster',
     initialTrust: 28,
   },
@@ -283,6 +335,13 @@ export const NPC_PROFILES: readonly NpcRelationshipProfile[] = [
     storyRole: 'Panchayat Sevens striker determined to keep young players off their phones.',
     favoriteTopic: 'Banana-curve free kicks and floodlit mud-pitch glory.',
     memoryNote: 'Still keeps the torn poster from the last full Vellimala Sevens cup.',
+    dailyRoutineSummary: 'Drills on Parambu Football Ground all day -> night snacks at Chaya Kada.',
+    personalHistory: 'Your closest childhood teammate until you left Vellimala without saying goodbye four years ago.',
+    hiddenSecret: 'Kept an unsigned jersey #7 with your initials folded inside his kit bag.',
+    secretRequiresTrust: 40,
+    watchedFlags: [
+      { flag: 'flashback_football_complete', reactionNote: 'Remembers that rainy corner kick you both pulled off as kids!' },
+    ],
     sideQuestId: 'parambu_messi_final',
     initialTrust: 22,
   },
@@ -291,6 +350,13 @@ export const NPC_PROFILES: readonly NpcRelationshipProfile[] = [
     storyRole: 'Chanthapadi provisions merchant juggling wedding orders and local jokes.',
     favoriteTopic: 'Nendran plantain grades, heirloom spices, and festival feast budgets.',
     memoryNote: 'Supplied free jaggery for Chandran’s late-night festival tea every year.',
+    dailyRoutineSummary: 'Chanthapadi Market stalls morning-evening -> Varghese Villa lane at night.',
+    personalHistory: 'Overheard spice-mill exaggerations in ’98 and turned them into half-believed market lore.',
+    hiddenSecret: 'Still slips extra tea biscuits to schoolkids whose parents run late tabs.',
+    secretRequiresTrust: 45,
+    watchedFlags: [
+      { flag: 'abandoned_an_errand', reactionNote: 'Teases you about ditching an errand mid-way unless you win trust back.' },
+    ],
     sideQuestId: 'wrong_wedding_parcel',
     initialTrust: 22,
   },
@@ -299,6 +365,13 @@ export const NPC_PROFILES: readonly NpcRelationshipProfile[] = [
     storyRole: 'Turbo auto pilot who knows every pothole, rumor, and shortcut in Vellimala.',
     favoriteTopic: 'Auto rallies, mistaken football celebrities, and snack-diving crows.',
     memoryNote: 'Drove you to the railway station the rainy morning you left town years ago.',
+    dailyRoutineSummary: 'Kavala Auto Stand <-> Chanthapadi Market -> east lane park at night.',
+    personalHistory: 'Never forgets anyone’s silhouette in headlights—even when he misreads what they’re carrying.',
+    hiddenSecret: 'Never charged your father Madhavan a single rupee for midnight clinic rides.',
+    secretRequiresTrust: 45,
+    watchedFlags: [
+      { flag: 'spread_gossip_about_player', reactionNote: 'Swears his auto passengers can’t stop gossiping about you!' },
+    ],
     sideQuestId: 'crow_ate_my_parcel',
     initialTrust: 26,
   },
@@ -329,6 +402,7 @@ export function createInitialWorldMemory(): WorldMemoryState {
     completedChapters: [],
     discoveredLoreIds: [],
     witnessIdsRecorded: [],
+    storyFlags: [],
     memoriesRecorded: ['Returned home to Vellimala after years away in the city.'],
     disputeResolution: null,
     vayanashalaPurpose: null,
@@ -337,6 +411,103 @@ export function createInitialWorldMemory(): WorldMemoryState {
     hasBicycle: false,
   };
 }
+
+export const FLASHBACK_SEQUENCES: Readonly<{
+  readonly flashback_appan_photo: CinematicSequence;
+  readonly flashback_football_turf: CinematicSequence;
+  readonly flashback_chaya_rain: CinematicSequence;
+}> = {
+  flashback_appan_photo: {
+    id: 'flashback_appan_photo',
+    heading: 'CHILDHOOD FLASHBACK · APPAN AT VAYANASHALA',
+    chapterTag: 'പഴയ ഓർമ്മ — അച്ഛനും വായനശാലയും (1998)',
+    isFlashback: true,
+    memoryYear: 'MEMORY · MONSOON 1998',
+    slides: [
+      {
+        id: 'fb_appan_1',
+        title: 'Holding the Faded Photograph Brings Back Rain & Lamp Oil',
+        speakerLabel: 'Memory: Late Madhavan (Appan)',
+        malayalamLine:
+          '"മോനേ, നമ്മൾ കൊടുക്കുന്ന സഹായം കൈകൊണ്ട് അറിയരുത്—അതാണ് ഈ നാടിന്റെ അന്തസ്സ്."',
+        englishLine:
+          'Suddenly the wind shifts to 1998. You see your father Madhavan drying his fountain pen on Vayanashala’s steps beside young Kunjuettan and Chandran: "Goodness should never embarrass the person receiving it, monu."',
+        cameraPos: [-11.5, 4.4, -22.5],
+        cameraLookAt: [-14.5, 2.2, -33.0],
+        choices: [
+          {
+            label: '"Appan, won’t people misunderstand if we stay silent?"',
+            action: 'flashback_appan_ask_why',
+          },
+          {
+            label: '"I promise I’ll protect Vellimala’s Reading Room someday, Appan."',
+            action: 'flashback_appan_vow_guard',
+          },
+        ],
+      },
+    ],
+  },
+  flashback_football_turf: {
+    id: 'flashback_football_turf',
+    heading: 'CHILDHOOD FLASHBACK · PARAMBU SEVENS',
+    chapterTag: 'പഴയ ഓർമ്മ — പറമ്പിലെ മഴക്കളി (2016)',
+    isFlashback: true,
+    memoryYear: 'MEMORY · SEVENS CUP 2016',
+    slides: [
+      {
+        id: 'fb_foot_1',
+        title: 'Barefoot Through Puddles With Young Roshith',
+        speakerLabel: 'Memory: Roshith on Parambu Turf',
+        malayalamLine:
+          '"എടാ പാസ് താടാ! നമ്മൾ രണ്ടുപേരും കൂടി വെള്ളിമല കപ്പ് എടുക്കും!"',
+        englishLine:
+          'The old football card dissolves into ankle-deep mud and whistling crowds! Young Roshith waves frantically on the right wing, begging for one clean through-ball.',
+        cameraPos: [31.5, 4.0, 22.0],
+        cameraLookAt: [36.5, 1.2, 14.5],
+        choices: [
+          {
+            label: 'Square the pass cleanly to young Roshith!',
+            action: 'flashback_football_pass',
+          },
+          {
+            label: 'Curve a cheeky left-footed shot into the top corner!',
+            action: 'flashback_football_shoot',
+          },
+        ],
+      },
+    ],
+  },
+  flashback_chaya_rain: {
+    id: 'flashback_chaya_rain',
+    heading: 'CHILDHOOD FLASHBACK · CHAYA KADA UNDER RAIN',
+    chapterTag: 'പഴയ ഓർമ്മ — മഴയും ചൂട് പഴംപൊരിയും (1998)',
+    isFlashback: true,
+    memoryYear: 'MEMORY · JULY STORM 1998',
+    slides: [
+      {
+        id: 'fb_chaya_1',
+        title: 'Two-Rupee Pazhampori & Rain on Tin Roofs',
+        speakerLabel: 'Memory: Young Chandrettan & Unniyettan',
+        malayalamLine:
+          '"ചന്ദ്രാ, ഈ മഴ തോരാൻ പോകുന്നില്ല—കുട്ടികൾക്ക് ചൂട് കട്ടൻ കൊടുക്ക്!"',
+        englishLine:
+          'Soaked to your collar under Chandran’s thatched eaves, you watch Appan and Chandran split hot banana fritters while Unniyettan chalks carrom rules beside a whistling kettle.',
+        cameraPos: [14.0, 3.5, -1.0],
+        cameraLookAt: [8.8, 1.5, -7.2],
+        choices: [
+          {
+            label: 'Break your hot pazhampori in half and share it with Unniyettan.',
+            action: 'flashback_chaya_share',
+          },
+          {
+            label: 'Dash out beside Appan with an umbrella toward Menon Lane.',
+            action: 'flashback_chaya_run',
+          },
+        ],
+      },
+    ],
+  },
+};
 
 export function computeFestivalReadiness(input: {
   readonly questStates: Readonly<Record<string, { readonly status: string }>>;
