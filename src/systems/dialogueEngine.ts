@@ -29,6 +29,7 @@ export interface DialogueContext {
   readonly discoveredLoreIds?: readonly StoryLoreId[];
   readonly npcTrust?: number;
   readonly storyFlags?: readonly StoryFlagId[];
+  readonly completedQuests?: readonly string[];
 }
 
 export function matchesCondition(
@@ -96,6 +97,12 @@ export function matchesCondition(
   if (condition.forbidsFlags && condition.forbidsFlags.length > 0) {
     const flags = ctx.storyFlags ?? [];
     if (condition.forbidsFlags.some((flag) => flags.includes(flag))) {
+      return false;
+    }
+  }
+  if (condition.requiresCompletedQuests && condition.requiresCompletedQuests.length > 0) {
+    const done = ctx.completedQuests ?? [];
+    if (!condition.requiresCompletedQuests.every((qid) => done.includes(qid))) {
       return false;
     }
   }

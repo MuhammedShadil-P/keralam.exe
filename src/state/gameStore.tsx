@@ -262,13 +262,19 @@ function computeHeadlinesForState(state: {
   readonly discoveredClueIds: readonly string[];
   readonly collectedItemIds: readonly string[];
   readonly worldMemory?: WorldMemoryState;
+  readonly questStates?: Readonly<Record<string, QuestProgress>>;
 }): readonly RumorHeadline[] {
+  const completedQuestsCount = state.questStates
+    ? Object.values(state.questStates).filter((q) => q.status === 'completed').length
+    : 0;
   return generateMorningHeadlines({
     ...state,
     storyChapter: state.worldMemory?.storyChapter,
     disputeResolution: state.worldMemory?.disputeResolution,
     vayanashalaPurpose: state.worldMemory?.vayanashalaPurpose,
     witnessCount: state.worldMemory?.witnessIdsRecorded.length ?? 0,
+    storyFlags: state.worldMemory?.storyFlags ?? [],
+    completedQuestsCount,
   });
 }
 
@@ -943,6 +949,9 @@ function buildDialogueContext(state: CentralGameState, npcId?: string): Dialogue
     discoveredLoreIds: state.worldMemory.discoveredLoreIds,
     npcTrust: npcId ? (state.npcTrust[npcId] ?? 20) : 20,
     storyFlags: state.worldMemory.storyFlags,
+    completedQuests: Object.keys(state.questStates).filter(
+      (qid) => state.questStates[qid]?.status === 'completed',
+    ),
   };
 }
 
@@ -1578,6 +1587,272 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
             nextWallet,
           ),
           '💛 Kunjuettan gifted Appan’s brass-box blessing (+₹75 & +10 Respect)!',
+          'success',
+        );
+      }
+
+      if (
+        action.action === 'shibu_keep_promise' ||
+        action.action === 'shibu_break_promise' ||
+        action.action === 'complete_shibu_mission'
+      ) {
+        const kept = action.action !== 'shibu_break_promise';
+        const flag: StoryFlagId = kept ? 'shibu_promise_kept' : 'shibu_promise_broken';
+        const reward = kept ? 45 : 20;
+        const nextWallet = recordEarnings(
+          state.wallet,
+          reward,
+          kept ? "Shibu's Bridge Promise" : 'Panchayat Tip-Off',
+          state.dayNumber,
+          state.timeOfDay,
+        );
+        const mem = kept
+          ? 'Kept Shibu’s private Panchayat contract secret from Raghavan.'
+          : 'Spilled Shibu’s private Panchayat refusal to Raghavan—Shibu feels betrayed.';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyFlags: addStoryFlag(state.worldMemory.storyFlags, flag),
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        const nextQuestStates = {
+          ...state.questStates,
+          shibu_bridge_promise: {
+            status: 'completed' as const,
+            attempts: Math.max(1, state.questStates.shibu_bridge_promise?.attempts ?? 1),
+            note: mem,
+          },
+        };
+        return withNotification(
+          withWallet(
+            {
+              ...state,
+              reputation: clampReputationStat(state.reputation + (kept ? 10 : -4), 0, 100),
+              fame: clampReputationStat(state.fame + 4, 0, 100),
+              questStates: nextQuestStates,
+              worldMemory: nextWorldMemory,
+              npcTrust: {
+                ...state.npcTrust,
+                npc_shibu: kept
+                  ? Math.min(100, (state.npcTrust.npc_shibu ?? 22) + 20)
+                  : Math.max(0, (state.npcTrust.npc_shibu ?? 22) - 12),
+                npc_panchayat_member: kept
+                  ? (state.npcTrust.npc_panchayat_member ?? 20)
+                  : Math.min(100, (state.npcTrust.npc_panchayat_member ?? 20) + 8),
+              },
+              morningHeadlines: computeHeadlinesForState({
+                ...state,
+                questStates: nextQuestStates,
+                worldMemory: nextWorldMemory,
+              }),
+            },
+            nextWallet,
+          ),
+          kept
+            ? '🤝 Kept Shibu’s promise! (+₹45, +10 Respect & +20 Shibu Trust)'
+            : '🗣 Told Raghavan about Shibu! Shibu won’t forget this breach of trust.',
+          kept ? 'success' : 'comedy',
+        );
+      }
+
+      if (action.action === 'complete_rasiya_mission') {
+        const clueCount =
+          state.worldMemory.discoveredLoreIds.length + state.worldMemory.witnessIdsRecorded.length;
+        if (clueCount < 2) {
+          return withNotification(
+            state,
+            `Find at least 2 Archive clues or ’98 villager versions first (${clueCount}/2) for Rasiya’s audit!`,
+            'comedy',
+          );
+        }
+        const nextWallet = recordEarnings(
+          state.wallet,
+          60,
+          "Rasiya's Clue Cross-Check",
+          state.dayNumber,
+          state.timeOfDay,
+        );
+        const mem = 'Verified Rasiya’s shorthand ’98 archive audit—clippings & accounts align!';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'rasiya_clue_verified'),
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        const nextQuestStates = {
+          ...state.questStates,
+          rasiya_archive_audit: {
+            status: 'completed' as const,
+            attempts: Math.max(1, state.questStates.rasiya_archive_audit?.attempts ?? 1),
+            note: mem,
+          },
+        };
+        return withNotification(
+          withWallet(
+            {
+              ...state,
+              reputation: clampReputationStat(state.reputation + 12, 0, 100),
+              fame: clampReputationStat(state.fame + 8, 0, 100),
+              questStates: nextQuestStates,
+              worldMemory: nextWorldMemory,
+              npcTrust: {
+                ...state.npcTrust,
+                npc_rasiya: Math.min(100, (state.npcTrust.npc_rasiya ?? 32) + 16),
+              },
+              morningHeadlines: computeHeadlinesForState({
+                ...state,
+                questStates: nextQuestStates,
+                worldMemory: nextWorldMemory,
+              }),
+            },
+            nextWallet,
+          ),
+          '📓 Rasiya’s Shorthand Audit Verified! (+₹60, +12 Respect, Newspaper Updated!)',
+          'success',
+        );
+      }
+
+      if (action.action === 'relay_velayudhan_rumor') {
+        const nextWallet = recordEarnings(
+          state.wallet,
+          35,
+          "Velayudhan's Bazaar Relay",
+          state.dayNumber,
+          state.timeOfDay,
+        );
+        const mem = 'Relayed a ’98 bazaar rumour through Velayudhan—Rasiya & Raghavan heard it!';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'velayudhan_rumor_relayed'),
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        const nextQuestStates = {
+          ...state.questStates,
+          velayudhan_rumor_trail: {
+            status: 'completed' as const,
+            attempts: Math.max(1, state.questStates.velayudhan_rumor_trail?.attempts ?? 1),
+            note: mem,
+          },
+        };
+        return withNotification(
+          withWallet(
+            {
+              ...state,
+              reputation: clampReputationStat(state.reputation + 4, 0, 100),
+              fame: clampReputationStat(state.fame + 10, 0, 100),
+              gossip: clampReputationStat(state.gossip + 4, 0, 100),
+              questStates: nextQuestStates,
+              worldMemory: nextWorldMemory,
+              npcTrust: {
+                ...state.npcTrust,
+                npc_velayudhan: Math.min(100, (state.npcTrust.npc_velayudhan ?? 28) + 14),
+              },
+              morningHeadlines: computeHeadlinesForState({
+                ...state,
+                questStates: nextQuestStates,
+                worldMemory: nextWorldMemory,
+              }),
+            },
+            nextWallet,
+          ),
+          '📢 Velayudhan spread the tip across Kavala! Check Rasiya & Blackboard (+₹35).',
+          'info',
+        );
+      }
+
+      if (action.action === 'complete_librarian_mission') {
+        const nextWallet = recordEarnings(
+          state.wallet,
+          55,
+          "Old Librarian's Secret Key",
+          state.dayNumber,
+          state.timeOfDay,
+        );
+        const mem =
+          'Old Librarian Narayanan Nair confessed he gave Madhavan key #2 in ’98 to stop a Panchayat seizure.';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'librarian_memory_unlocked'),
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        const nextQuestStates = {
+          ...state.questStates,
+          librarian_silent_archive: {
+            status: 'completed' as const,
+            attempts: Math.max(1, state.questStates.librarian_silent_archive?.attempts ?? 1),
+            note: mem,
+          },
+        };
+        return withNotification(
+          withWallet(
+            {
+              ...state,
+              reputation: clampReputationStat(state.reputation + 14, 0, 100),
+              fame: clampReputationStat(state.fame + 6, 0, 100),
+              questStates: nextQuestStates,
+              worldMemory: nextWorldMemory,
+              npcTrust: {
+                ...state.npcTrust,
+                npc_librarian: Math.min(100, (state.npcTrust.npc_librarian ?? 24) + 18),
+              },
+              morningHeadlines: computeHeadlinesForState({
+                ...state,
+                questStates: nextQuestStates,
+                worldMemory: nextWorldMemory,
+              }),
+            },
+            nextWallet,
+          ),
+          '🗝 Unlocked Old Librarian’s 1998 Key Memory! (+₹55 & +14 Respect)',
+          'success',
+        );
+      }
+
+      if (action.action === 'complete_panchayat_mission') {
+        const nextWallet = recordEarnings(
+          state.wallet,
+          65,
+          "Panchayat Member's Hearing",
+          state.dayNumber,
+          state.timeOfDay,
+        );
+        const mem =
+          'Panchayat Member Raghavan withdrew bypass pressure on Chaya Kada & Vayanashala.';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'panchayat_conflict_resolved'),
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        const nextQuestStates = {
+          ...state.questStates,
+          panchayat_bypass_hearing: {
+            status: 'completed' as const,
+            attempts: Math.max(1, state.questStates.panchayat_bypass_hearing?.attempts ?? 1),
+            note: mem,
+          },
+        };
+        return withNotification(
+          withWallet(
+            {
+              ...state,
+              reputation: clampReputationStat(state.reputation + 12, 0, 100),
+              fame: clampReputationStat(state.fame + 10, 0, 100),
+              questStates: nextQuestStates,
+              worldMemory: nextWorldMemory,
+              npcTrust: {
+                ...state.npcTrust,
+                npc_panchayat_member: Math.min(
+                  100,
+                  (state.npcTrust.npc_panchayat_member ?? 20) + 18,
+                ),
+              },
+              morningHeadlines: computeHeadlinesForState({
+                ...state,
+                questStates: nextQuestStates,
+                worldMemory: nextWorldMemory,
+              }),
+            },
+            nextWallet,
+          ),
+          '🏛 Panchayat Member Raghavan eased bypass pressure! (+₹65 & +12 Respect)',
           'success',
         );
       }

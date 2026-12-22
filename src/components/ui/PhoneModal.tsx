@@ -28,6 +28,7 @@ import { useGameStore } from '../../state/gameStore';
 import { isEventActive } from '../../systems/eventManager';
 import { LIVE_NPC_POSITIONS } from '../../systems/npcPositions';
 import { derivePhoneMessages } from '../../systems/phoneMessages';
+import { generateVillageNewspaper } from '../../systems/rumorEngine';
 import { LIVE_PLAYER_POS } from '../../systems/playerPosition';
 import { getSocialStandingLabel } from '../../systems/reputation';
 import type { InventoryCategory, PhoneAppId } from '../../types/game';
@@ -113,7 +114,7 @@ export function PhoneModal() {
   const [contactPingReply, setContactPingReply] = useState<string | null>(null);
   const [selectedMapPinId, setSelectedMapPinId] = useState<string>('kavala');
   const [inventoryFilter, setInventoryFilter] = useState<CategoryFilter>('all');
-  const [gossipSubTab, setGossipSubTab] = useState<'rumors' | 'journal'>('journal');
+  const [gossipSubTab, setGossipSubTab] = useState<'rumors' | 'journal' | 'newspaper'>('journal');
   const [deduceMsg, setDeduceMsg] = useState<string | null>(null);
   const [pressedKey, setPressedKey] = useState<string | null>(null);
 
@@ -1004,7 +1005,7 @@ export function PhoneModal() {
                   {/* APP 4: GOSSIP UPDATES & VELLIMALA STORY JOURNAL */}
                   {activeTab === 'gossip' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 3 }}>
                         <button
                           type="button"
                           onClick={() => setGossipSubTab('journal')}
@@ -1013,12 +1014,27 @@ export function PhoneModal() {
                             color: gossipSubTab === 'journal' ? lcdBgLight : lcdDark,
                             border: `1.5px solid ${lcdDark}`,
                             borderRadius: 4,
-                            padding: '4px 6px',
-                            fontSize: 10,
+                            padding: '4px 4px',
+                            fontSize: 9.5,
                             fontWeight: 800,
                           }}
                         >
-                          📖 Story Journal
+                          📖 Journal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGossipSubTab('newspaper')}
+                          style={{
+                            background: gossipSubTab === 'newspaper' ? lcdDark : lcdBgLight,
+                            color: gossipSubTab === 'newspaper' ? lcdBgLight : lcdDark,
+                            border: `1.5px solid ${lcdDark}`,
+                            borderRadius: 4,
+                            padding: '4px 4px',
+                            fontSize: 9.5,
+                            fontWeight: 800,
+                          }}
+                        >
+                          📰 Express
                         </button>
                         <button
                           type="button"
@@ -1028,16 +1044,72 @@ export function PhoneModal() {
                             color: gossipSubTab === 'rumors' ? lcdBgLight : lcdDark,
                             border: `1.5px solid ${lcdDark}`,
                             borderRadius: 4,
-                            padding: '4px 6px',
-                            fontSize: 10,
+                            padding: '4px 4px',
+                            fontSize: 9.5,
                             fontWeight: 800,
                           }}
                         >
-                          💬 Gossip ({state.gossip}%)
+                          💬 {state.gossip}%
                         </button>
                       </div>
 
-                      {gossipSubTab === 'journal' ? (
+                      {gossipSubTab === 'newspaper' ? (
+                        (() => {
+                          const completedQuestsCount = Object.values(state.questStates).filter(
+                            (q) => q.status === 'completed',
+                          ).length;
+                          const issue = generateVillageNewspaper({
+                            dayNumber: state.dayNumber,
+                            missionStage: state.missionStage,
+                            hasDroppedParcelInRain: state.hasDroppedParcelInRain,
+                            unpaidTeaCount: state.unpaidTeaCount,
+                            teaPurchasedCount: state.teaPurchasedCount,
+                            damageControlStage: state.damageControlStage,
+                            discoveredClueIds: state.discoveredClueIds,
+                            collectedItemIds: state.collectedItemIds,
+                            storyChapter: state.worldMemory.storyChapter,
+                            disputeResolution: state.worldMemory.disputeResolution,
+                            vayanashalaPurpose: state.worldMemory.vayanashalaPurpose,
+                            witnessCount: state.worldMemory.witnessIdsRecorded.length,
+                            storyFlags: state.worldMemory.storyFlags,
+                            completedQuestsCount,
+                          });
+                          return (
+                            <>
+                              <div
+                                style={{
+                                  background: lcdBgLight,
+                                  border: `1.5px solid ${lcdDark}`,
+                                  borderRadius: 5,
+                                  padding: 6,
+                                  fontSize: 9.6,
+                                }}
+                              >
+                                <div style={{ fontWeight: 800, borderBottom: `1px solid ${lcdDark}`, paddingBottom: 2 }}>
+                                  📰 {issue.editionLabel}
+                                </div>
+                                <div style={{ fontWeight: 800, marginTop: 4 }}>{issue.leadHeadlineEn}</div>
+                                <div style={{ marginTop: 3 }}>{issue.leadBody}</div>
+                              </div>
+                              {issue.columns.map((col) => (
+                                <div
+                                  key={col.title}
+                                  style={{
+                                    background: lcdBgLight,
+                                    border: `1px solid ${lcdDark}`,
+                                    borderRadius: 5,
+                                    padding: '4px 6px',
+                                    fontSize: 9.5,
+                                  }}
+                                >
+                                  <div style={{ fontWeight: 800 }}>{col.title}</div>
+                                  <div>{col.detail}</div>
+                                </div>
+                              ))}
+                            </>
+                          );
+                        })()
+                      ) : gossipSubTab === 'journal' ? (
                         <>
                           {(() => {
                             const readiness = computeFestivalReadiness({

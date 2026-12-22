@@ -1185,4 +1185,254 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
       },
     ],
   },
+
+  // ================= SHIBU (Stubborn Childhood Friend) =================
+  shibu_base_1: {
+    id: 'shibu_base_1',
+    speaker: 'Shibu',
+    speakerRole: 'Stubborn Childhood Friend • Kavala',
+    malayalamText:
+      'വലിയ സിറ്റി എഞ്ചിനീയർ വന്നല്ലോ! കനാൽ പാലത്തിലെ നമ്മുടെ പഴയ പേര് പോലും മായ്ച്ചിട്ടുണ്ടാകും അല്ലേ?',
+    englishSubtitle:
+      'Look who walked back off the city bus—our big shot! I bet you forgot we even carved our initials on the Canal Bridge rail years ago.',
+    choices: [
+      { label: 'Why are you still holding a grudge, Shibu?', nextNodeId: 'shibu_base_2' },
+      { label: 'Catch you by the tea bench later, Shibu.', nextNodeId: null },
+    ],
+  },
+  shibu_base_2: {
+    id: 'shibu_base_2',
+    speaker: 'Shibu',
+    speakerRole: 'Stubborn Childhood Friend • Kavala',
+    malayalamText:
+      'ഞാൻ വാശിക്കാരനാണ്, പക്ഷെ വിശ്വാസം തകർക്കുന്നവനല്ല. നമുക്കിടയിലെ വിശ്വാസം തിരിച്ചു പിടിക്കണമെങ്കിൽ ഒരാളെ സഹായിച്ചാൽ പോരാ—വാക്ക് പാലിക്കണം.',
+    englishSubtitle:
+      'Stubborn, yes—disloyal, never. Earn real trust in Vellimala by helping Kunjuettan with Menon House first, then ask me why I avoid Panchayat Member Raghavan.',
+    choices: [{ label: 'Alright, I will prove my word, Shibu.', nextNodeId: null }],
+  },
+  shibu_mission_ask_1: {
+    id: 'shibu_mission_ask_1',
+    speaker: 'Shibu',
+    speakerRole: 'Stubborn Childhood Friend • Kavala',
+    malayalamText:
+      'മേനോൻ വീട്ടിലെ പാഴ്സൽ എത്തിച്ചെന്ന് കേട്ടു. ഒരു കാര്യം ചോദിക്കട്ടെ—രാഘവൻ തന്ന പഞ്ചായത്ത് കരാർ ഞാൻ കീറിക്കളഞ്ഞത് ആരോടും പറയരുത്!',
+    englishSubtitle:
+      'Heard you delivered Kunjuettan’s Menon House parcel cleanly. Listen closely: I tore up Panchayat Member Raghavan’s favour contract because he pressured Vayanashala in ’98. Promise me you won’t tell Raghavan!',
+    choices: [
+      {
+        label: '[Keep Promise] Swear never to mention your torn contract to Raghavan (+Shibu Mission).',
+        nextNodeId: 'shibu_promise_kept_1',
+        action: 'shibu_keep_promise',
+      },
+      {
+        label: '[Break Secret] Say Raghavan deserves to know why you refused work.',
+        nextNodeId: 'shibu_promise_broken_1',
+        action: 'shibu_break_promise',
+      },
+    ],
+  },
+  shibu_promise_kept_1: {
+    id: 'shibu_promise_kept_1',
+    speaker: 'Shibu',
+    speakerRole: 'Stubborn Childhood Friend • Kavala',
+    malayalamText:
+      'നീ പഴയ കൂട്ടുകാരൻ തന്നെ അളിയാ! ഇനി കനാൽ പാലത്തിനടുത്ത് എന്താവശ്യം വന്നാലും ഷിബു കൂടെയുണ്ട്.',
+    englishSubtitle:
+      'You kept your promise, aliya—just like when we were boys on the canal rail! From now on, Shibu stands beside you whenever Kavala politics turns ugly.',
+    choices: [{ label: 'Friends keep their word, Shibu.', nextNodeId: null }],
+  },
+  shibu_promise_broken_1: {
+    id: 'shibu_promise_broken_1',
+    speaker: 'Shibu',
+    speakerRole: 'Stubborn Childhood Friend • Kavala',
+    malayalamText:
+      'രാഘവനോട് പറയാൻ നീയാരാ? നഗരത്തിൽ പോയപ്പോൾ വാക്കുകളുടെ വിലയും മറന്നോ?',
+    englishSubtitle:
+      'Raghavan already smirked at me near the junction! Once again you walked away with my trust. Don’t expect warm tea chats until you make peace!',
+    choices: [{ label: 'I thought honesty mattered most, Shibu...', nextNodeId: null }],
+  },
+
+  // ================= RASIYA (Curious Investigator) =================
+  rasiya_base_1: {
+    id: 'rasiya_base_1',
+    speaker: 'Rasiya',
+    speakerRole: 'Curious Village Investigator • Vayanashala',
+    malayalamText:
+      'ഹലോ! എന്റെ നോട്ട്ബുക്കിൽ 1998-ലെ എല്ലാ പത്രക്കഷ്ണങ്ങളുടെയും സമയം എഴുതിയിട്ടുണ്ട്—നമുക്ക് ഒരുമിച്ച് ഒത്തുനോക്കാം!',
+    englishSubtitle:
+      'Hey! I’ve been cross-indexing Vellimala’s ’98 clippings and whispers in shorthand! Bring 2+ lore clues or witness accounts so we can break the mystery wide open.',
+    choices: [
+      { label: 'What caught your eye in the ’98 notes, Rasiya?', nextNodeId: 'rasiya_rumor_heard_1' },
+      { label: 'I will keep gathering clues!', nextNodeId: null },
+    ],
+  },
+  rasiya_rumor_heard_1: {
+    id: 'rasiya_rumor_heard_1',
+    speaker: 'Rasiya',
+    speakerRole: 'Curious Village Investigator • Vayanashala',
+    malayalamText:
+      'വേലായുധൻ ചന്തയിൽ പറഞ്ഞ പുതിയ വർത്തമാനം ഞാനും കേട്ടു! പക്ഷെ അഭ്യൂഹമല്ല, തെളിവാണ് പ്രധാനം.',
+    englishSubtitle:
+      'I heard the exact rumour Velayudhan relayed from Chanthapadi Market! Look how bazaar gossip twists Madhavan & Chandran’s late-night timber payment—check your Story Journal evidence comparison too!',
+    choices: [{ label: 'Let’s verify facts together!', nextNodeId: null }],
+  },
+  rasiya_mission_1: {
+    id: 'rasiya_mission_1',
+    speaker: 'Rasiya',
+    speakerRole: 'Curious Village Investigator • Vayanashala',
+    malayalamText:
+      'കവലയിലെ തെളിവുകൾ എന്റെ നോട്ട്ബുക്കുമായി ഒത്തുനോക്കാൻ തയ്യാറാണോ? 1998-ലെ തീയതികളിൽ ഒളിപ്പിച്ച സത്യം പുറത്തുകൊണ്ടുവരാം!',
+    englishSubtitle:
+      'Ready to cross-check your discoveries against my shorthand archive? Even if villagers spread half-truths, dates never lie—let’s lock in Rasiya’s investigation record!',
+    choices: [
+      {
+        label: 'Cross-check my findings with Rasiya’s Shorthand Notes! (+₹60 & +12 Respect)',
+        nextNodeId: 'rasiya_after_verify_1',
+        action: 'complete_rasiya_mission',
+      },
+      { label: 'Give me a bit more time to inspect Vayanashala.', nextNodeId: null },
+    ],
+  },
+  rasiya_after_verify_1: {
+    id: 'rasiya_after_verify_1',
+    speaker: 'Rasiya',
+    speakerRole: 'Curious Village Investigator • Vayanashala',
+    malayalamText:
+      'അടിപൊളി! പത്രവും രസീതും ഒന്നിച്ചു ചേർന്നു—വെള്ളിമല എക്സ്പ്രസിൽ അടുത്ത എഡിഷൻ സത്യമായിരിക്കും!',
+    englishSubtitle:
+      'Brilliant match! Our dates align across the clipping, Menon roof timber, and Chandran’s letter. Today’s Vellimala Express newspaper will print how the investigation turned!',
+    choices: [{ label: 'Great teamwork, Rasiya!', nextNodeId: null }],
+  },
+
+  // ================= VELAYUDHAN (Village Gossip Expert) =================
+  velayudhan_base_1: {
+    id: 'velayudhan_base_1',
+    speaker: 'Velayudhan',
+    speakerRole: 'Village Gossip Expert • Chaya Kada Bench',
+    malayalamText:
+      'ചായ കുടിക്കാൻ മാത്രമല്ല മോനേ, വെള്ളിമലയുടെ നാഡിമിടിപ്പ് അറിയണമെങ്കിൽ ഈ ബഞ്ചിലിരിക്കണം!',
+    englishSubtitle:
+      'Don’t underestimate this bench! Whatever happens by KSRTC, Chanthapadi Market, or Menon Lane hits my notebook before the kettle cools!',
+    choices: [{ label: 'Any hot rumours circulating right now?', nextNodeId: 'velayudhan_relay_1' }],
+  },
+  velayudhan_relay_1: {
+    id: 'velayudhan_relay_1',
+    speaker: 'Velayudhan',
+    speakerRole: 'Village Gossip Expert • Chaya Kada Bench',
+    malayalamText:
+      '1998 പ്രളയ രാത്രിയിലെ ആ പണം പാവപ്പെട്ട ടീച്ചറുടെ വീടിനായി പോയെന്ന സംശയം ചന്തയിൽ പ്രചരിപ്പിക്കട്ടേ?',
+    englishSubtitle:
+      'Want to test how fast Village Memory travels? Share what you learned with me and I’ll relay it straight to Rasiya at Vayanashala and Raghavan at the Market!',
+    choices: [
+      {
+        label: '[Spread Rumour Tip] Ask Velayudhan to relay the ’98 rumour across Kavala (+₹35).',
+        nextNodeId: 'velayudhan_relayed_after_1',
+        action: 'relay_velayudhan_rumor',
+      },
+      { label: 'Keep whispers quiet for now.', nextNodeId: null },
+    ],
+  },
+  velayudhan_relayed_after_1: {
+    id: 'velayudhan_relayed_after_1',
+    speaker: 'Velayudhan',
+    speakerRole: 'Village Gossip Expert • Chaya Kada Bench',
+    malayalamText:
+      'സെറ്റ്! റസിയയും രാഘവനും അടക്കം പകുതി നാട്ടുകാർ ഇപ്പോൾ ഇതേപ്പറ്റിയാണ് സംസാരിക്കുന്നത്!',
+    englishSubtitle:
+      'Done deal! My runners already carried that tip to Rasiya by the library and Raghavan at the Market—go talk to them and see Village Memory in action!',
+    choices: [{ label: 'You move faster than fiber optic, Velayudhan!', nextNodeId: null }],
+  },
+
+  // ================= NARAYANAN NAIR (Old Librarian) =================
+  librarian_base_1: {
+    id: 'librarian_base_1',
+    speaker: 'Narayanan Nair (Old Librarian)',
+    speakerRole: 'Old Librarian • Vayanashala',
+    malayalamText:
+      'പൊടിപിടിച്ച പടികൾക്ക് താഴെ ഇന്നും 1998-ലെ മഴത്തുള്ളികൾ ഉറങ്ങുന്നുണ്ട്... പഴയ കത്ത് കണ്ടാലേ എനിക്ക് സംസാരിക്കാൻ കഴിയൂ.',
+    englishSubtitle:
+      'Quietly now... Every dusty stair outside Vayanashala still remembers the night Madhavan asked me for key #2. Bring me the Unsent 1998 Monsoon Letter beside the porch post.',
+    choices: [{ label: 'I will search the porch post for the 1998 letter.', nextNodeId: null }],
+  },
+  librarian_secret_reveal_1: {
+    id: 'librarian_secret_reveal_1',
+    speaker: 'Narayanan Nair (Old Librarian)',
+    speakerRole: 'Old Librarian • Vayanashala',
+    malayalamText:
+      'നിന്റെ കൈയിൽ ചന്ദ്രന്റെ ആ കത്തുണ്ടല്ലേ... അന്ന് രാത്രി രാഘവന്റെ ഭയം കണ്ടിട്ടാണ് ഞാൻ മാധവന് രണ്ടാമത്തെ താക്കോൽ നൽകിയത്.',
+    englishSubtitle:
+      'You recovered Chandran’s unsent letter... Listen to an old man’s confession: Panchayat Member Raghavan threatened to auction the library if an audit leak broke in ’98, so I slipped Madhavan key #2 and locked these doors myself to save the books.',
+    choices: [
+      {
+        label: 'Thank you for guarding Vayanashala all these years (+₹55 & +14 Respect).',
+        nextNodeId: 'librarian_after_1',
+        action: 'complete_librarian_mission',
+      },
+    ],
+  },
+  librarian_after_1: {
+    id: 'librarian_after_1',
+    speaker: 'Narayanan Nair (Old Librarian)',
+    speakerRole: 'Old Librarian • Vayanashala',
+    malayalamText:
+      'ഇനി ഈ വായനശാലയുടെ ഭാവി നിന്റെ കൈകളിലാണ് മോനേ—അച്ഛൻ കണ്ട സ്വപ്നം മുഴുമിപ്പിക്കൂ.',
+    englishSubtitle:
+      'The upper archive belongs to Vellimala again. Make sure Chandrettan’s tea shop and these shelves survive the night together.',
+    choices: [{ label: 'We won’t let Vayanashala fade again.', nextNodeId: null }],
+  },
+
+  // ================= RAGHAVAN (Panchayat Member) =================
+  panchayat_base_1: {
+    id: 'panchayat_base_1',
+    speaker: 'Raghavan (Panchayat Member)',
+    speakerRole: 'Influential Panchayat Member • Kavala',
+    malayalamText:
+      'വലിയ വികസനവും ബൈപ്പാസും വരുമ്പോൾ പഴയ കടകൾ മാറേണ്ടി വരും. എന്നിരുന്നാലും നാട്ടുകാരുടെ വിശ്വാസം ഞാൻ നോക്കാറുണ്ട്.',
+    englishSubtitle:
+      'When highway bypasses bring modern business, nostalgia cannot pay Panchayat bills! Earn real credibility with the town—starting with Kunjuettan’s delivery—before questioning my committee.',
+    choices: [{ label: 'We’ll see what Vellimala truly wants, Raghavan sir.', nextNodeId: null }],
+  },
+  panchayat_shibu_broken_1: {
+    id: 'panchayat_shibu_broken_1',
+    speaker: 'Raghavan (Panchayat Member)',
+    speakerRole: 'Influential Panchayat Member • Kavala',
+    malayalamText:
+      'ഹഹ, ഷിബു എന്റെ കരാർ കീറിക്കളഞ്ഞത് നീ പറഞ്ഞു തന്നത് നന്നായി! അവന്റെ വാശി കണ്ടോ?',
+    englishSubtitle:
+      'Aha! So Shibu tore up my contractor sheet out of stubborn pride, just as you tipped me off! Still, if you want Vayanashala’s conflict settled peacefully, prove your own record.',
+    choices: [
+      {
+        label: 'Hold the Village Hearing: urge Raghavan to protect Chaya Kada & Vayanashala (+₹65).',
+        nextNodeId: 'panchayat_after_1',
+        action: 'complete_panchayat_mission',
+      },
+    ],
+  },
+  panchayat_parcel_ack_1: {
+    id: 'panchayat_parcel_ack_1',
+    speaker: 'Raghavan (Panchayat Member)',
+    speakerRole: 'Influential Panchayat Member • Kavala',
+    malayalamText:
+      'സരസ്വതി ടീച്ചറുടെ മേനോൻ വീട്ടിലെ പാഴ്സൽ നീ ഭംഗിയായി എത്തിച്ചെന്ന് അറിഞ്ഞു! പക്ഷെ പഞ്ചായത്ത് തർക്കത്തിൽ നീ ഏത് പക്ഷത്താണ്?',
+    englishSubtitle:
+      'Word reached my desk that you delivered Menon House’s courier faithfully and stood by Kavala’s elders. Look—I pushed for that ’98 closure only out of election panic. Help settle this village conflict cleanly!',
+    choices: [
+      {
+        label: '[Settle Conflict] Ask Raghavan to withdraw bypass stall pressure on Chaya Kada (+₹65).',
+        nextNodeId: 'panchayat_after_1',
+        action: 'complete_panchayat_mission',
+      },
+      { label: 'We will resolve ’98 first, Raghavan sir.', nextNodeId: null },
+    ],
+  },
+  panchayat_after_1: {
+    id: 'panchayat_after_1',
+    speaker: 'Raghavan (Panchayat Member)',
+    speakerRole: 'Influential Panchayat Member • Kavala',
+    malayalamText:
+      'ശരി, നാട്ടുകാരുടെ സ്നേഹത്തിന് മുന്നിൽ ഞാൻ തോറ്റു—ചന്ദ്രന്റെ കടയ്ക്കും വായനശാലയ്ക്കും എന്റെ തടസ്സമില്ല.',
+    englishSubtitle:
+      'Very well—you remind me too much of Madhavan when he argued for Kavala. Panchayat stalls will leave Chandran’s Chaya Kada and Vayanashala in peace.',
+    choices: [{ label: 'Thank you for choosing Vellimala over politics, sir.', nextNodeId: null }],
+  },
 };

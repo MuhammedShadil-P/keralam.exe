@@ -150,7 +150,13 @@ export type StoryFlagId =
   | 'flashback_football_complete'
   | 'flashback_chaya_rain_complete'
   | 'kunjuettan_special_trust'
-  | 'tea_shop_revived';
+  | 'tea_shop_revived'
+  | 'shibu_promise_kept'
+  | 'shibu_promise_broken'
+  | 'rasiya_clue_verified'
+  | 'velayudhan_rumor_relayed'
+  | 'librarian_memory_unlocked'
+  | 'panchayat_conflict_resolved';
 
 export interface WorldMemoryState {
   readonly storyChapter: StoryChapterNumber;
@@ -411,7 +417,14 @@ export type DialogueAction =
   | 'flashback_football_shoot'
   | 'flashback_chaya_share'
   | 'flashback_chaya_run'
-  | 'claim_kunjuettan_special_errand';
+  | 'claim_kunjuettan_special_errand'
+  | 'shibu_keep_promise'
+  | 'shibu_break_promise'
+  | 'complete_shibu_mission'
+  | 'complete_rasiya_mission'
+  | 'relay_velayudhan_rumor'
+  | 'complete_librarian_mission'
+  | 'complete_panchayat_mission';
 
 export interface DialogueCondition {
   readonly missionStages?: readonly MissionStage[];
@@ -431,6 +444,7 @@ export interface DialogueCondition {
   readonly maxNpcTrust?: number;
   readonly requiresFlags?: readonly StoryFlagId[];
   readonly forbidsFlags?: readonly StoryFlagId[];
+  readonly requiresCompletedQuests?: readonly string[];
 }
 
 export interface DialogueChoice {
@@ -466,7 +480,11 @@ export type NpcRoleType =
   | 'neighbour'
   | 'shopkeeper'
   | 'college_student'
-  | 'club_member';
+  | 'club_member'
+  | 'childhood_friend'
+  | 'investigator'
+  | 'librarian'
+  | 'panchayat_member';
 
 export interface NpcAppearance {
   readonly skinColor: string;

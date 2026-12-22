@@ -4,6 +4,7 @@ import type {
   MissionStage,
   RumorHeadline,
   StoryChapterNumber,
+  StoryFlagId,
   VayanashalaPurposeChoice,
 } from '../types/game';
 
@@ -20,6 +21,8 @@ export interface RumorSnapshot {
   readonly disputeResolution?: DisputeResolutionChoice | null;
   readonly vayanashalaPurpose?: VayanashalaPurposeChoice | null;
   readonly witnessCount?: number;
+  readonly storyFlags?: readonly StoryFlagId[];
+  readonly completedQuestsCount?: number;
 }
 
 /**
@@ -209,6 +212,56 @@ export function generateMorningHeadlines(snapshot: RumorSnapshot): readonly Rumo
     });
   }
 
+  const flags = snapshot.storyFlags ?? [];
+
+  if (flags.includes('panchayat_conflict_resolved') && headlines.length < 5) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_panchayat_truce`,
+      malayalamHeadline: 'പഞ്ചായത്ത് മെമ്പർ രാഘവൻ ബൈപ്പാസ് കടകളുടെ സമ്മർദ്ദം പിൻവലിച്ചു!',
+      englishHeadline:
+        'Kavala Win: Panchayat Member Raghavan eases bypass stall pressure on Chaya Kada!',
+      sourceEvent: 'Resolved Panchayat Member hearing',
+    });
+  }
+
+  if (flags.includes('rasiya_clue_verified') && headlines.length < 5) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_rasiya_audit`,
+      malayalamHeadline: 'റസിയയും സംഘവും 1998 പ്രളയ രേഖകളിലെ പൊരുത്തക്കേട് കണ്ടെത്തി!',
+      englishHeadline:
+        'Archive Breakthrough: Rasiya’s shorthand audit links 1998 Vayanashala funds to Menon House roof!',
+      sourceEvent: 'Completed Rasiya Clue Cross-Check',
+    });
+  }
+
+  if (flags.includes('velayudhan_rumor_relayed') && headlines.length < 5) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_velayudhan_relay`,
+      malayalamHeadline: 'വേലായുധൻ പറഞ്ഞ വർത്തമാനം ചായക്കടയിൽ നിന്ന് മാർക്കറ്റിലും വായനശാലയിലും എത്തി!',
+      englishHeadline:
+        'Rapid Bazaar Relay: Velayudhan’s Kavala bench rumour spreads across Chanthapadi stalls!',
+      sourceEvent: 'Velayudhan relayed Village Memory rumour',
+    });
+  }
+
+  if (flags.includes('shibu_promise_kept') && headlines.length < 5) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_shibu_promise`,
+      malayalamHeadline: 'പഴയ ചങ്ങാതിമാർ കനാൽ പാലത്തിൽ വീണ്ടും കൈകോർത്തു—ഷിബു സന്തോഷത്തിൽ!',
+      englishHeadline:
+        'Quiet Loyalty: Stubborn childhood friend Shibu backs the protagonist around Canal Bridge.',
+      sourceEvent: 'Kept Shibu’s secret from Raghavan',
+    });
+  } else if (flags.includes('shibu_promise_broken') && headlines.length < 5) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_shibu_rift`,
+      malayalamHeadline: 'കനാൽ പാലം തർക്കം: രാഘവൻ ഷിബുവിന്റെ കരാർ വിവരം അറിഞ്ഞതായി ചർച്ച!',
+      englishHeadline:
+        'Canal Friction: Panchayat Member Raghavan learns Shibu tore up his contract sheet.',
+      sourceEvent: 'Spoke openly to Raghavan about Shibu',
+    });
+  }
+
   if ((snapshot.witnessCount ?? 0) >= 2 && headlines.length < 5) {
     headlines.push({
       id: `day_${snapshot.dayNumber}_conflicting_memories`,
@@ -239,4 +292,98 @@ export function generateMorningHeadlines(snapshot: RumorSnapshot): readonly Rumo
   }
 
   return headlines.slice(0, 5);
+}
+
+export interface VillageNewspaperIssue {
+  readonly editionLabel: string;
+  readonly leadHeadlineMl: string;
+  readonly leadHeadlineEn: string;
+  readonly leadBody: string;
+  readonly columns: readonly { readonly title: string; readonly detail: string }[];
+}
+
+/**
+ * Generates Today's Vellimala Express Newspaper reflecting actual persistent
+ * Village Memory flags, completed quests, promises, and tea-shop/junction state.
+ */
+export function generateVillageNewspaper(snapshot: RumorSnapshot): VillageNewspaperIssue {
+  const flags = snapshot.storyFlags ?? [];
+  const chap = snapshot.storyChapter ?? 1;
+  const doneCount = snapshot.completedQuestsCount ?? 0;
+
+  let leadHeadlineMl = 'വെള്ളിമല കവലയിൽ പുതിയ പ്രഭാതം — പഴയ ഓർമ്മകൾ ഉണരുന്നു.';
+  let leadHeadlineEn = 'QUIET MORNING AT KAVALA AS LONG-AWAY LOCAL EXPLORES OLD LANES';
+  let leadBody =
+    'Vellimala wakes to steaming meter-chai and red laterite dust, with elders watching whether old Vayanashala memories will stir again.';
+
+  if (snapshot.vayanashalaPurpose) {
+    leadHeadlineMl = 'നമ്മുടെ നാട്: ഉത്സവ വിളക്കുകൾക്ക് താഴെ വായനശാലയ്ക്ക് പുനർജന്മം!';
+    leadHeadlineEn = 'NAMMUDE NAADU: VAYANASHALA REOPENS UNDER UTSAVA FLOODLIGHTS!';
+    leadBody = `Following a community vote (${doneCount} town deeds recorded), Vellimala’s historic reading room stepped into its new era while neighbours remembered every promise kept along the way.`;
+  } else if (snapshot.disputeResolution === 'expose_publicly') {
+    leadHeadlineMl = '1998 പ്രളയ ഫണ്ട് സത്യം പുറത്ത്: ചന്ദ്രേട്ടനും മാധവനും നാടിന്റെ ആദരം!';
+    leadHeadlineEn = '1998 FLOOD TRUTH REVEALED: CHANDRAN & MADHAVAN CLEARED OF RUMOURS!';
+    leadBody =
+      'Vellimala Express confirms the missing ₹4,200 saved Menon House’s flooded roof rafters—clearing 28 years of tea-bench whispers, even as Teacher wiped away quiet tears.';
+  } else if (snapshot.disputeResolution === 'mediate_peace') {
+    leadHeadlineMl = 'കവലയിലെ സമാധാന ചർച്ച: ഉണ്ണിയേട്ടനും ചന്ദ്രേട്ടനും വീണ്ടും ഒന്നിച്ചു!';
+    leadHeadlineEn = 'KAVALA TRUCE SEALED QUIETLY OVER CARDAMOM KATTAN AT CHAYA KADA';
+    leadBody =
+      'Old friends shook hands privately at Chandran’s shop without public embarrassment—though market gossips continue debating what happened in ’98.';
+  } else if (flags.includes('panchayat_conflict_resolved')) {
+    leadHeadlineMl = 'പഞ്ചായത്ത് ഇടപെടൽ: ചന്ദ്രേട്ടന്റെ ചായക്കടയ്ക്കെതിരായ സമ്മർദ്ദം ഒഴിഞ്ഞു!';
+    leadHeadlineEn = 'PANCHAYAT MEMBER RAGHAVAN DROPS BYPASS PRESSURE ON CHAYA KADA';
+    leadBody =
+      'After hearing townsfolk’s unanimous trust in the returning courier, Panchayat Member Raghavan halted the bypass stall directive threatening Chandran’s shop.';
+  } else if (chap >= 4) {
+    leadHeadlineMl = 'ഉത്സവത്തിരക്കിനിടെ പെരുമഴയും കറന്റ് കട്ടും—നാട്ടുകാർ കൈകോർക്കുന്നു!';
+    leadHeadlineEn = 'MONSOON & BLACKOUT TEST UTSAVA SPIRIT ACROSS VELLIMALA!';
+    leadBody =
+      'Wind and tripped KSEB lines plunged Kavala into emergency lanterns, putting past friendships and promises to the test before festival night.';
+  } else if (flags.includes('rasiya_clue_verified') || flags.includes('deduced_evidence_comparison')) {
+    leadHeadlineMl = 'രേഖകൾ സംസാരിക്കുന്നു: 1998-ലെ കാണാതായ പേജുകൾക്ക് പിന്നിലെ സൂചന പുറത്ത്!';
+    leadHeadlineEn = 'INVESTIGATION BREAKTHROUGH: ARCHIVE CLUES & CLIPPINGS MATCH!';
+    leadBody =
+      'Curious investigator Rasiya and the returning Kuttan Tharavadu heir cross-checked 1998 receipts—proving someone hid the charity trail deliberately.';
+  } else if (snapshot.missionStage === 'completed') {
+    leadHeadlineMl = 'തൃശ്ശൂർ പാഴ്സൽ മേനോൻ വീട്ടിലെത്തി — ചായക്കട കൊറിയറിന് കൈയ്യടി!';
+    leadHeadlineEn = 'CHAYA KADA EXPRESS DELIVERS: MENON HOUSE PRAISES TRUSTED COURIER';
+    leadBody =
+      'Kunjuettan and Chandran cheered after the Thrissur bundle arrived intact, sparking renewed chatter across Residential Streets.';
+  }
+
+  const columns: { title: string; detail: string }[] = [
+    {
+      title: `Town Deeds & Missions (${doneCount} Completed)`,
+      detail:
+        doneCount > 0
+          ? `${doneCount} completed village missions remembered by Kunjuettan, Raghavan & neighbours.`
+          : 'No errands completed yet—check in with Kunjuettan outside Chaya Kada.',
+    },
+    {
+      title: 'Promises & Rumour Bureau',
+      detail: flags.includes('shibu_promise_kept')
+        ? 'Shibu praised a kept promise; Velayudhan’s bazaar notes stay busy.'
+        : flags.includes('shibu_promise_broken')
+          ? 'Market whispers over Shibu’s leaked Panchayat contract continue.'
+          : flags.includes('velayudhan_rumor_relayed')
+            ? 'Velayudhan’s Kavala bench rumour is circulating between Rasiya and Raghavan.'
+            : 'Sit at Chandran’s bench [H] or chat with Velayudhan to hear fresh tips.',
+    },
+    {
+      title: 'Chaya Kada & Vayanashala Watch',
+      detail:
+        snapshot.teaPurchasedCount >= 3 || flags.includes('tea_shop_revived')
+          ? `Regulars returned to Chandran’s benches (${snapshot.teaPurchasedCount} paid orders)!`
+          : `Bypass bakery keeps benches quiet (${snapshot.teaPurchasedCount}/3 orders toward revival).`,
+    },
+  ];
+
+  return {
+    editionLabel: `VELLIMALA EXPRESS • DAY ${snapshot.dayNumber} EDITION`,
+    leadHeadlineMl,
+    leadHeadlineEn,
+    leadBody,
+    columns,
+  };
 }

@@ -24,6 +24,9 @@ export function DialogueModal() {
         discoveredLoreIds: state.worldMemory.discoveredLoreIds,
         npcTrust: state.activeNpcId ? (state.npcTrust[state.activeNpcId] ?? 20) : 20,
         storyFlags: state.worldMemory.storyFlags,
+        completedQuests: Object.keys(state.questStates).filter(
+          (qid) => state.questStates[qid]?.status === 'completed',
+        ),
       })
     : [];
 

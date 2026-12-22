@@ -293,6 +293,12 @@ const VALID_STORY_FLAGS = new Set<string>([
   'flashback_chaya_rain_complete',
   'kunjuettan_special_trust',
   'tea_shop_revived',
+  'shibu_promise_kept',
+  'shibu_promise_broken',
+  'rasiya_clue_verified',
+  'velayudhan_rumor_relayed',
+  'librarian_memory_unlocked',
+  'panchayat_conflict_resolved',
 ]);
 
 function sanitizeWorldMemory(raw: unknown): WorldMemoryState {

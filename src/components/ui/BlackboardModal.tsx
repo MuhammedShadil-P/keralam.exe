@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { EAVESDROP_CONVERSATIONS } from '../../data/rumors';
 import { CHAPTER_MAP } from '../../data/story';
+import { generateVillageNewspaper } from '../../systems/rumorEngine';
 import { useGameStore } from '../../state/gameStore';
 
 export function BlackboardModal() {
@@ -23,6 +24,25 @@ export function BlackboardModal() {
   const discoveredClues = EAVESDROP_CONVERSATIONS.filter((c) =>
     state.discoveredClueIds.includes(c.clueId),
   );
+  const completedQuestsCount = Object.values(state.questStates).filter(
+    (q) => q.status === 'completed',
+  ).length;
+  const newspaper = generateVillageNewspaper({
+    dayNumber: state.dayNumber,
+    missionStage: state.missionStage,
+    hasDroppedParcelInRain: state.hasDroppedParcelInRain,
+    unpaidTeaCount: state.unpaidTeaCount,
+    teaPurchasedCount: state.teaPurchasedCount,
+    damageControlStage: state.damageControlStage,
+    discoveredClueIds: state.discoveredClueIds,
+    collectedItemIds: state.collectedItemIds,
+    storyChapter: state.worldMemory.storyChapter,
+    disputeResolution: state.worldMemory.disputeResolution,
+    vayanashalaPurpose: state.worldMemory.vayanashalaPurpose,
+    witnessCount: state.worldMemory.witnessIdsRecorded.length,
+    storyFlags: state.worldMemory.storyFlags,
+    completedQuestsCount,
+  });
 
   return (
     <div
@@ -190,6 +210,57 @@ export function BlackboardModal() {
                 }}
               >
                 • {mem}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Today's Vellimala Express Village Newspaper */}
+        <div
+          style={{
+            marginTop: 14,
+            background: '#efe7d2',
+            color: '#1f2320',
+            border: '2px solid #8a7b5b',
+            borderRadius: 10,
+            padding: 14,
+          }}
+        >
+          <div
+            className="mono"
+            style={{
+              fontSize: 11,
+              fontWeight: 800,
+              letterSpacing: '0.08em',
+              borderBottom: '2px solid #2b2a25',
+              paddingBottom: 4,
+              marginBottom: 8,
+            }}
+          >
+            📰 {newspaper.editionLabel}
+          </div>
+          <div style={{ fontSize: 15, fontWeight: 800, color: '#2b2418', marginBottom: 2 }}>
+            {newspaper.leadHeadlineMl}
+          </div>
+          <div style={{ fontSize: 13.5, fontWeight: 800, color: '#453521', marginBottom: 6 }}>
+            {newspaper.leadHeadlineEn}
+          </div>
+          <p style={{ fontSize: 12.5, lineHeight: 1.45, margin: '0 0 10px', color: '#2f2c26' }}>
+            {newspaper.leadBody}
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+            {newspaper.columns.map((col) => (
+              <div
+                key={col.title}
+                style={{
+                  background: 'rgba(43, 42, 37, 0.08)',
+                  borderRadius: 6,
+                  padding: '6px 8px',
+                  fontSize: 11.5,
+                }}
+              >
+                <div style={{ fontWeight: 800, marginBottom: 2 }}>{col.title}</div>
+                <div>{col.detail}</div>
               </div>
             ))}
           </div>

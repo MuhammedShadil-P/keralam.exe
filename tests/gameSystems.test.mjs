@@ -120,7 +120,7 @@ try {
     assert.equal(storyMod.VELLIMALA_STORY_CHAPTERS.length, 6);
     assert.equal(storyMod.STORY_LORE_ITEMS.length, 4);
     assert.equal(storyMod.VILLAGE_WITNESS_ACCOUNTS.length, 6);
-    assert.equal(storyMod.NPC_PROFILES.length, 10);
+    assert.equal(storyMod.NPC_PROFILES.length, 15);
     assert.equal(storyMod.getNpcFriendshipTier(10), 'Stranger');
     assert.equal(storyMod.getNpcFriendshipTier(45), 'Acquaintance');
     assert.equal(storyMod.getNpcFriendshipTier(65), 'Friend');
@@ -189,6 +189,36 @@ try {
       storyMod.NPC_PROFILES.every((p) => p.dailyRoutineSummary && p.personalHistory && p.hiddenSecret),
     );
 
+    const issue = rumorMod.generateVillageNewspaper({
+      dayNumber: 2,
+      missionStage: 'completed',
+      hasDroppedParcelInRain: false,
+      unpaidTeaCount: 0,
+      teaPurchasedCount: 3,
+      damageControlStage: 'inactive',
+      discoveredClueIds: [],
+      collectedItemIds: [],
+      storyFlags: ['shibu_promise_kept', 'velayudhan_rumor_relayed', 'panchayat_conflict_resolved'],
+      completedQuestsCount: 4,
+    });
+    assert.ok(issue.leadHeadlineEn.includes('RAGHAVAN'));
+    assert.ok(issue.columns.some((c) => c.detail.includes('Shibu praised a kept promise')));
+
+    assert.equal(
+      dialogueMod.matchesCondition(
+        { requiresCompletedQuests: ['tea_shop_parcel'] },
+        { ...ctx, completedQuests: ['tea_shop_parcel'] },
+      ),
+      true,
+    );
+    assert.equal(
+      dialogueMod.matchesCondition(
+        { requiresCompletedQuests: ['tea_shop_parcel'] },
+        { ...ctx, completedQuests: [] },
+      ),
+      false,
+    );
+
     const saved = saveMod.parseAndMigrateSave(
       JSON.stringify({
         version: 2,
@@ -198,11 +228,18 @@ try {
           storyChapter: 5,
           completedChapters: [1, 2, 3, 4],
           witnessIdsRecorded: ['witness_unni', 'witness_chandran', 'invalid_id'],
-          storyFlags: ['helped_kunjuettan_parcel', 'flashback_appan_complete', 'fake_flag'],
+          storyFlags: [
+            'helped_kunjuettan_parcel',
+            'flashback_appan_complete',
+            'shibu_promise_kept',
+            'velayudhan_rumor_relayed',
+            'panchayat_conflict_resolved',
+            'fake_flag',
+          ],
           disputeResolution: 'mediate_peace',
           hasBicycle: true,
         },
-        npcTrust: { kunjuettan: 80 },
+        npcTrust: { kunjuettan: 80, npc_shibu: 42 },
       }),
     );
     assert.equal(saved.status, 'ok');
@@ -211,10 +248,14 @@ try {
     assert.deepEqual(saved.data.worldMemory.storyFlags, [
       'helped_kunjuettan_parcel',
       'flashback_appan_complete',
+      'shibu_promise_kept',
+      'velayudhan_rumor_relayed',
+      'panchayat_conflict_resolved',
     ]);
     assert.equal(saved.data.worldMemory.disputeResolution, 'mediate_peace');
     assert.equal(saved.data.worldMemory.hasBicycle, true);
     assert.equal(saved.data.npcTrust.kunjuettan, 80);
+    assert.equal(saved.data.npcTrust.npc_shibu, 42);
 
     const revivedHeadlines = rumorMod.generateMorningHeadlines({
       dayNumber: 2,
