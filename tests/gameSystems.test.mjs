@@ -177,6 +177,13 @@ try {
       dialogueMod.matchesCondition({ forbidsFlags: ['secret_promise_kept'] }, flagCtx),
       false,
     );
+    assert.equal(
+      dialogueMod.matchesCondition(
+        { minChapter: 4, maxChapter: 4, requiresFlags: ['abandoned_an_errand'], maxReputation: 24 },
+        { ...ctx, storyChapter: 4, reputation: 15, storyFlags: ['abandoned_an_errand'] },
+      ),
+      true,
+    );
     assert.ok(storyMod.FLASHBACK_SEQUENCES.flashback_appan_photo.isFlashback);
     assert.ok(
       storyMod.NPC_PROFILES.every((p) => p.dailyRoutineSummary && p.personalHistory && p.hiddenSecret),

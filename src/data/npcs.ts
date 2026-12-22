@@ -702,6 +702,17 @@ export const NPCS: readonly NpcDefinition[] = [
     nightSpot: [18.0, 0, -36.5],
     conversations: [
       {
+        id: 'appu_story_ch4_strained',
+        entryNodeId: 'story_ch4_strained_1',
+        priority: 94,
+        condition: {
+          minChapter: 4,
+          maxChapter: 4,
+          requiresFlags: ['abandoned_an_errand'],
+          maxReputation: 24,
+        },
+      },
+      {
         id: 'appu_story_ch4',
         entryNodeId: 'story_ch4_ready_1',
         priority: 92,

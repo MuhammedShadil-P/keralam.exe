@@ -952,7 +952,23 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     choices: [{ label: 'Partners again, aliya!', nextNodeId: null }],
   },
 
-  // Chapter 4 -> 5 (Appu / Chaos Readiness)
+  // Chapter 4 -> 5 (Appu / Chaos Readiness — reacts to past choices)
+  story_ch4_strained_1: {
+    id: 'story_ch4_strained_1',
+    speaker: 'Appu',
+    speakerRole: 'Navodaya Club Organizer',
+    malayalamText:
+      'മഴയും കറന്റ് കട്ടും ഒരുമിച്ചു! മുമ്പത്തെ ചില കാര്യങ്ങൾ കാരണം കുറച്ചുപേരേ ഇപ്പോൾ കൂടെയുള്ളൂ—നീ തന്നെ മുന്നിൽ നിന്ന് ഉത്സവം 50% ആക്കണം!',
+    englishSubtitle:
+      'Machane, monsoon squalls and blackout hit at once—and because word got around about an abandoned errand earlier, fewer traders volunteered freely! Only Kuttappan and I are holding the pandal together. Help enough locals for 50%+ Readiness, then confront Chandrettan about ’98.',
+    choices: [
+      {
+        label: 'I will win Vellimala back & proceed to Chapter 5 (needs 50%+ Readiness).',
+        nextNodeId: null,
+        action: 'advance_chapter_5',
+      },
+    ],
+  },
   story_ch4_ready_1: {
     id: 'story_ch4_ready_1',
     speaker: 'Appu',
