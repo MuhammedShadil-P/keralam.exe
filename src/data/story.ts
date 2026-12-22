@@ -604,7 +604,15 @@ export function computeFestivalReadiness(input: {
     'last_bus_home',
     'tea_shop_kadam_crisis',
     'crow_ate_my_parcel',
-    'festival_mic_disaster',
+    'velayudhan_rumor_trail',
+    'librarian_silent_archive',
+    'panchayat_bypass_hearing',
+    'missing_biriyani_case',
+    'biriyani_feast_followup',
+    'newspaper_1998_mystery',
+    'oru_pazhaya_koottukaran',
+    'night_of_power_cut',
+    'thirichu_varunna_vaayanashala',
   ];
   let score = 15;
   for (const qid of sideQuestIds) {
@@ -753,6 +761,7 @@ export function buildEndingCinematic(
     readonly witnessCount?: number;
     readonly teaRevived?: boolean;
     readonly roshithReconnected?: boolean;
+    readonly storyFlags?: readonly string[];
   },
 ): CinematicSequence {
   const endingTitles: Readonly<Record<VayanashalaPurposeChoice, { h: string; ml: string; body: string }>> = {
@@ -790,9 +799,29 @@ export function buildEndingCinematic(
     disputeMode === 'mediate_peace'
       ? 'Because you reconciled Chandrettan and Unniyettan quietly, Saraswathi Teacher’s dignity stayed safe—though gossip lovers in the bazaar still wondered what remained unsaid.'
       : 'Because you revealed the full 1998 truth openly, Chandran’s name cleared to roaring applause—though Saraswathi Teacher quietly dabbed her eyes at becoming town talk.';
+  const flags = extras?.storyFlags ?? [];
   const memoryLine = [
     extras?.roshithReconnected ? 'Roshith saved you a jersey for next monsoon’s Sevens cup.' : '',
     extras?.teaRevived ? 'Chandran’s Tea Shop benches are packed every morning again.' : '',
+    flags.includes('vaayanashala_reborn_community')
+      ? 'Meera, Rasiya & Shibu’s volunteer books already fill Vayanashala’s timber shelves.'
+      : '',
+    flags.includes('koottukaran_confess_fear')
+      ? 'Shibu still grins beside the canal bridge knowing you trusted him with your real fears.'
+      : flags.includes('koottukaran_defend_dream')
+        ? 'Shibu respects how hard you worked in the city to keep Kuttan Tharavadu afloat.'
+        : '',
+    flags.includes('powercut_night_rescued')
+      ? 'Locals still recount how you guided lost elders through Blackout Night.'
+      : '',
+    flags.includes('newspaper_1998_veto_found')
+      ? 'Your uncovered 1998 footnote finally put old Panchayat blame to rest.'
+      : '',
+    flags.includes('biriyani_covered_quietly')
+      ? 'Even Turbo Saji still smirks gratefully over the Missing Wedding Biriyani pact.'
+      : flags.includes('biriyani_exposed_publicly')
+        ? 'Babu Chettan still laughs at how you exposed the Great Biriyani Mystery.'
+        : '',
     (extras?.witnessCount ?? 0) >= 4
       ? `You pieced together ${extras?.witnessCount}/6 conflicting village memories into one honest chronicle.`
       : '',

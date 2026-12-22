@@ -156,7 +156,15 @@ export type StoryFlagId =
   | 'rasiya_clue_verified'
   | 'velayudhan_rumor_relayed'
   | 'librarian_memory_unlocked'
-  | 'panchayat_conflict_resolved';
+  | 'panchayat_conflict_resolved'
+  | 'biriyani_covered_quietly'
+  | 'biriyani_exposed_publicly'
+  | 'biriyani_feast_delivered'
+  | 'newspaper_1998_veto_found'
+  | 'koottukaran_confess_fear'
+  | 'koottukaran_defend_dream'
+  | 'powercut_night_rescued'
+  | 'vaayanashala_reborn_community';
 
 export interface WorldMemoryState {
   readonly storyChapter: StoryChapterNumber;
@@ -304,6 +312,9 @@ export interface QuestDefinition {
     readonly en: string;
   };
   readonly failureConditionText?: string;
+  readonly unlockedByFlags?: readonly StoryFlagId[];
+  readonly lockedIfFlags?: readonly StoryFlagId[];
+  readonly lockReason?: string;
 }
 
 export interface QuestProgress {
@@ -424,7 +435,15 @@ export type DialogueAction =
   | 'complete_rasiya_mission'
   | 'relay_velayudhan_rumor'
   | 'complete_librarian_mission'
-  | 'complete_panchayat_mission';
+  | 'complete_panchayat_mission'
+  | 'biriyani_cover_quietly'
+  | 'biriyani_expose_publicly'
+  | 'complete_biriyani_feast_followup'
+  | 'complete_1998_newspaper_mission'
+  | 'koottukaran_choose_confess'
+  | 'koottukaran_choose_defend'
+  | 'complete_powercut_rescue_mission'
+  | 'complete_vaayanashala_community_mission';
 
 export interface DialogueCondition {
   readonly missionStages?: readonly MissionStage[];

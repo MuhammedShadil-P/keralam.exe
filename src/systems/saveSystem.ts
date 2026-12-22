@@ -299,6 +299,14 @@ const VALID_STORY_FLAGS = new Set<string>([
   'velayudhan_rumor_relayed',
   'librarian_memory_unlocked',
   'panchayat_conflict_resolved',
+  'biriyani_covered_quietly',
+  'biriyani_exposed_publicly',
+  'biriyani_feast_delivered',
+  'newspaper_1998_veto_found',
+  'koottukaran_confess_fear',
+  'koottukaran_defend_dream',
+  'powercut_night_rescued',
+  'vaayanashala_reborn_community',
 ]);
 
 function sanitizeWorldMemory(raw: unknown): WorldMemoryState {

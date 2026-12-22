@@ -17,6 +17,7 @@ try {
   const carromMod = await vite.ssrLoadModule('/src/systems/carromPhysics.ts');
   const collisionMod = await vite.ssrLoadModule('/src/systems/collision.ts');
   const storyMod = await vite.ssrLoadModule('/src/data/story.ts');
+  const missionsMod = await vite.ssrLoadModule('/src/data/missions.ts');
   const dialogueMod = await vite.ssrLoadModule('/src/systems/dialogueEngine.ts');
 
   test('Reputation bounds clamp strictly to 0..100 and trigger valid events', () => {
@@ -281,9 +282,23 @@ try {
       witnessCount: 5,
       teaRevived: true,
       roshithReconnected: true,
+      storyFlags: ['vaayanashala_reborn_community', 'koottukaran_confess_fear'],
     });
     assert.ok(coopEnd.slides[0].title.includes('CO-OP'));
     assert.ok(coopEnd.slides[1].englishLine.includes('Roshith'));
+    assert.ok(coopEnd.slides[1].englishLine.includes('Shibu'));
+
+    const qs2 = questMod.createInitialQuestStates();
+    assert.ok(
+      qs2.missing_biriyani_case &&
+        qs2.newspaper_1998_mystery &&
+        qs2.oru_pazhaya_koottukaran &&
+        qs2.night_of_power_cut &&
+        qs2.thirichu_varunna_vaayanashala,
+    );
+    const feastFollowup = missionsMod.QUEST_MAP.biriyani_feast_followup;
+    assert.ok(feastFollowup.lockedIfFlags.includes('biriyani_exposed_publicly'));
+    assert.ok(feastFollowup.unlockedByFlags.includes('biriyani_covered_quietly'));
   });
 } finally {
   await vite.close();

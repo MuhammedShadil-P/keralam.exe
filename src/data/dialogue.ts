@@ -1435,4 +1435,198 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
       'Very well—you remind me too much of Madhavan when he argued for Kavala. Panchayat stalls will leave Chandran’s Chaya Kada and Vayanashala in peace.',
     choices: [{ label: 'Thank you for choosing Vellimala over politics, sir.', nextNodeId: null }],
   },
+
+  // ================= 5 ADDITIONAL BRANCHING STORY MISSIONS =================
+  // 1. Funny: The Missing Biriyani (Babu -> Turbo Saji -> Complicated Pact vs Public Roast)
+  babu_biriyani_clue_1: {
+    id: 'babu_biriyani_clue_1',
+    speaker: 'Babu Chettan',
+    speakerRole: 'Chanthapadi Market Shopkeeper',
+    malayalamText:
+      'അയ്യോ! വർഗീസ് വില്ലയിലേക്ക് കൊടുത്തയച്ച കല്യാണ ബിരിയാണി ചെമ്പ് കവലയിൽ വെച്ച് കാണാതായി! നായയും സജിയും തമ്മിലാണ് ഇപ്പോൾ പഴിചാരൽ!',
+    englishSubtitle:
+      'Disaster AND comedy! A brass pot of wedding biriyani vanished between Chanthapadi and Kavala! Velayudhan blames Pappu the dog, Kuttappan blames me—follow the cardamom-ghee scent to Turbo Saji’s auto stand!',
+    choices: [{ label: 'I will question Turbo Saji about the Missing Biriyani!', nextNodeId: null }],
+  },
+  saji_missing_biriyani_1: {
+    id: 'saji_missing_biriyani_1',
+    speaker: 'Turbo Saji',
+    speakerRole: 'Kavala Auto Driver',
+    malayalamText:
+      'എടാ പതുക്കെ! ബിരിയാണി ചെമ്പ് എന്റെ സീറ്റിനടിയിലുണ്ട്... കല്യാണ പന്തലിൽ പണിയെടുത്ത പാവം പണിക്കാർക്ക് വിശക്കുന്നത് കണ്ടപ്പോൾ ഞാൻ കൊടുത്തുപോയി!',
+    englishSubtitle:
+      'Keep your voice down, aliya! Look under my seat—yes, I took the biriyani pot, ONLY because three day-wage pandal helpers hadn’t eaten since dawn! Nobody in Chanthapadi will believe kindness—they’ll call me a thief. What will you tell Babu Chettan?',
+    choices: [
+      {
+        label: '[Cover Quietly] Split replacement pay quietly & protect Saji (+Respect, -Gossip, unlocks Saji Feast!).',
+        nextNodeId: 'saji_biriyani_covered_done',
+        action: 'biriyani_cover_quietly',
+      },
+      {
+        label: '[Expose Openly] Announce the hilarious culprit to Babu & Chanthapadi (+₹75, +Fame, +Gossip; locks Saji favor).',
+        nextNodeId: 'saji_biriyani_exposed_done',
+        action: 'biriyani_expose_publicly',
+      },
+    ],
+  },
+  saji_biriyani_covered_done: {
+    id: 'saji_biriyani_covered_done',
+    speaker: 'Turbo Saji',
+    speakerRole: 'Kavala Auto Driver',
+    malayalamText:
+      'നീ രക്ഷിച്ചില്ലായിരുന്നെങ്കിൽ ഇന്ന് എന്റെ ഓട്ടോ സ്റ്റാൻഡിൽ ഇരിക്കാൻ പറ്റില്ലായിരുന്നു! രാത്രി ഒരു പ്രത്യേക ട്രിപ്പ് നിനക്കായി വച്ചിട്ടുണ്ട്.',
+    englishSubtitle:
+      'If you hadn’t stepped in, I’d never hear the end of it at the auto stand! Babu grumbles a little about missing spices, yet my loyalty is yours—check Quests [Q] or talk later for "Saji’s Quiet Night Feast"!',
+    choices: [{ label: 'Just save me a ladle next time, Saji chetta!', nextNodeId: null }],
+  },
+  saji_biriyani_exposed_done: {
+    id: 'saji_biriyani_exposed_done',
+    speaker: 'Turbo Saji',
+    speakerRole: 'Kavala Auto Driver',
+    malayalamText:
+      'അയ്യോ—ചന്ത മുഴുവൻ ചിരിക്കുന്നു! നല്ല രസമുണ്ടല്ലോ, അല്ലേ? ഇനി എന്റെ ഓട്ടോയിലെ രഹസ്യ ട്രിപ്പൊന്നും നിനക്ക് പ്രതീക്ഷിക്കണ്ട!',
+    englishSubtitle:
+      'Great—now half of Chanthapadi is roasting me while Babu hands out reward cash! Enjoy the extra money and headlines—don’t ask Turbo Saji for any secret night dispatches!',
+    choices: [{ label: 'Fair trade—everyone deserved to laugh!', nextNodeId: null }],
+  },
+  saji_exposed_grumble_1: {
+    id: 'saji_exposed_grumble_1',
+    speaker: 'Turbo Saji',
+    speakerRole: 'Kavala Auto Driver',
+    malayalamText:
+      'ബിരിയാണി ചെമ്പിന്റെ കഥ പറഞ്ഞ് ഇന്നും ആൾക്കാർ എന്നെ കളിയാക്കുന്നുണ്ട്! ഇനി ഒരു ഫേവറും ചോദിക്കണ്ട.',
+    englishSubtitle:
+      'People at the tea bench STILL tease me about that wedding biriyani pot because you exposed me! My extra night feast favor stays closed.',
+    choices: [{ label: 'Alright, Turbo—sorry the joke ran long.', nextNodeId: null }],
+  },
+  saji_feast_followup_1: {
+    id: 'saji_feast_followup_1',
+    speaker: 'Turbo Saji',
+    speakerRole: 'Kavala Auto Driver',
+    malayalamText:
+      'അന്ന് മാനം കാത്ത ചങ്ങാതി! രാത്രി കനാൽ പണിക്കാർക്കുള്ള ഭക്ഷണപ്പൊതി എത്തിക്കാൻ നീ കൂടെ വരുന്നോ?',
+    englishSubtitle:
+      'Since you protected my dignity in the Missing Biriyani mess, my midnight feast run for night-shift canal workers is ready! Let’s wrap "Saji’s Quiet Night Feast" together (+₹80 & +12 Respect)!',
+    choices: [
+      {
+        label: 'Deliver the midnight feast bundle with Saji! (+₹80 & +12 Respect)',
+        nextNodeId: null,
+        action: 'complete_biriyani_feast_followup',
+      },
+    ],
+  },
+
+  // 2. Mystery: The 1998 Newspaper (Rasiya reveals buried Panchayat footnote)
+  rasiya_1998_newspaper_1: {
+    id: 'rasiya_1998_newspaper_1',
+    speaker: 'Rasiya',
+    speakerRole: 'Curious Village Investigator • Vayanashala',
+    malayalamText:
+      'നോക്കൂ! 1998 വെള്ളിമല എക്സ്പ്രസിന്റെ അടിഭാഗത്തെ ഈ കുഞ്ഞൻ കുറിപ്പ്—പഞ്ചായത്ത് ഗ്രാന്റ് റദ്ദാക്കിയത് രാഘവന്റെ ഒപ്പായിരുന്നു!',
+    englishSubtitle:
+      'Look closely with a magnifying glass at the 1998 Newspaper Clipping you found! Buried in two-point ink at the bottom margin: Panchayat Member Raghavan signed the emergency veto freezing Vayanashala’s repair grant so he could redirect timber before elections! Everything people blamed on ’98 was political fear, not theft.',
+    choices: [
+      {
+        label: 'Verify the 1998 Newspaper Footnote with Rasiya (+₹65 & +12 Respect).',
+        nextNodeId: null,
+        action: 'complete_1998_newspaper_mission',
+      },
+    ],
+  },
+
+  // 3. Emotional: Oru Pazhaya Koottukaran (Shibu heartfelt choice)
+  shibu_koottukaran_1: {
+    id: 'shibu_koottukaran_1',
+    speaker: 'Shibu',
+    speakerRole: 'Stubborn Childhood Friend • Kavala',
+    malayalamText:
+      'വാക്ക് പാലിച്ചത് കണ്ടു... പക്ഷെ നാലു വർഷം മുന്നേ ഒരൊറ്റ വാക്കു പറയാതെ നീ ബസ് കയറി പോയത് ഇന്നും നെഞ്ചിൽ കിടക്കുന്നുണ്ട്.',
+    englishSubtitle:
+      'You kept my Panchayat secret—so I owe you honesty too. Four years ago when you climbed onto that dawn KSRTC bus without saying goodbye, half of us felt abandoned. Tell me straight, koottukara: why did you really stay away?',
+    choices: [
+      {
+        label: '[Confess Vulnerability] Admit you were scared of failing Appan’s name and ran away.',
+        nextNodeId: 'shibu_koottukaran_confess_done',
+        action: 'koottukaran_choose_confess',
+      },
+      {
+        label: '[Stand by Sacrifice] Explain how city bills forced silent sacrifices for Tharavadu.',
+        nextNodeId: 'shibu_koottukaran_defend_done',
+        action: 'koottukaran_choose_defend',
+      },
+    ],
+  },
+  shibu_koottukaran_confess_done: {
+    id: 'shibu_koottukaran_confess_done',
+    speaker: 'Shibu',
+    speakerRole: 'Stubborn Childhood Friend • Kavala',
+    malayalamText:
+      'അളിയാ... നിനക്കും പേടിയുണ്ടായിരുന്നോ? അന്ന് ഞാൻ വിചാരിച്ചത് നീ ഞങ്ങളെ മറന്നുവെന്നായിരുന്നു. സാരമില്ല—ഇനി പഴയ ഷിബു കൂടെയുണ്ട്.',
+    englishSubtitle:
+      'Aliya... you were carrying fear too? All these years I blamed pride when we were both just young and terrified. Sit by the canal rail anytime—your old friend is back (+₹50 & +18 Shibu Trust).',
+    choices: [{ label: 'Thank you for forgiving me, Shibu.', nextNodeId: null }],
+  },
+  shibu_koottukaran_defend_done: {
+    id: 'shibu_koottukaran_defend_done',
+    speaker: 'Shibu',
+    speakerRole: 'Stubborn Childhood Friend • Kavala',
+    malayalamText:
+      'കുടുംബ ഭാരം ചുമക്കാൻ പോയതാണല്ലേ... എനിക്ക് ദേഷ്യം കുറഞ്ഞു, പക്ഷെ ഇനിയെങ്കിലും കവലയോട് യാത്ര പറയാതെ പോകരുത്.',
+    englishSubtitle:
+      'So you took city shifts to keep Kuttan Tharavadu afloat... I respect your grit, even if part of me still aches for the lost years. Next time, at least wave from the bus (+₹50 & +10 Shibu Trust, +Fame).',
+    choices: [{ label: 'Never leaving silently again, koottukara.', nextNodeId: null }],
+  },
+
+  // 4. Adventure: The Night of the Power Cut (Meera & Old Librarian blackout rescue)
+  powercut_rescue_meera_1: {
+    id: 'powercut_rescue_meera_1',
+    speaker: 'Meera',
+    speakerRole: 'College Student • Blackout Night',
+    malayalamText:
+      'അയ്യോ, കറന്റ് പോയപ്പോൾ വായനശാലയുടെ ഭാഗത്തേക്ക് നാരായണൻ ചേട്ടൻ ഒറ്റയ്ക്ക് നടന്നു പോയി! ഫോൺ ടോർച്ചുമായി വേഗം അവിടെ എത്തൂ!',
+    englishSubtitle:
+      'Thank goodness you have a light! KSEB cut the feeder across Kavala and Old Librarian Narayanan Nair wandered near the dark Vayanashala stairs! Hurry north to Vayanashala [E] to bring him safely to lantern light—and check the fuse box beside him!',
+    choices: [
+      {
+        label: 'Rescue Narayanan Nair & secure Vayanashala’s fuse-box clue! (+₹70 & +14 Respect)',
+        nextNodeId: null,
+        action: 'complete_powercut_rescue_mission',
+      },
+    ],
+  },
+  powercut_rescue_librarian_1: {
+    id: 'powercut_rescue_librarian_1',
+    speaker: 'Narayanan Nair (Old Librarian)',
+    speakerRole: 'Old Librarian • Blackout Rescue',
+    malayalamText:
+      'മഴയും ഇരുട്ടും കാരണം പടികൾ കണ്ടില്ല മോനേ! അയ്യോ—ഈ തകർന്ന ഫ്യൂസ് പെട്ടിക്കകത്ത് 1998-ലെ ഒരു പഴയ ലോക്ക്ബോക്സ് താക്കോലുമുണ്ട്!',
+    englishSubtitle:
+      'Bless you for finding me in the blackout, monu! My lantern flickered out near the veranda—and look what tumbled beside the tripped fuse box: a forgotten 1998 brass lockbox tag proving the reading room roof leak wasn’t negligence!',
+    choices: [
+      {
+        label: 'Escort Old Librarian to safety & log the blackout clue! (+₹70 & +14 Respect)',
+        nextNodeId: null,
+        action: 'complete_powercut_rescue_mission',
+      },
+    ],
+  },
+
+  // 5. Community: Thirichu Varunna Vaayanashala (Revive Reading Room via books & volunteers)
+  librarian_vaayanashala_drive_1: {
+    id: 'librarian_vaayanashala_drive_1',
+    speaker: 'Narayanan Nair (Old Librarian)',
+    speakerRole: 'Old Librarian • Community Book Drive',
+    malayalamText:
+      'റസിയയും മീരയും വായനശാല വൃത്തിയാക്കാൻ വരാം എന്ന് പറഞ്ഞു! നഗരത്തിൽ നിന്നും നാട്ടിൽ നിന്നുമായി രണ്ട് പഴയ രേഖകളോ പുസ്തകങ്ങളോ ശേഖരിച്ചാൽ നമുക്ക് തുറക്കാം!',
+    englishSubtitle:
+      'Rasiya, Meera, and even Shibu’s canal crew offered to sweep the Reading Room shelves! Gather 2+ historical records or village collectibles across Vellimala and sign the Community Revival Drive with me to bring Vayanashala back to life!',
+    choices: [
+      {
+        label: 'Launch Thirichu Varunna Vaayanashala Revival! (Requires 2+ Collectibles/Lore • +₹90 & +20% Prep)',
+        nextNodeId: null,
+        action: 'complete_vaayanashala_community_mission',
+      },
+      { label: 'I will keep gathering books & clues first.', nextNodeId: null },
+    ],
+  },
 };

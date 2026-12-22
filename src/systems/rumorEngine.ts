@@ -214,6 +214,44 @@ export function generateMorningHeadlines(snapshot: RumorSnapshot): readonly Rumo
 
   const flags = snapshot.storyFlags ?? [];
 
+  if (flags.includes('biriyani_exposed_publicly') && headlines.length < 5) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_biriyani_roast`,
+      malayalamHeadline: 'കല്യാണ ബിരിയാണി ചെമ്പ് ഓട്ടോ സീറ്റിനടിയിൽ: ടർബോ സജി കവലയിൽ കുടുങ്ങി!',
+      englishHeadline:
+        'Bazaar Comedy: Empty wedding biriyani pot found under Turbo Saji’s auto seat!',
+      sourceEvent: 'Exposed Turbo Saji in Missing Biriyani',
+    });
+  } else if (flags.includes('biriyani_covered_quietly') && headlines.length < 5) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_biriyani_peace`,
+      malayalamHeadline: 'കല്യാണ ബിരിയാണി തർക്കം കവലയിൽ ശാന്തമായി പരിഹരിച്ചു.',
+      englishHeadline:
+        'Quiet Pact: Wedding biriyani mix-up settled amicably without embarrassing anyone.',
+      sourceEvent: 'Protected Turbo Saji quietly in Missing Biriyani',
+    });
+  }
+
+  if (flags.includes('vaayanashala_reborn_community') && headlines.length < 5) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_vaayanashala_community`,
+      malayalamHeadline: 'തിരിച്ചു വരുന്ന വായനശാല: നാട്ടുകാരും യുവാക്കളും പുസ്തകങ്ങളുമായി എത്തി!',
+      englishHeadline:
+        'Community Revival: Volunteers & collected books bring Vayanashala’s upstairs shelves to life!',
+      sourceEvent: 'Completed Thirichu Varunna Vaayanashala',
+    });
+  }
+
+  if (flags.includes('powercut_night_rescued') && headlines.length < 5) {
+    headlines.push({
+      id: `day_${snapshot.dayNumber}_powercut_hero`,
+      malayalamHeadline: 'ഇരുട്ടിലായ കവലയിൽ പഴയ ലൈബ്രേറിയനെ സുരക്ഷിതനാക്കി!',
+      englishHeadline:
+        'Blackout Courage: Stranded Old Librarian guided home & fuse-box tag recovered!',
+      sourceEvent: 'Completed The Night of the Power Cut',
+    });
+  }
+
   if (flags.includes('panchayat_conflict_resolved') && headlines.length < 5) {
     headlines.push({
       id: `day_${snapshot.dayNumber}_panchayat_truce`,

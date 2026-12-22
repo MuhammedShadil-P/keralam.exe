@@ -255,6 +255,29 @@ export const NPCS: readonly NpcDefinition[] = [
     nightSpot: [18.5, 0, 22.0],
     conversations: [
       {
+        id: 'saji_biriyani_followup',
+        entryNodeId: 'saji_feast_followup_1',
+        priority: 82,
+        condition: {
+          requiresFlags: ['biriyani_covered_quietly'],
+          forbidsFlags: ['biriyani_feast_delivered'],
+        },
+      },
+      {
+        id: 'saji_biriyani_exposed',
+        entryNodeId: 'saji_exposed_grumble_1',
+        priority: 76,
+        condition: { requiresFlags: ['biriyani_exposed_publicly'] },
+      },
+      {
+        id: 'saji_biriyani_confront',
+        entryNodeId: 'saji_missing_biriyani_1',
+        priority: 74,
+        condition: {
+          forbidsFlags: ['biriyani_covered_quietly', 'biriyani_exposed_publicly'],
+        },
+      },
+      {
         id: 'saji_high_gossip',
         entryNodeId: 'gossip_high_saji_1',
         priority: 70,
@@ -580,6 +603,14 @@ export const NPCS: readonly NpcDefinition[] = [
     nightSpot: [10.5, 0, 26.2],
     conversations: [
       {
+        id: 'babu_biriyani_clue',
+        entryNodeId: 'babu_biriyani_clue_1',
+        priority: 62,
+        condition: {
+          forbidsFlags: ['biriyani_covered_quietly', 'biriyani_exposed_publicly'],
+        },
+      },
+      {
         id: 'babu_abandoned_react',
         entryNodeId: 'babu_abandoned_react_1',
         priority: 52,
@@ -637,6 +668,15 @@ export const NPCS: readonly NpcDefinition[] = [
     eveningSpot: [-10.5, 0, -4.8],
     nightSpot: [11.8, 0, 25.8],
     conversations: [
+      {
+        id: 'meera_powercut_rescue',
+        entryNodeId: 'powercut_rescue_meera_1',
+        priority: 92,
+        condition: {
+          requiresPowerCut: true,
+          forbidsFlags: ['powercut_night_rescued'],
+        },
+      },
       {
         id: 'meera_gossip_spread',
         entryNodeId: 'meera_gossip_spread_1',
@@ -783,6 +823,15 @@ export const NPCS: readonly NpcDefinition[] = [
     nightSpot: [-11.4, 0, 10.6],
     conversations: [
       {
+        id: 'shibu_koottukaran_reunion',
+        entryNodeId: 'shibu_koottukaran_1',
+        priority: 84,
+        condition: {
+          requiresFlags: ['shibu_promise_kept'],
+          forbidsFlags: ['koottukaran_confess_fear', 'koottukaran_defend_dream'],
+        },
+      },
+      {
         id: 'shibu_promise_kept_react',
         entryNodeId: 'shibu_promise_kept_1',
         priority: 75,
@@ -842,6 +891,15 @@ export const NPCS: readonly NpcDefinition[] = [
     eveningSpot: [-12.8, 0, -26.8],
     nightSpot: [12.8, 0, 24.4],
     conversations: [
+      {
+        id: 'rasiya_1998_newspaper',
+        entryNodeId: 'rasiya_1998_newspaper_1',
+        priority: 84,
+        condition: {
+          requiresLoreIds: ['lore_newspaper_1998'],
+          forbidsFlags: ['newspaper_1998_veto_found'],
+        },
+      },
       {
         id: 'rasiya_rumor_heard',
         entryNodeId: 'rasiya_rumor_heard_1',
@@ -945,6 +1003,15 @@ export const NPCS: readonly NpcDefinition[] = [
     nightSpot: [-13.8, 0, -29.2],
     conversations: [
       {
+        id: 'librarian_powercut_rescue',
+        entryNodeId: 'powercut_rescue_librarian_1',
+        priority: 92,
+        condition: {
+          requiresPowerCut: true,
+          forbidsFlags: ['powercut_night_rescued'],
+        },
+      },
+      {
         id: 'librarian_letter_found',
         entryNodeId: 'librarian_secret_reveal_1',
         priority: 82,
@@ -952,6 +1019,12 @@ export const NPCS: readonly NpcDefinition[] = [
           requiresLoreIds: ['lore_vayanashala_letter'],
           forbidsFlags: ['librarian_memory_unlocked'],
         },
+      },
+      {
+        id: 'librarian_vaayanashala_revival',
+        entryNodeId: 'librarian_vaayanashala_drive_1',
+        priority: 74,
+        condition: { forbidsFlags: ['vaayanashala_reborn_community'] },
       },
       {
         id: 'librarian_unlocked_after',

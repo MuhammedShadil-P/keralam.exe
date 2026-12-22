@@ -166,6 +166,14 @@ export function MissionTrackerModal() {
             };
             const st = STATUS_STYLES[progress.status];
             const isTracked = state.trackedQuestId === quest.id;
+            const flags = state.worldMemory.storyFlags;
+            const blockedByChoice =
+              Boolean(quest.lockedIfFlags?.some((f) => flags.includes(f))) ||
+              Boolean(
+                quest.unlockedByFlags &&
+                  quest.unlockedByFlags.length > 0 &&
+                  !quest.unlockedByFlags.every((f) => flags.includes(f)),
+              );
 
             return (
               <div
@@ -296,8 +304,24 @@ export function MissionTrackerModal() {
                   </div>
                 )}
 
+                {blockedByChoice && progress.status === 'available' && (
+                  <div
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      color: '#fca5a5',
+                      background: 'rgba(180, 40, 40, 0.2)',
+                      border: '1px solid rgba(252, 165, 165, 0.4)',
+                      borderRadius: 8,
+                      padding: '6px 10px',
+                    }}
+                  >
+                    🔒 {quest.lockReason ?? 'Locked — requires an earlier branching story decision.'}
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 2 }}>
-                  {progress.status === 'available' && (
+                  {progress.status === 'available' && !blockedByChoice && (
                     <button
                       type="button"
                       onClick={() => acceptOptionalQuest(quest.id)}

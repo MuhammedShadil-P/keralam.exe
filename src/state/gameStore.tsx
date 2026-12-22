@@ -1340,6 +1340,7 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
             witnessCount: state.worldMemory.witnessIdsRecorded.length,
             teaRevived: state.teaPurchasedCount >= 3,
             roshithReconnected,
+            storyFlags: state.worldMemory.storyFlags,
           },
         );
         return syncUnlockedTitles({
@@ -1853,6 +1854,337 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
             nextWallet,
           ),
           '🏛 Panchayat Member Raghavan eased bypass pressure! (+₹65 & +12 Respect)',
+          'success',
+        );
+      }
+
+      if (
+        action.action === 'biriyani_cover_quietly' ||
+        action.action === 'biriyani_expose_publicly'
+      ) {
+        const covered = action.action === 'biriyani_cover_quietly';
+        const flag: StoryFlagId = covered ? 'biriyani_covered_quietly' : 'biriyani_exposed_publicly';
+        const reward = covered ? 40 : 75;
+        const nextWallet = recordEarnings(
+          state.wallet,
+          reward,
+          covered ? 'Missing Biriyani Quiet Pact' : 'Missing Biriyani Expose Bounty',
+          state.dayNumber,
+          state.timeOfDay,
+        );
+        const mem = covered
+          ? 'Covered quietly for hungry Turbo Saji in Missing Biriyani (unlocked night dispatch).'
+          : 'Exposed Turbo Saji with the empty wedding biriyani pot (+Gossip; locked Saji favor).';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyFlags: addStoryFlag(state.worldMemory.storyFlags, flag),
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        const nextQuestStates = {
+          ...state.questStates,
+          missing_biriyani_case: {
+            status: 'completed' as const,
+            attempts: Math.max(1, state.questStates.missing_biriyani_case?.attempts ?? 1),
+            note: mem,
+          },
+        };
+        return withNotification(
+          withWallet(
+            {
+              ...state,
+              reputation: clampReputationStat(state.reputation + (covered ? 10 : -4), 0, 100),
+              fame: clampReputationStat(state.fame + (covered ? 4 : 12), 0, 100),
+              gossip: clampReputationStat(state.gossip + (covered ? -5 : 14), 0, 100),
+              questStates: nextQuestStates,
+              worldMemory: nextWorldMemory,
+              npcTrust: {
+                ...state.npcTrust,
+                npc_saji: covered
+                  ? Math.min(100, (state.npcTrust.npc_saji ?? 26) + 14)
+                  : Math.max(0, (state.npcTrust.npc_saji ?? 26) - 14),
+                npc_babu: covered
+                  ? Math.max(0, (state.npcTrust.npc_babu ?? 22) - 4)
+                  : Math.min(100, (state.npcTrust.npc_babu ?? 22) + 10),
+              },
+              morningHeadlines: computeHeadlinesForState({
+                ...state,
+                questStates: nextQuestStates,
+                worldMemory: nextWorldMemory,
+              }),
+            },
+            nextWallet,
+          ),
+          covered
+            ? '🍲 Protected Turbo Saji quietly! (+₹40, +10 Respect — unlocked "Saji’s Quiet Night Feast"!)'
+            : '📣 Roasted Turbo Saji before Chanthapadi! (+₹75, +12 Fame, +14 Gossip — Saji’s night favor locked)',
+          covered ? 'success' : 'comedy',
+        );
+      }
+
+      if (action.action === 'complete_biriyani_feast_followup') {
+        if (state.worldMemory.storyFlags.includes('biriyani_exposed_publicly')) return state;
+        const nextWallet = recordEarnings(
+          state.wallet,
+          80,
+          "Saji's Quiet Night Feast",
+          state.dayNumber,
+          state.timeOfDay,
+        );
+        const mem = 'Completed Saji’s Quiet Night Feast for midnight canal workers.';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'biriyani_feast_delivered'),
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        const nextQuestStates = {
+          ...state.questStates,
+          biriyani_feast_followup: {
+            status: 'completed' as const,
+            attempts: Math.max(1, state.questStates.biriyani_feast_followup?.attempts ?? 1),
+            note: mem,
+          },
+        };
+        return withNotification(
+          withWallet(
+            {
+              ...state,
+              reputation: clampReputationStat(state.reputation + 12, 0, 100),
+              fame: clampReputationStat(state.fame + 8, 0, 100),
+              gossip: clampReputationStat(state.gossip - 5, 0, 100),
+              questStates: nextQuestStates,
+              worldMemory: nextWorldMemory,
+              npcTrust: {
+                ...state.npcTrust,
+                npc_saji: Math.min(100, (state.npcTrust.npc_saji ?? 26) + 12),
+              },
+              morningHeadlines: computeHeadlinesForState({
+                ...state,
+                questStates: nextQuestStates,
+                worldMemory: nextWorldMemory,
+              }),
+            },
+            nextWallet,
+          ),
+          '🛺 Saji’s Quiet Night Feast complete! (+₹80 & +12 Respect)',
+          'success',
+        );
+      }
+
+      if (action.action === 'complete_1998_newspaper_mission') {
+        const nextWallet = recordEarnings(
+          state.wallet,
+          65,
+          'The 1998 Newspaper Investigation',
+          state.dayNumber,
+          state.timeOfDay,
+        );
+        const mem =
+          '1998 Newspaper Footnote verified: Raghavan quietly vetoed Vayanashala’s repair grant.';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'newspaper_1998_veto_found'),
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        const nextQuestStates = {
+          ...state.questStates,
+          newspaper_1998_mystery: {
+            status: 'completed' as const,
+            attempts: Math.max(1, state.questStates.newspaper_1998_mystery?.attempts ?? 1),
+            note: mem,
+          },
+        };
+        return withNotification(
+          withWallet(
+            {
+              ...state,
+              reputation: clampReputationStat(state.reputation + 12, 0, 100),
+              fame: clampReputationStat(state.fame + 8, 0, 100),
+              gossip: clampReputationStat(state.gossip - 4, 0, 100),
+              questStates: nextQuestStates,
+              worldMemory: nextWorldMemory,
+              npcTrust: {
+                ...state.npcTrust,
+                npc_rasiya: Math.min(100, (state.npcTrust.npc_rasiya ?? 32) + 14),
+                npc_panchayat_member: Math.max(0, (state.npcTrust.npc_panchayat_member ?? 20) - 6),
+              },
+              morningHeadlines: computeHeadlinesForState({
+                ...state,
+                questStates: nextQuestStates,
+                worldMemory: nextWorldMemory,
+              }),
+            },
+            nextWallet,
+          ),
+          '📰 Uncovered the 1998 Newspaper Footnote! (+₹65 & +12 Respect)',
+          'success',
+        );
+      }
+
+      if (
+        action.action === 'koottukaran_choose_confess' ||
+        action.action === 'koottukaran_choose_defend'
+      ) {
+        const confess = action.action === 'koottukaran_choose_confess';
+        const flag: StoryFlagId = confess ? 'koottukaran_confess_fear' : 'koottukaran_defend_dream';
+        const nextWallet = recordEarnings(
+          state.wallet,
+          50,
+          'Oru Pazhaya Koottukaran',
+          state.dayNumber,
+          state.timeOfDay,
+        );
+        const mem = confess
+          ? 'Confessed past fears honestly to childhood friend Shibu by the Canal.'
+          : 'Shared your city-job family sacrifice honestly with childhood friend Shibu.';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyFlags: addStoryFlag(state.worldMemory.storyFlags, flag),
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        const nextQuestStates = {
+          ...state.questStates,
+          oru_pazhaya_koottukaran: {
+            status: 'completed' as const,
+            attempts: Math.max(1, state.questStates.oru_pazhaya_koottukaran?.attempts ?? 1),
+            note: mem,
+          },
+        };
+        return withNotification(
+          withWallet(
+            {
+              ...state,
+              reputation: clampReputationStat(state.reputation + (confess ? 14 : 10), 0, 100),
+              fame: clampReputationStat(state.fame + (confess ? 4 : 10), 0, 100),
+              gossip: clampReputationStat(state.gossip - 4, 0, 100),
+              questStates: nextQuestStates,
+              worldMemory: nextWorldMemory,
+              npcTrust: {
+                ...state.npcTrust,
+                npc_shibu: Math.min(100, (state.npcTrust.npc_shibu ?? 22) + (confess ? 18 : 10)),
+                kunjuettan: Math.min(100, (state.npcTrust.kunjuettan ?? 45) + (confess ? 4 : 8)),
+              },
+              morningHeadlines: computeHeadlinesForState({
+                ...state,
+                questStates: nextQuestStates,
+                worldMemory: nextWorldMemory,
+              }),
+            },
+            nextWallet,
+          ),
+          confess
+            ? '🤝 Oru Pazhaya Koottukaran complete! Shibu forgave you deeply (+₹50 & +18 Shibu Trust).'
+            : '🌅 Oru Pazhaya Koottukaran complete! Shibu respects your Tharavadu sacrifice (+₹50 & +10 Fame).',
+          'success',
+        );
+      }
+
+      if (action.action === 'complete_powercut_rescue_mission') {
+        const nextWallet = recordEarnings(
+          state.wallet,
+          70,
+          'The Night of the Power Cut',
+          state.dayNumber,
+          state.timeOfDay,
+        );
+        const mem =
+          'Rescued Old Librarian Narayanan Nair in the KSEB blackout & recovered Vayanashala’s fuse-box key tag.';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'powercut_night_rescued'),
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        const nextQuestStates = {
+          ...state.questStates,
+          night_of_power_cut: {
+            status: 'completed' as const,
+            attempts: Math.max(1, state.questStates.night_of_power_cut?.attempts ?? 1),
+            note: mem,
+          },
+        };
+        return withNotification(
+          withWallet(
+            {
+              ...state,
+              reputation: clampReputationStat(state.reputation + 14, 0, 100),
+              fame: clampReputationStat(state.fame + 12, 0, 100),
+              gossip: clampReputationStat(state.gossip - 6, 0, 100),
+              questStates: nextQuestStates,
+              worldMemory: nextWorldMemory,
+              npcTrust: {
+                ...state.npcTrust,
+                npc_meera: Math.min(100, (state.npcTrust.npc_meera ?? 30) + 12),
+                npc_librarian: Math.min(100, (state.npcTrust.npc_librarian ?? 24) + 16),
+              },
+              morningHeadlines: computeHeadlinesForState({
+                ...state,
+                questStates: nextQuestStates,
+                worldMemory: nextWorldMemory,
+              }),
+            },
+            nextWallet,
+          ),
+          '🔦 Blackout Rescue Complete! Found Narayanan Nair & fuse-box clue (+₹70 & +14 Respect)!',
+          'success',
+        );
+      }
+
+      if (action.action === 'complete_vaayanashala_community_mission') {
+        const itemsGathered =
+          state.worldMemory.discoveredLoreIds.length + state.collectedItemIds.length;
+        if (itemsGathered < 2) {
+          return withNotification(
+            state,
+            `Collect at least 2 books, lore pages, or relics across Vellimala first (${itemsGathered}/2)!`,
+            'comedy',
+          );
+        }
+        const nextWallet = recordEarnings(
+          state.wallet,
+          90,
+          'Thirichu Varunna Vaayanashala',
+          state.dayNumber,
+          state.timeOfDay,
+        );
+        const mem =
+          'Community Revival: Collected lost volumes & rallied Meera, Rasiya & Shibu to reopen Vayanashala!';
+        const nextWorldMemory: WorldMemoryState = {
+          ...state.worldMemory,
+          readingRoomUnlocked: true,
+          storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'vaayanashala_reborn_community'),
+          memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+        };
+        const nextQuestStates = {
+          ...state.questStates,
+          thirichu_varunna_vaayanashala: {
+            status: 'completed' as const,
+            attempts: Math.max(1, state.questStates.thirichu_varunna_vaayanashala?.attempts ?? 1),
+            note: mem,
+          },
+        };
+        return withNotification(
+          withWallet(
+            {
+              ...state,
+              reputation: clampReputationStat(state.reputation + 18, 0, 100),
+              fame: clampReputationStat(state.fame + 16, 0, 100),
+              gossip: clampReputationStat(state.gossip - 8, 0, 100),
+              questStates: nextQuestStates,
+              worldMemory: nextWorldMemory,
+              npcTrust: {
+                ...state.npcTrust,
+                npc_librarian: Math.min(100, (state.npcTrust.npc_librarian ?? 24) + 18),
+                npc_meera: Math.min(100, (state.npcTrust.npc_meera ?? 30) + 12),
+                npc_rasiya: Math.min(100, (state.npcTrust.npc_rasiya ?? 32) + 10),
+              },
+              morningHeadlines: computeHeadlinesForState({
+                ...state,
+                questStates: nextQuestStates,
+                worldMemory: nextWorldMemory,
+              }),
+            },
+            nextWallet,
+          ),
+          '📚 Thirichu Varunna Vaayanashala Complete! Volunteers & books restored (+₹90 & +18 Respect)!',
           'success',
         );
       }
@@ -3096,6 +3428,21 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
     case 'ACCEPT_QUEST': {
       const def = QUEST_MAP[action.questId];
       if (!def) return state;
+      const flags = state.worldMemory.storyFlags;
+      const isLocked =
+        Boolean(def.lockedIfFlags?.some((f) => flags.includes(f))) ||
+        Boolean(
+          def.unlockedByFlags &&
+            def.unlockedByFlags.length > 0 &&
+            !def.unlockedByFlags.every((f) => flags.includes(f)),
+        );
+      if (isLocked) {
+        return withNotification(
+          state,
+          def.lockReason ?? `Mission locked by earlier story decisions.`,
+          'comedy',
+        );
+      }
       const nextStates = acceptQuest(state.questStates, action.questId);
       const nextDamageStage =
         action.questId === 'panchayat_loudspeaker_mystery' && state.damageControlStage === 'inactive'
