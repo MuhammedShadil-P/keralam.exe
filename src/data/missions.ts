@@ -51,7 +51,7 @@ export const QUEST_CATALOG: readonly QuestDefinition[] = [
     category: 'hidden_discoveries',
     canAbandon: true,
     description:
-      'Vayanashala Carrom champion Unniyettan misplaced his prized ivory tournament striker somewhere around the reading room’s back stairs.',
+      'Before the ’98 doors closed, Vayanashala’s veranda table saw laughter every evening. Unniyettan refuses to play again until his old ivory tournament striker—lost behind the wooden stairs—is returned.',
     startingNpcId: 'npc_unniyettan',
     startingNpcName: 'Unniyettan',
     objective: "Search behind Vayanashala Reading Room's exterior wooden stairs and recover the Lucky Carrom Striker [E].",
@@ -146,7 +146,7 @@ export const QUEST_CATALOG: readonly QuestDefinition[] = [
     category: 'tea_shop_tasks',
     canAbandon: true,
     description:
-      'Unniyettan ordered steaming Pazhampori & Fish snacks at Vayanashala Reading Room. Buy a fresh Pazhampori & Fish Parcel at Chaya Kada and deliver it to him!',
+      'Highway bypass bakeries are stealing morning trade from Kavala. Unniyettan ordered steaming Pazhampori & Fish snacks at Vayanashala—bringing hot food from Chandran’s counter helps revive Chaya Kada and softens old tension between the two friends.',
     startingNpcId: 'npc_chandran',
     startingNpcName: 'Chandrettan',
     objective: "Carry a 'Pazhampori & Fish Parcel' from Chandran's Shop/Bench and talk to Unniyettan [E] while holding it.",
@@ -165,7 +165,7 @@ export const QUEST_CATALOG: readonly QuestDefinition[] = [
     category: 'daily_errands',
     canAbandon: true,
     description:
-      'College student Meera has been stranded at the KSRTC Bus Stop for hours! Meet her or stamp her timetable at the Bus Stop while the KSRTC bus rolls in.',
+      'College student Meera commutes daily so she can return evenings to help Narayanan Nair catalog old books. Flag down the late 4 PM KSRTC bus at the stop so she makes it back before dusk.',
     startingNpcId: 'npc_meera',
     startingNpcName: 'Meera',
     objective: 'While KSRTC Bus event is active (wait for schedule or trigger in [Esc] Debug), check Bus Stop Timetable [E] or talk to Meera [E].',

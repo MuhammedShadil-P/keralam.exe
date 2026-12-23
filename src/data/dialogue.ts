@@ -37,9 +37,9 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     speaker: 'Kunjuettan',
     speakerRole: 'Local Gossip Uncle • Kavala',
     malayalamText:
-      'അച്ചാറോ അല്ലെങ്കിൽ വായനശാലയുടെ വൈഫൈ റൗട്ടറോ ആകാം. സരസ്വതി ടീച്ചർക്ക് ₹150 കൂലിയും നാട്ടിൽ നല്ല പേരും കിട്ടും!',
+      'മാങ്ങാ അച്ചാറോ, അല്ലെങ്കിൽ പഴയ വായനശാലയുടെ രേഖകളോ ആകാം. സരസ്വതി ടീച്ചർ വഴി ചെലവിന് നല്ലൊരു തുകയും തരും!',
     englishSubtitle:
-      'Either gooseberry achar or the Vayanashala router. Saraswathi Teacher at Menon House pays ₹150 delivery fee—plus instant village respect!',
+      'Homemade mango pickle, or some old reading-room papers bound for Saraswathi Teacher. She pays generously for careful hands.',
     choices: [
       {
         label: 'Deal! I will grab it from the counter.',
@@ -830,9 +830,9 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     speaker: 'Kunjuettan',
     speakerRole: 'Your Uncle & Chronicler • Vellimala',
     malayalamText:
-      '1998-ലെ മഴക്കാലത്ത് ഉണ്ണിയേട്ടനും ചന്ദ്രനും തമ്മിൽ ഒരു പഴയ കണക്കിനെ ചൊല്ലി പിണങ്ങി. ബഞ്ചിലിരുന്ന് വർത്തമാനങ്ങൾ കേൾക്കൂ—എന്റെ പഴയ ഫോട്ടോ വീട്ടുവഴിയിൽ കാണും!',
+      '1998-ലെ മഴക്കാലത്ത് ഉണ്ണിയേട്ടനും ചന്ദ്രനും പിണങ്ങിയ കഥ ബഞ്ചിലിരുന്നാൽ കേൾക്കാം. അച്ഛന്റെ പഴയ 88-ലെ ഫോട്ടോ തറവാട്ട് വഴിയിൽ എവിടെയോ വീണുകിടക്കുന്നുണ്ട്.',
     englishSubtitle:
-      'Back in ’98 floods, Unniyettan and Chandran fell out over the Vayanashala tin fund. Hop on the cycle [B], inspect Chandran’s Blackboard [E], eavesdrop [H], and look for our old 1988 Studio Photo along Kuttan Tharavadu lane!',
+      'Back in the ’98 floods, Unniyettan and Chandran fell out over the Vayanashala fund. Take my old cycle, sit awhile at Chandran’s tea bench, and look along Kuttan Tharavadu lane for our 1988 photograph.',
     choices: [
       {
         label: 'Begin Chapter 2: Uncover the Gossip Network!',
@@ -848,9 +848,9 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     speaker: 'Kunjuettan',
     speakerRole: 'Your Uncle & Chronicler • Vellimala',
     malayalamText:
-      'കവല മുഴുവൻ നിന്നെപ്പറ്റി വർത്തമാനമാണ് മോനേ—റോഷിത്തും നിന്നോട് മിണ്ടുന്നില്ലേ? ചായക്കട ബഞ്ചിലിരുന്ന് സത്യം കേൾക്കൂ, വീട്ടുവഴിയിൽ ആ ഫോട്ടോയും തേടൂ.',
+      'കവല മുഴുവൻ നിന്റെ വരവിനെക്കുറിച്ചാണ് വർത്തമാനം മോനേ—റോഷിത്തും അകന്നു നിൽക്കുകയാണല്ലോ. ചായക്കട ബഞ്ചിലിരുന്ന് കേട്ടറിഞ്ഞതും, വീട്ടുവഴിയിലെ ആ ഫോട്ടോയും ഒത്തുനോക്കണം.',
     englishSubtitle:
-      'Gossip is flying across Kavala about why you returned—even old buddy Roshith at the football turf is giving you the cold shoulder. Sit on Chandran’s bench [H], collect conflicting accounts, and bring me the 1988 Studio Photo from Tharavadu lane.',
+      'Whispers are flying across Kavala about why you came back—even Roshith on the football turf stays distant. Listen quietly on Chandran’s bench, hear what villagers remember, and bring me the 1988 photo from Tharavadu lane.',
     choices: [{ label: 'I will get to the bottom of these rumors.', nextNodeId: null }],
   },
   story_ch2_photo_1: {
@@ -1283,9 +1283,9 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     speaker: 'Rasiya',
     speakerRole: 'Curious Village Investigator • Vayanashala',
     malayalamText:
-      'വേലായുധൻ ചന്തയിൽ പറഞ്ഞ പുതിയ വർത്തമാനം ഞാനും കേട്ടു! പക്ഷെ അഭ്യൂഹമല്ല, തെളിവാണ് പ്രധാനം.',
+      'വേലായുധൻ ചന്തയിൽ പറഞ്ഞ ആ പുതിയ വർത്തമാനം ഞാനും കേട്ടു! പക്ഷെ അഭ്യൂഹമല്ല, പഴയ രേഖകളിലെ തീയതികളാണ് സത്യം പറയുക.',
     englishSubtitle:
-      'I heard the exact rumour Velayudhan relayed from Chanthapadi Market! Look how bazaar gossip twists Madhavan & Chandran’s late-night timber payment—check your Story Journal evidence comparison too!',
+      'I heard the rumour Velayudhan brought from Chanthapadi Market—how people twist your father and Chandran’s midnight timber errand. Let’s weigh actual dates instead of gossip.',
     choices: [{ label: 'Let’s verify facts together!', nextNodeId: null }],
   },
   rasiya_mission_1: {
@@ -1332,9 +1332,9 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     speaker: 'Velayudhan',
     speakerRole: 'Village Gossip Expert • Chaya Kada Bench',
     malayalamText:
-      '1998 പ്രളയ രാത്രിയിലെ ആ പണം പാവപ്പെട്ട ടീച്ചറുടെ വീടിനായി പോയെന്ന സംശയം ചന്തയിൽ പ്രചരിപ്പിക്കട്ടേ?',
+      '1998 പ്രളയ രാത്രിയിലെ ആ പണം പാവപ്പെട്ട ടീച്ചറുടെ മേൽക്കൂരയ്ക്കായി പോയെന്ന സംശയം ചന്തയിൽ പ്രചരിപ്പിക്കട്ടേ?',
     englishSubtitle:
-      'Want to test how fast Village Memory travels? Share what you learned with me and I’ll relay it straight to Rasiya at Vayanashala and Raghavan at the Market!',
+      'People talk fast between KSRTC and the market. Should I pass word of what you’ve found to Rasiya by the library and Raghavan at the stalls?',
     choices: [
       {
         label: '[Spread Rumour Tip] Ask Velayudhan to relay the ’98 rumour across Kavala (+₹35).',
@@ -1349,10 +1349,10 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     speaker: 'Velayudhan',
     speakerRole: 'Village Gossip Expert • Chaya Kada Bench',
     malayalamText:
-      'സെറ്റ്! റസിയയും രാഘവനും അടക്കം പകുതി നാട്ടുകാർ ഇപ്പോൾ ഇതേപ്പറ്റിയാണ് സംസാരിക്കുന്നത്!',
+      'കഴിഞ്ഞു! ചന്തയിലെ ചായഗ്ലാസ് തണുക്കും മുന്നേ റസിയയും രാഘവനും ഈ വർത്തമാനം കേട്ടു കാണും!',
     englishSubtitle:
-      'Done deal! My runners already carried that tip to Rasiya by the library and Raghavan at the Market—go talk to them and see Village Memory in action!',
-    choices: [{ label: 'You move faster than fiber optic, Velayudhan!', nextNodeId: null }],
+      'Already on the wind! Before the next glass of tea cools, Rasiya and Raghavan will be chewing over every syllable.',
+    choices: [{ label: 'You carry news faster than the 4 PM KSRTC horn, Velayudhan!', nextNodeId: null }],
   },
 
   // ================= NARAYANAN NAIR (Old Librarian) =================
@@ -1490,9 +1490,9 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     speaker: 'Turbo Saji',
     speakerRole: 'Kavala Auto Driver',
     malayalamText:
-      'നീ രക്ഷിച്ചില്ലായിരുന്നെങ്കിൽ ഇന്ന് എന്റെ ഓട്ടോ സ്റ്റാൻഡിൽ ഇരിക്കാൻ പറ്റില്ലായിരുന്നു! രാത്രി ഒരു പ്രത്യേക ട്രിപ്പ് നിനക്കായി വച്ചിട്ടുണ്ട്.',
+      'നീയില്ലായിരുന്നെങ്കിൽ ഇന്ന് എനിക്ക് ഓട്ടോ സ്റ്റാൻഡിൽ തല ഉയർത്താൻ പറ്റില്ലായിരുന്നു! രാത്രി കനാൽ പണിക്കാർക്ക് ഒരു ഭക്ഷണപ്പൊതി എത്തിക്കാൻ ഞാൻ നിന്നെ വിളിക്കാം.',
     englishSubtitle:
-      'If you hadn’t stepped in, I’d never hear the end of it at the auto stand! Babu grumbles a little about missing spices, yet my loyalty is yours—check Quests [Q] or talk later for "Saji’s Quiet Night Feast"!',
+      'If you hadn’t covered for me, I’d never live it down at the stand. Babu still mutters about cardamom prices, yet I won’t forget this—come find me later when it’s time to feed the night-shift canal crew.',
     choices: [{ label: 'Just save me a ladle next time, Saji chetta!', nextNodeId: null }],
   },
   saji_biriyani_exposed_done: {
@@ -1520,9 +1520,9 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     speaker: 'Turbo Saji',
     speakerRole: 'Kavala Auto Driver',
     malayalamText:
-      'അന്ന് മാനം കാത്ത ചങ്ങാതി! രാത്രി കനാൽ പണിക്കാർക്കുള്ള ഭക്ഷണപ്പൊതി എത്തിക്കാൻ നീ കൂടെ വരുന്നോ?',
+      'അന്ന് മാനം കാത്ത ചങ്ങാതി! രാത്രി കനാൽ പണിക്കാർക്കുള്ള കഞ്ഞിയും പൊതിച്ചോറും എത്തിക്കാൻ നീ കൂടെ വരുന്നോ?',
     englishSubtitle:
-      'Since you protected my dignity in the Missing Biriyani mess, my midnight feast run for night-shift canal workers is ready! Let’s wrap "Saji’s Quiet Night Feast" together (+₹80 & +12 Respect)!',
+      'My auto’s loaded for the night-shift canal crew—fresh curry and warm packets from the kitchen. Ride along with me and help hand them out.',
     choices: [
       {
         label: 'Deliver the midnight feast bundle with Saji! (+₹80 & +12 Respect)',

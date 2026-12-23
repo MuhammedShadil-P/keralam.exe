@@ -468,9 +468,12 @@ export function InteractableMarkers() {
         </group>
       )}
 
-      {/* Discoverable Story Lore Items (1988 Photo, '98 Letter, Clipping, Archive Ledger) */}
+      {/* Discoverable Story Lore Items (earned via chapter & Vayanashala archive progression) */}
       {STORY_LORE_ITEMS.map((lore) => {
-        if (state.worldMemory.discoveredLoreIds.includes(lore.id)) return null;
+        const loreUnlocked =
+          state.worldMemory.storyChapter >= lore.chapterHint ||
+          state.worldMemory.readingRoomUnlocked;
+        if (!loreUnlocked || state.worldMemory.discoveredLoreIds.includes(lore.id)) return null;
         const yGround = getGroundHeight(lore.position[0], lore.position[2]);
         const isHighlighted = state.worldMemory.storyChapter >= lore.chapterHint;
         return (

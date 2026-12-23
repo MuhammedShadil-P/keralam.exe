@@ -1216,7 +1216,10 @@ export function PhoneModal() {
                                 <div>
                                   {found
                                     ? lore.fullText
-                                    : 'Explore Vayanashala, Tharavadu lane, Canal or Utsava pillars.'}
+                                    : lore.chapterHint > state.worldMemory.storyChapter &&
+                                        !state.worldMemory.readingRoomUnlocked
+                                      ? `Unlocks in Ch ${lore.chapterHint} after investigating earlier clues.`
+                                      : 'Search Vayanashala, Tharavadu lane, Canal Bridge or Utsava pillars.'}
                                 </div>
                               </div>
                             );

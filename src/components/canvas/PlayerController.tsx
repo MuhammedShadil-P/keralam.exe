@@ -1000,7 +1000,10 @@ export function PlayerController() {
       }
 
       for (const lore of STORY_LORE_ITEMS) {
-        if (!currentState.worldMemory.discoveredLoreIds.includes(lore.id)) {
+        const loreUnlocked =
+          currentState.worldMemory.storyChapter >= lore.chapterHint ||
+          currentState.worldMemory.readingRoomUnlocked;
+        if (loreUnlocked && !currentState.worldMemory.discoveredLoreIds.includes(lore.id)) {
           candidates.push({
             id: lore.id,
             kind: 'story_lore',
