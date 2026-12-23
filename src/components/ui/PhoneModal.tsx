@@ -7,6 +7,8 @@ import {
   computeFestivalReadiness,
   EARNED_ENDINGS_META,
   evaluateEarnedEnding,
+  EVIDENCE_CROSS_CHECK_OPTIONS,
+  FLASHBACK_CATALOG,
   getNpcFriendshipTier,
   NPC_PROFILE_MAP,
   STORY_LORE_ITEMS,
@@ -1302,16 +1304,12 @@ export function PhoneModal() {
                                 <div style={{ fontWeight: 700 }}>
                                   Compare conflicting claims: Where did the ’98 ₹4,200 actually go?
                                 </div>
-                                {[
-                                  { id: 'wrong1', label: 'Spent on election posters', ok: false },
-                                  { id: 'roof', label: 'Fixed Menon House’s flooded roof', ok: true },
-                                  { id: 'wrong2', label: 'Pocketed at Chanthapadi mill', ok: false },
-                                ].map((opt) => (
+                                {EVIDENCE_CROSS_CHECK_OPTIONS.map((opt) => (
                                   <button
                                     key={opt.id}
                                     type="button"
                                     onClick={() => {
-                                      if (opt.ok) {
+                                      if (opt.isCorrect) {
                                         solveEvidenceComparison();
                                         setDeduceMsg(null);
                                       } else {
@@ -1344,42 +1342,15 @@ export function PhoneModal() {
                           </div>
 
                           {(() => {
-                            const flashbackCatalog = [
-                              {
-                                id: 'flashback_appan_photo' as const,
-                                flag: 'flashback_appan_complete' as const,
-                                label: '1998 Appan at Vayanashala (Childhood Friendship)',
-                              },
-                              {
-                                id: 'flashback_football_turf' as const,
-                                flag: 'flashback_football_complete' as const,
-                                label: '2016 Parambu Turf With Roshith (Football Match)',
-                              },
-                              {
-                                id: 'flashback_chaya_rain' as const,
-                                flag: 'flashback_chaya_rain_complete' as const,
-                                label: '1998 Monsoon Tea Shop Eaves (Old Tea-Shop Memory)',
-                              },
-                              {
-                                id: 'flashback_festival_lights' as const,
-                                flag: 'flashback_festival_complete' as const,
-                                label: '1994 Utsava Festival Night (Village Festival)',
-                              },
-                              {
-                                id: 'flashback_rainy_canal' as const,
-                                flag: 'flashback_rainy_complete' as const,
-                                label: '2008 Monsoon Canal & Boats (Rainy-Day Memory)',
-                              },
-                            ] as const;
-                            const unlockedCount = flashbackCatalog.filter((fb) =>
+                            const unlockedCount = FLASHBACK_CATALOG.filter((fb) =>
                               state.worldMemory.storyFlags.includes(fb.flag),
                             ).length;
                             return (
                               <>
                                 <div style={{ fontSize: 10.5, fontWeight: 800 }}>
-                                  📼 Childhood Flashbacks ({unlockedCount}/{flashbackCatalog.length}):
+                                  📼 Childhood Flashbacks ({unlockedCount}/{FLASHBACK_CATALOG.length}):
                                 </div>
-                                {flashbackCatalog.map((fb) => {
+                                {FLASHBACK_CATALOG.map((fb) => {
                                   const unlocked = state.worldMemory.storyFlags.includes(fb.flag);
                                   return (
                                     <div

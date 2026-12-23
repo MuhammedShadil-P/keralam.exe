@@ -834,6 +834,50 @@ export const FLASHBACK_SEQUENCES: Readonly<{
   },
 };
 
+export interface FlashbackCatalogEntry {
+  readonly id: keyof typeof FLASHBACK_SEQUENCES;
+  readonly flag: StoryFlagId;
+  readonly label: string;
+}
+
+export const FLASHBACK_CATALOG: readonly FlashbackCatalogEntry[] = [
+  {
+    id: 'flashback_appan_photo',
+    flag: 'flashback_appan_complete',
+    label: '1998 Appan at Vayanashala (Childhood Friendship)',
+  },
+  {
+    id: 'flashback_football_turf',
+    flag: 'flashback_football_complete',
+    label: '2016 Parambu Turf With Roshith (Football Match)',
+  },
+  {
+    id: 'flashback_chaya_rain',
+    flag: 'flashback_chaya_rain_complete',
+    label: '1998 Monsoon Tea Shop Eaves (Old Tea-Shop Memory)',
+  },
+  {
+    id: 'flashback_festival_lights',
+    flag: 'flashback_festival_complete',
+    label: '1994 Utsava Festival Night (Village Festival)',
+  },
+  {
+    id: 'flashback_rainy_canal',
+    flag: 'flashback_rainy_complete',
+    label: '2008 Monsoon Canal & Boats (Rainy-Day Memory)',
+  },
+];
+
+export const EVIDENCE_CROSS_CHECK_OPTIONS: readonly {
+  readonly id: string;
+  readonly label: string;
+  readonly isCorrect: boolean;
+}[] = [
+  { id: 'wrong1', label: 'Spent on election posters', isCorrect: false },
+  { id: 'roof', label: 'Fixed Menon House’s flooded roof', isCorrect: true },
+  { id: 'wrong2', label: 'Pocketed at Chanthapadi mill', isCorrect: false },
+];
+
 export function computeFestivalReadiness(input: {
   readonly questStates: Readonly<Record<string, { readonly status: string }>>;
   readonly discoveredLoreCount: number;
