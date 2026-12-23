@@ -1649,4 +1649,188 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
       { label: 'I will keep gathering books & clues first.', nextNodeId: null },
     ],
   },
+
+  // ================= POST-ENDING VILLAGE & NPC REACTIONS (4 DISTINCT ENDINGS) =================
+  kunjuettan_end_legend_1: {
+    id: 'kunjuettan_end_legend_1',
+    speaker: 'Kunjuettan',
+    speakerRole: 'Your Uncle & Chronicler • Vellimala',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'EPILOGUE • THE VILLAGE LEGEND',
+    malayalamText:
+      'മോനേ, കവല മുഴുവൻ നിന്റെ പേര് വിളിക്കുന്നുണ്ട്! ചന്ദ്രന്റെ സമോവറും വായനശാലയും ഒരേ സമയം പൂത്തുലഞ്ഞു!',
+    englishSubtitle:
+      'Look at Kavala, Last Local! Not since 1988 have Chandran’s benches, Vayanashala’s lamps, and Raghavan’s committee stood on the same side—you didn’t just visit Vellimala, you united it.',
+    choices: [{ label: 'We built this together, Uncle.', nextNodeId: null }],
+  },
+  kunjuettan_end_truth_1: {
+    id: 'kunjuettan_end_truth_1',
+    speaker: 'Kunjuettan',
+    speakerRole: 'Your Uncle & Chronicler • Vellimala',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'EPILOGUE • THE TRUTH ENDING',
+    malayalamText:
+      'സത്യം പുറത്തായപ്പോൾ കുറച്ചു പേരുടെ മുഖം വാടിയിട്ടുണ്ട് മോനേ... പക്ഷെ ഇനി ഒരാളും അച്ഛനെയും ചന്ദ്രനെയും തെറ്റിദ്ധരിക്കില്ല.',
+    englishSubtitle:
+      'Truth cuts sharp in a small town, monu—Saraswathi Teacher still keeps her shutters half-drawn, and Raghavan barely greets me. Yet Madhavan’s name walks upright under open skies now.',
+    choices: [{ label: 'The truth deserved daylight, Uncle.', nextNodeId: null }],
+  },
+  kunjuettan_end_homecoming_1: {
+    id: 'kunjuettan_end_homecoming_1',
+    speaker: 'Kunjuettan',
+    speakerRole: 'Your Uncle & Chronicler • Vellimala',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'EPILOGUE • THE HOMECOMING',
+    malayalamText:
+      'വായനശാലയിലെ എല്ലാ ഫയലും നീ തുറന്നില്ലെങ്കിലും, തകർന്ന സൗഹൃദങ്ങൾ ചേർത്തുവെച്ചതല്ലേ വലിയ കാര്യം!',
+    englishSubtitle:
+      'You mended Shibu’s anger, kept Roshith’s jersey on the turf, and brought warmth back to Chaya Kada. Vellimala feels like home again because you actually stayed present.',
+    choices: [{ label: 'Nothing beats morning chai at Kavala.', nextNodeId: null }],
+  },
+  kunjuettan_end_forgotten_1: {
+    id: 'kunjuettan_end_forgotten_1',
+    speaker: 'Kunjuettan',
+    speakerRole: 'Your Uncle & Chronicler • Vellimala',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'EPILOGUE • THE FORGOTTEN ENDING',
+    malayalamText:
+      'ഉത്സവ വിളക്കുകൾ വേഗം അണഞ്ഞു പോയതുപോലെ തോന്നുന്നു മോനേ... പല വാതിലുകളും പകുതി തുറന്നേ നിൽക്കുകയാണ്.',
+    englishSubtitle:
+      'All your deliveries finished on paper, monu—yet look at the quiet benches and half-shuttered upstairs panes. Too many old friends still wait for conversations you hurried past.',
+    choices: [{ label: 'I still have time to make amends around town.', nextNodeId: null }],
+  },
+  chandran_end_legend_1: {
+    id: 'chandran_end_legend_1',
+    speaker: 'Chandrettan',
+    speakerRole: "Chandran's Tea Shop Owner",
+    malayalamText:
+      'രാവിലെ മുതൽ ഇരിക്കാൻ ബഞ്ചില്ല മോനേ! ബൈപ്പാസ് വിട്ട് ആളുകൾ വീണ്ടും കവലയിൽ ചായ കുടിക്കാൻ ഇറങ്ങി!',
+    englishSubtitle:
+      'Not one empty seat since dawn! Even drivers from the highway bypass pull over for meter-chai and pazhampori now—you saved Chaya Kada and Vayanashala in one breath!',
+    choices: [{ label: 'Pour another hot glass, Chandrettan!', nextNodeId: null }],
+  },
+  chandran_end_truth_1: {
+    id: 'chandran_end_truth_1',
+    speaker: 'Chandrettan',
+    speakerRole: "Chandran's Tea Shop Owner",
+    malayalamText:
+      'എന്റെ പേരിലുണ്ടായിരുന്ന പഴയ കറ മാഞ്ഞു... എന്നാലും സരസ്വതി ടീച്ചറുടെ കടവഴിയേ നടക്കുമ്പോൾ ഇപ്പോഴും മനസ്സിൽ ഒരു വേദനയുണ്ട്.',
+    englishSubtitle:
+      'Twenty-eight years of whispered blame fell off my shoulders when you spoke the truth—yet seeing Saraswathi Teacher turn indoors quietly reminds me how heavy honesty can weigh.',
+    choices: [{ label: 'She will heal in time, Chandrettan.', nextNodeId: null }],
+  },
+  chandran_end_homecoming_1: {
+    id: 'chandran_end_homecoming_1',
+    speaker: 'Chandrettan',
+    speakerRole: "Chandran's Tea Shop Owner",
+    malayalamText:
+      'നിന്റെ അച്ഛൻ ഇരിക്കാറുള്ള ആ മൂലയിലെ ബഞ്ച് എന്നും നിനക്കായി മാറ്റിയിട്ടിട്ടുണ്ട് മോനേ.',
+    englishSubtitle:
+      'Look—I polished the corner seat Madhavan always took during monsoon drizzle. Whatever work calls you away next, you belong to this counter now.',
+    choices: [{ label: 'Thank you, Chandrettan.', nextNodeId: null }],
+  },
+  chandran_end_forgotten_1: {
+    id: 'chandran_end_forgotten_1',
+    speaker: 'Chandrettan',
+    speakerRole: "Chandran's Tea Shop Owner",
+    malayalamText:
+      'ഉത്സവം കഴിഞ്ഞിട്ടും കടയിൽ വലിയ തിരക്കൊന്നുമില്ല മോനേ... എല്ലാവരും അവരവരുടെ വഴിക്ക് പോയി.',
+    englishSubtitle:
+      'Even after Utsava, the tea kettle hums mostly to empty benches. You finished your errands fast, child—maybe too fast to bring old hearts back to one table.',
+    choices: [{ label: 'Let me buy a tea and stay awhile.', nextNodeId: null }],
+  },
+  shibu_end_legend_1: {
+    id: 'shibu_end_legend_1',
+    speaker: 'Shibu',
+    speakerRole: 'Childhood Friend • Kavala',
+    malayalamText:
+      'അളിയാ, ഇനിയൊരു ബസ്സും നമ്മളെ പിരിക്കില്ല—നീ നാടിന്റെ ഹീറോ ആയല്ലോ!',
+    englishSubtitle:
+      'Man, look at Utsava and the reading room lights—you kept my secret, mended our bridge, and got the whole town cheering together!',
+    choices: [{ label: 'Canal bench crew for life, Shibu!', nextNodeId: null }],
+  },
+  shibu_end_homecoming_1: {
+    id: 'shibu_end_homecoming_1',
+    speaker: 'Shibu',
+    speakerRole: 'Childhood Friend • Kavala',
+    malayalamText:
+      'കുറേ വർഷങ്ങൾക്ക് ശേഷം കവലയിൽ നടക്കാൻ നല്ല രസമുണ്ട് അളിയാ—നീ തിരിച്ചു വന്നത് നന്നായി.',
+    englishSubtitle:
+      'Walking down Kavala doesn’t feel lonely anymore, aliya. Maybe half the village secrets stay tucked in the library, yet having our friendship back is worth everything.',
+    choices: [{ label: 'Good to walk beside you again.', nextNodeId: null }],
+  },
+  shibu_end_forgotten_1: {
+    id: 'shibu_end_forgotten_1',
+    speaker: 'Shibu',
+    speakerRole: 'Childhood Friend • Kavala',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'STRAINED DISTANCE • CANAL BRIDGE',
+    malayalamText:
+      'നീ എല്ലാ ഡ്യൂട്ടിയും തീർത്തെന്ന് കേട്ടു... പക്ഷെ നമുക്ക് സംസാരിക്കാൻ ഇപ്പോഴും സമയം കിട്ടിയില്ലല്ലേ?',
+    englishSubtitle:
+      'Heard you wrapped up Utsava business already... Funny how you found time for checklists and still felt like a stranger passing through Canal Bridge.',
+    choices: [{ label: 'I am sorry, Shibu.', nextNodeId: null }],
+  },
+  saraswathi_end_truth_1: {
+    id: 'saraswathi_end_truth_1',
+    speaker: 'Saraswathi Teacher',
+    speakerRole: 'Menon House Neighbour',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'AFTERMATH • THE TRUTH ENDING',
+    malayalamText:
+      'മുഴുവൻ കവലയും എന്റെ ആ പഴയ കഷ്ടപ്പാട് അറിഞ്ഞതിൽ മനസ്സ് നൊന്തു മോനേ... എന്നാലും ഇനി കള്ളക്കഥകൾ ഉണ്ടാകില്ലല്ലോ.',
+    englishSubtitle:
+      'My pride hurt fiercely when the bazaar learned how Madhavan paid for my collapsed roof—I still linger by my own gate for now. Yet you refused falsehoods, and no honest teacher can blame truth forever.',
+    choices: [{ label: 'Your dignity means everything to Vellimala, Teacher.', nextNodeId: null }],
+  },
+  saraswathi_end_harmony_1: {
+    id: 'saraswathi_end_harmony_1',
+    speaker: 'Saraswathi Teacher',
+    speakerRole: 'Menon House Neighbour',
+    malayalamText:
+      'മാധവന്റെ മകൻ നാടിനും പഴയ അധ്യാപികയ്ക്കും കൊടുത്ത സ്നേഹം വെള്ളിമല ഒരിക്കലും മറക്കില്ല.',
+    englishSubtitle:
+      'How kindly you honored both your father’s memory and an old teacher’s pride! Look at the warm light at Kavala—this village owes you a gentle gratitude.',
+    choices: [{ label: 'Always your student, Teacher.', nextNodeId: null }],
+  },
+  rasiya_end_truth_1: {
+    id: 'rasiya_end_truth_1',
+    speaker: 'Rasiya',
+    speakerRole: 'Curious Village Investigator',
+    malayalamText:
+      '1998-ലെ എല്ലാ കള്ളത്തരങ്ങളും നമ്മൾ തെളിവു സഹിതം വെളിച്ചത്ത് കൊണ്ടുവന്നു—ഇനി ആർക്കും ചരിത്രം തിരുത്താനാകില്ല!',
+    englishSubtitle:
+      'Every missing footnote, ledger line, and veto signature is cross-checked in public daylight now! Even if some gossips blush, Vellimala’s real history finally stands intact.',
+    choices: [{ label: 'Couldn’t have solved 1998 without your shorthand notes, Rasiya!', nextNodeId: null }],
+  },
+  panchayat_end_truth_1: {
+    id: 'panchayat_end_truth_1',
+    speaker: 'Raghavan (Panchayat Member)',
+    speakerRole: 'Influential Panchayat Member • Kavala',
+    malayalamText:
+      'ഫയലുകൾ എല്ലാം പുറത്തുവിട്ട സ്ഥിതിക്ക് ഇനി കമ്മിറ്റിയിൽ നിന്ന് വലിയ സഹായം പ്രതീക്ഷിക്കണ്ട... പക്ഷെ സമ്മതിക്കുന്നു, നീ മിടുക്കനാണ്.',
+    englishSubtitle:
+      'Since you dragged every ’98 committee file into public talk, don’t expect easy favors at my desk... Still, even an old politician recognizes grit when he sees it.',
+    choices: [{ label: 'Vellimala deserved honesty, Raghavan sir.', nextNodeId: null }],
+  },
+  panchayat_end_legend_1: {
+    id: 'panchayat_end_legend_1',
+    speaker: 'Raghavan (Panchayat Member)',
+    speakerRole: 'Influential Panchayat Member • Kavala',
+    malayalamText:
+      'കവല ഒന്നിച്ച് നിൽക്കുമ്പോൾ പഞ്ചായത്തും ഒപ്പം നിൽക്കും! ചായക്കടയും വായനശാലയും ഇനി ആരും തൊടില്ല.',
+    englishSubtitle:
+      'When an entire village speaks with one voice, even I put my committee stamp behind it! No bypass tender will touch Chaya Kada or Vayanashala on my watch.',
+    choices: [{ label: 'Glad we found common ground, sir.', nextNodeId: null }],
+  },
+  librarian_end_forgotten_1: {
+    id: 'librarian_end_forgotten_1',
+    speaker: 'Narayanan Nair (Old Librarian)',
+    speakerRole: 'Old Librarian • Vayanashala',
+    malayalamText:
+      'വാതിലിന്റെ പകുതി പലകകൾ ഇപ്പോഴും ബാക്കിയാണ് മോനേ... പഴയ കത്തുകളിലെ മഷി ഇനിയും നിന്നെ കാത്തിരിക്കുന്നു.',
+    englishSubtitle:
+      'Only half the boards came off the upstairs shutters—too many letters and voices stayed untouched before Utsava ended. The reading room still waits if you ever linger longer.',
+    choices: [{ label: 'I’ll open every shelf properly yet, sir.', nextNodeId: null }],
+  },
 };

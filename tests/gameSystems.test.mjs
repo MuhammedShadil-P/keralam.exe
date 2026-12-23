@@ -20,6 +20,7 @@ try {
   const missionsMod = await vite.ssrLoadModule('/src/data/missions.ts');
   const dialogueMod = await vite.ssrLoadModule('/src/systems/dialogueEngine.ts');
   const dialogueDataMod = await vite.ssrLoadModule('/src/data/dialogue.ts');
+  const npcsMod = await vite.ssrLoadModule('/src/data/npcs.ts');
 
   test('Reputation bounds clamp strictly to 0..100 and trigger valid events', () => {
     assert.equal(repMod.clampReputationStat(-50, 0, 100), 0);
@@ -414,6 +415,36 @@ try {
     assert.equal(dialogueDataMod.DIALOGUE_NODES.story_ch5_truth_1.cameraFraming, 'dramatic_closeup');
     assert.ok(dialogueDataMod.DIALOGUE_NODES.story_ch5_truth_1.sceneMood?.includes('1998 TRUTH'));
     assert.equal(dialogueDataMod.DIALOGUE_NODES.shibu_koottukaran_1.cameraFraming, 'dramatic_closeup');
+
+    // Step 8: Post-ending NPC reactions differ genuinely per earned ending
+    const kunjNpc = npcsMod.NPCS.find((n) => n.id === 'kunjuettan');
+    const saraswathiNpc = npcsMod.NPCS.find((n) => n.id === 'npc_saraswathi');
+    const shibuNpc = npcsMod.NPCS.find((n) => n.id === 'npc_shibu');
+    assert.equal(
+      dialogueMod.selectConversationEntry(kunjNpc, {
+        ...ctx,
+        missionStage: 'not_started',
+        storyChapter: 6,
+        earnedEnding: 'village_legend',
+      })?.entryNodeId,
+      'kunjuettan_end_legend_1',
+    );
+    assert.equal(
+      dialogueMod.selectConversationEntry(kunjNpc, { ...ctx, storyChapter: 6, earnedEnding: 'forgotten' })?.entryNodeId,
+      'kunjuettan_end_forgotten_1',
+    );
+    assert.equal(
+      dialogueMod.selectConversationEntry(saraswathiNpc, { ...ctx, storyChapter: 6, earnedEnding: 'truth' })?.entryNodeId,
+      'saraswathi_end_truth_1',
+    );
+    assert.equal(
+      dialogueMod.selectConversationEntry(saraswathiNpc, { ...ctx, storyChapter: 6, earnedEnding: 'homecoming' })?.entryNodeId,
+      'saraswathi_end_harmony_1',
+    );
+    assert.equal(
+      dialogueMod.selectConversationEntry(shibuNpc, { ...ctx, storyChapter: 6, earnedEnding: 'forgotten' })?.entryNodeId,
+      'shibu_end_forgotten_1',
+    );
   });
 } finally {
   await vite.close();

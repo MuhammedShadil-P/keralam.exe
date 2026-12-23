@@ -473,6 +473,7 @@ export interface DialogueCondition {
   readonly requiresFlags?: readonly StoryFlagId[];
   readonly forbidsFlags?: readonly StoryFlagId[];
   readonly requiresCompletedQuests?: readonly string[];
+  readonly requiresEarnedEndings?: readonly EarnedEndingId[];
 }
 
 export interface DialogueChoice {

@@ -387,6 +387,7 @@ export function FestivalGround() {
     footballGoalsScored: state.footballGoalsScored,
   });
   const ending = state.worldMemory.endingUnlocked;
+  const earnedEnding = state.worldMemory.earnedEnding ?? null;
   const showFestivalDecor =
     isEvening ||
     festivalReadiness >= 30 ||
@@ -394,7 +395,8 @@ export function FestivalGround() {
     state.questStates.current_poyee_kavala?.status === 'active' ||
     state.questStates.festival_mic_disaster?.status === 'active';
   const showFolkCrowd =
-    festivalReadiness >= 45 || state.worldMemory.storyChapter >= 4 || ending !== null;
+    earnedEnding !== 'forgotten' &&
+    (festivalReadiness >= 45 || state.worldMemory.storyChapter >= 4 || ending !== null);
   const electricBulbsOn = isEvening && !isPowerCut;
   const bulbColors = ['#ff5a36', '#ffd23f', '#42d674', '#ff7ae2', '#42b8ff'];
   const crowdRef = useRef<Group>(null);
@@ -467,17 +469,31 @@ export function FestivalGround() {
           position={[0, 3.65, 0.45]}
           width={4.2}
           height={0.76}
-          title={ending ? 'ഉത്സവ സമാപനം • VELLIMALA' : 'ഉത്സവ പറമ്പ്'}
+          title={
+            earnedEnding === 'forgotten'
+              ? 'ഉത്സവ രാത്രി • നിശ്ശബ്ദ വിളക്കുകൾ'
+              : ending
+                ? 'ഉത്സവ സമാപനം • VELLIMALA'
+                : 'ഉത്സവ പറമ്പ്'
+          }
           subtitle={
-            ending === 'heritage_library'
-              ? 'UTSAVA • HERITAGE LIBRARY DEDICATION'
-              : ending === 'youth_cultural_hub'
-                ? 'UTSAVA • KAVALA YOUTH CULTURAL HUB'
-                : ending === 'quiet_archive'
-                  ? 'UTSAVA • KEEPER OF QUIET MONSOONS'
-                  : ending === 'village_tea_cooperative'
-                    ? 'UTSAVA • CHAYA CO-OP & PEOPLE’S HALL'
-                    : `UTSAVA FESTIVAL GROUND (${festivalReadiness}% READY)`
+            earnedEnding === 'village_legend'
+              ? 'NAADINTE NAYAKAN • VILLAGE LEGEND'
+              : earnedEnding === 'truth'
+                ? 'SATHYAM • 1998 TRUTH REVEALED'
+                : earnedEnding === 'homecoming'
+                  ? 'THIRICHUVARAVU • HOME AT LAST'
+                  : earnedEnding === 'forgotten'
+                    ? 'UTSAVA NIGHT • QUIET LANTERNS'
+                    : ending === 'heritage_library'
+                      ? 'UTSAVA • HERITAGE LIBRARY DEDICATION'
+                      : ending === 'youth_cultural_hub'
+                        ? 'UTSAVA • KAVALA YOUTH CULTURAL HUB'
+                        : ending === 'quiet_archive'
+                          ? 'UTSAVA • KEEPER OF QUIET MONSOONS'
+                          : ending === 'village_tea_cooperative'
+                            ? 'UTSAVA • CHAYA CO-OP & PEOPLE’S HALL'
+                            : `UTSAVA FESTIVAL GROUND (${festivalReadiness}% READY)`
           }
           bgColor="#7d1f18"
           borderColor="#ffd24c"

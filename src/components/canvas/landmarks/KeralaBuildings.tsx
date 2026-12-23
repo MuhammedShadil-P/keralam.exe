@@ -20,8 +20,10 @@ import { BananaPlant } from './Foliage';
 export function ChandranTeaShop() {
   const { state } = useGameStore();
   const isPowerCut = isEventActive(state.eventManager, 'power_cut');
+  const earnedEnding = state.worldMemory.earnedEnding ?? null;
   const isTeaShopRevived =
-    state.teaPurchasedCount >= 3 || state.worldMemory.endingUnlocked !== null;
+    state.teaPurchasedCount >= 3 ||
+    (state.worldMemory.endingUnlocked !== null && earnedEnding !== 'forgotten');
   const lanternLightRef = useRef<THREE.PointLight>(null);
 
   useFrame(({ clock }) => {
@@ -275,10 +277,26 @@ export function ChandranTeaShop() {
         width={4.2}
         height={0.82}
         title="ചന്ദ്രേട്ടന്റെ ചായക്കട"
-        subtitle="CHANDRAN'S TEA SHOP"
+        subtitle={
+          earnedEnding === 'village_legend'
+            ? "CHANDRAN'S TEA SHOP • KAVALA LEGEND"
+            : earnedEnding === 'forgotten'
+              ? "CHANDRAN'S TEA SHOP • QUIET BENCH"
+              : "CHANDRAN'S TEA SHOP"
+        }
         bgColor="#2b4247"
-        borderColor="#f5b942"
+        borderColor={earnedEnding === 'village_legend' ? '#ffd54f' : '#f5b942'}
       />
+      {earnedEnding === 'village_legend' && (
+        <group position={[0, 2.38, 3.08]}>
+          {[-2.2, -1.1, 0, 1.1, 2.2].map((bx, i) => (
+            <mesh key={`tea_legend_bulb_${i}`} position={[bx, 0, 0]}>
+              <sphereGeometry args={[0.07, 8, 8]} />
+              <meshStandardMaterial color="#ffe57f" emissive="#ffb300" emissiveIntensity={2.3} />
+            </mesh>
+          ))}
+        </group>
+      )}
 
       {/* Banana plant arcing over right corner (Image 3 touch) */}
       <BananaPlant position={[3.65, 0, 1.9]} scale={1.15} />
@@ -290,7 +308,10 @@ export function VayanashalaBuilding() {
   const { state } = useGameStore();
   const tileTex = useMemo(() => getTileRoofTexture(), []);
   const plasterTex = useMemo(() => getWeatheredPlasterTexture(), []);
-  const isReadingRoomRestored = state.worldMemory.endingUnlocked !== null;
+  const earnedEnding = state.worldMemory.earnedEnding ?? null;
+  const isReadingRoomRestored =
+    state.worldMemory.endingUnlocked !== null && earnedEnding !== 'forgotten';
+  const isHalfForgotten = earnedEnding === 'forgotten';
   const isArchiveUnlocked = state.worldMemory.readingRoomUnlocked;
 
   return (
@@ -321,33 +342,43 @@ export function VayanashalaBuilding() {
             <boxGeometry args={[1.38, 1.18, 0.08]} />
             <meshStandardMaterial color="#473020" roughness={0.85} />
           </mesh>
-          {/* Window pane: dusty dark vs glowing golden archive lamps */}
+          {/* Window pane: dusty dark vs glowing golden archive lamps (muted in Forgotten ending) */}
           <mesh position={[0, 0, 0.02]}>
             <boxGeometry args={[1.18, 0.98, 0.06]} />
             <meshStandardMaterial
-              color={isReadingRoomRestored ? '#ffd98e' : '#1b1d20'}
-              emissive={isReadingRoomRestored ? '#ffad3b' : '#000000'}
-              emissiveIntensity={isReadingRoomRestored ? 1.5 : 0}
+              color={isReadingRoomRestored ? '#ffd98e' : isHalfForgotten ? '#705e44' : '#1b1d20'}
+              emissive={isReadingRoomRestored ? '#ffad3b' : isHalfForgotten ? '#694922' : '#000000'}
+              emissiveIntensity={
+                earnedEnding === 'village_legend' ? 2.0 : isReadingRoomRestored ? 1.5 : isHalfForgotten ? 0.3 : 0
+              }
               roughness={0.5}
             />
           </mesh>
-          {/* Crossed weathered boarding planks while shuttered (until Chapter 6 finale) */}
+          {/* Crossed weathered boarding planks while shuttered (1 plank remains in Forgotten ending) */}
           {!isReadingRoomRestored && (
             <>
               <mesh position={[0, 0.14, 0.07]} rotation={[0, 0, 0.18]}>
                 <boxGeometry args={[1.34, 0.14, 0.05]} />
                 <meshStandardMaterial color={isArchiveUnlocked ? '#6e563f' : '#574331'} roughness={0.92} />
               </mesh>
-              <mesh position={[0, -0.16, 0.07]} rotation={[0, 0, -0.14]}>
-                <boxGeometry args={[1.34, 0.14, 0.05]} />
-                <meshStandardMaterial color={isArchiveUnlocked ? '#6e563f' : '#574331'} roughness={0.92} />
-              </mesh>
+              {!isHalfForgotten && (
+                <mesh position={[0, -0.16, 0.07]} rotation={[0, 0, -0.14]}>
+                  <boxGeometry args={[1.34, 0.14, 0.05]} />
+                  <meshStandardMaterial color={isArchiveUnlocked ? '#6e563f' : '#574331'} roughness={0.92} />
+                </mesh>
+              )}
             </>
           )}
         </group>
       ))}
       {isReadingRoomRestored && (
-        <pointLight position={[-0.4, 4.4, 3.2]} color="#ffbe55" intensity={2.1} distance={10} decay={1.7} />
+        <pointLight
+          position={[-0.4, 4.4, 3.2]}
+          color={earnedEnding === 'truth' ? '#fff1cf' : '#ffbe55'}
+          intensity={earnedEnding === 'village_legend' ? 2.9 : 2.1}
+          distance={12}
+          decay={1.7}
+        />
       )}
 
       {/* Dark ground doorways */}
@@ -451,7 +482,17 @@ export function VayanashalaBuilding() {
         width={3.8}
         height={0.78}
         title="സ. നാരായണ വായനശാല"
-        subtitle="VAYANASHALA READING ROOM"
+        subtitle={
+          earnedEnding === 'village_legend'
+            ? 'VELLIMALA UNITED • VILLAGE LEGEND'
+            : earnedEnding === 'truth'
+              ? '1998 OPEN ARCHIVE • TRUTH IN DAYLIGHT'
+              : earnedEnding === 'homecoming'
+                ? 'THIRICHUVARAVU • OUR HOME ARCHIVE'
+                : earnedEnding === 'forgotten'
+                  ? 'QUIET MONSOON DOORS • UNFINISHED'
+                  : 'VAYANASHALA READING ROOM'
+        }
         bgColor="#a83324"
         borderColor="#f5e7c4"
       />

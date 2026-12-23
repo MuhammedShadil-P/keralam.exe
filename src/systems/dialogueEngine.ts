@@ -4,6 +4,7 @@ import type {
   DialogueChoice,
   DialogueCondition,
   DialogueNode,
+  EarnedEndingId,
   MissionStage,
   NpcDefinition,
   StoryChapterNumber,
@@ -30,6 +31,7 @@ export interface DialogueContext {
   readonly npcTrust?: number;
   readonly storyFlags?: readonly StoryFlagId[];
   readonly completedQuests?: readonly string[];
+  readonly earnedEnding?: EarnedEndingId | null;
 }
 
 export function matchesCondition(
@@ -103,6 +105,11 @@ export function matchesCondition(
   if (condition.requiresCompletedQuests && condition.requiresCompletedQuests.length > 0) {
     const done = ctx.completedQuests ?? [];
     if (!condition.requiresCompletedQuests.every((qid) => done.includes(qid))) {
+      return false;
+    }
+  }
+  if (condition.requiresEarnedEndings && condition.requiresEarnedEndings.length > 0) {
+    if (!ctx.earnedEnding || !condition.requiresEarnedEndings.includes(ctx.earnedEnding)) {
       return false;
     }
   }

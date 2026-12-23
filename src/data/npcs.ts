@@ -50,6 +50,30 @@ export const NPCS: readonly NpcDefinition[] = [
         condition: { missionStages: ['deliver_parcel'] },
       },
       {
+        id: 'kunj_end_legend',
+        entryNodeId: 'kunjuettan_end_legend_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['village_legend'] },
+      },
+      {
+        id: 'kunj_end_truth',
+        entryNodeId: 'kunjuettan_end_truth_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['truth'] },
+      },
+      {
+        id: 'kunj_end_homecoming',
+        entryNodeId: 'kunjuettan_end_homecoming_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['homecoming'] },
+      },
+      {
+        id: 'kunj_end_forgotten',
+        entryNodeId: 'kunjuettan_end_forgotten_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['forgotten'] },
+      },
+      {
         id: 'kunj_story_ch6',
         entryNodeId: 'story_ch6_finale_1',
         priority: 94,
@@ -160,6 +184,30 @@ export const NPCS: readonly NpcDefinition[] = [
     eveningSpot: [11.6, 0, -6.2],
     nightSpot: [11.6, 0, -6.2],
     conversations: [
+      {
+        id: 'chandran_end_legend',
+        entryNodeId: 'chandran_end_legend_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['village_legend'] },
+      },
+      {
+        id: 'chandran_end_truth',
+        entryNodeId: 'chandran_end_truth_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['truth'] },
+      },
+      {
+        id: 'chandran_end_homecoming',
+        entryNodeId: 'chandran_end_homecoming_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['homecoming'] },
+      },
+      {
+        id: 'chandran_end_forgotten',
+        entryNodeId: 'chandran_end_forgotten_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['forgotten'] },
+      },
       {
         id: 'chandran_story_ch5',
         entryNodeId: 'story_ch5_truth_1',
@@ -552,6 +600,18 @@ export const NPCS: readonly NpcDefinition[] = [
     nightSpot: [13.5, 0, 6.2],
     conversations: [
       {
+        id: 'saraswathi_end_truth',
+        entryNodeId: 'saraswathi_end_truth_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['truth'] },
+      },
+      {
+        id: 'saraswathi_end_harmony',
+        entryNodeId: 'saraswathi_end_harmony_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['village_legend', 'homecoming'] },
+      },
+      {
         id: 'saraswathi_deliver',
         entryNodeId: 'delivery_house_complete_1',
         priority: 100,
@@ -823,6 +883,24 @@ export const NPCS: readonly NpcDefinition[] = [
     nightSpot: [-11.4, 0, 10.6],
     conversations: [
       {
+        id: 'shibu_end_legend',
+        entryNodeId: 'shibu_end_legend_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['village_legend'] },
+      },
+      {
+        id: 'shibu_end_homecoming',
+        entryNodeId: 'shibu_end_homecoming_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['homecoming'] },
+      },
+      {
+        id: 'shibu_end_forgotten',
+        entryNodeId: 'shibu_end_forgotten_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['forgotten'] },
+      },
+      {
         id: 'shibu_koottukaran_reunion',
         entryNodeId: 'shibu_koottukaran_1',
         priority: 84,
@@ -891,6 +969,12 @@ export const NPCS: readonly NpcDefinition[] = [
     eveningSpot: [-12.8, 0, -26.8],
     nightSpot: [12.8, 0, 24.4],
     conversations: [
+      {
+        id: 'rasiya_end_truth',
+        entryNodeId: 'rasiya_end_truth_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['truth', 'village_legend'] },
+      },
       {
         id: 'rasiya_1998_newspaper',
         entryNodeId: 'rasiya_1998_newspaper_1',
@@ -1003,6 +1087,12 @@ export const NPCS: readonly NpcDefinition[] = [
     nightSpot: [-13.8, 0, -29.2],
     conversations: [
       {
+        id: 'librarian_end_forgotten',
+        entryNodeId: 'librarian_end_forgotten_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['forgotten'] },
+      },
+      {
         id: 'librarian_powercut_rescue',
         entryNodeId: 'powercut_rescue_librarian_1',
         priority: 92,
@@ -1068,6 +1158,18 @@ export const NPCS: readonly NpcDefinition[] = [
     eveningSpot: [2.2, 0, -3.8],
     nightSpot: [12.8, 0, -24.0],
     conversations: [
+      {
+        id: 'panchayat_end_truth',
+        entryNodeId: 'panchayat_end_truth_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['truth'] },
+      },
+      {
+        id: 'panchayat_end_legend',
+        entryNodeId: 'panchayat_end_legend_1',
+        priority: 125,
+        condition: { requiresEarnedEndings: ['village_legend'] },
+      },
       {
         id: 'panchayat_shibu_tip',
         entryNodeId: 'panchayat_shibu_broken_1',

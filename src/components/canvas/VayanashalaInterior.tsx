@@ -10,22 +10,34 @@ export function VayanashalaInterior() {
   if (!state.isInsideArchive) return null;
 
   const ending = state.worldMemory.endingUnlocked;
+  const earnedEnding = state.worldMemory.earnedEnding ?? null;
   const purposeHeadline =
-    ending === 'heritage_library'
-      ? 'VELLIMALA HERITAGE LIBRARY'
-      : ending === 'youth_cultural_hub'
-        ? 'KAVALA CULTURAL & CARROM HUB'
-        : ending === 'quiet_archive'
-          ? 'QUIET MONSOON READING SANCTUARY'
-          : ending === 'village_tea_cooperative'
-            ? "CHAYA CO-OP & PEOPLE'S HALL"
-            : '1998 ARCHIVE READING ROOM';
+    earnedEnding === 'village_legend'
+      ? 'VELLIMALA LEGEND ARCHIVE'
+      : earnedEnding === 'truth'
+        ? '1998 TRUTH IN DAYLIGHT'
+        : earnedEnding === 'forgotten'
+          ? 'HALF-OPENED MONSOON ARCHIVE'
+          : ending === 'heritage_library'
+            ? 'VELLIMALA HERITAGE LIBRARY'
+            : ending === 'youth_cultural_hub'
+              ? 'KAVALA CULTURAL & CARROM HUB'
+              : ending === 'quiet_archive'
+                ? 'QUIET MONSOON READING SANCTUARY'
+                : ending === 'village_tea_cooperative'
+                  ? "CHAYA CO-OP & PEOPLE'S HALL"
+                  : '1998 ARCHIVE READING ROOM';
 
   return (
     <group position={[0, ARCHIVE_INTERIOR_Y, 0]}>
-      {/* Warm indoor lighting independent of outdoor monsoon or KSEB outage */}
-      <ambientLight intensity={0.75} color="#fff1d6" />
-      <pointLight position={[0, 3.2, -0.5]} color="#ffbe6b" intensity={7.5} distance={16} />
+      {/* Warm indoor lighting reflecting earned ending mood */}
+      <ambientLight intensity={earnedEnding === 'forgotten' ? 0.52 : 0.75} color="#fff1d6" />
+      <pointLight
+        position={[0, 3.2, -0.5]}
+        color={earnedEnding === 'truth' ? '#fff3dc' : '#ffbe6b'}
+        intensity={earnedEnding === 'village_legend' ? 9.5 : earnedEnding === 'forgotten' ? 4.4 : 7.5}
+        distance={16}
+      />
       <pointLight position={[0, 2.6, 2.2]} color="#ffd599" intensity={4.0} distance={12} />
 
       {/* Polished Kerala teak plank floor */}

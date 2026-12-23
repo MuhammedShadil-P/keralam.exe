@@ -956,6 +956,7 @@ function buildDialogueContext(state: CentralGameState, npcId?: string): Dialogue
     completedQuests: Object.keys(state.questStates).filter(
       (qid) => state.questStates[qid]?.status === 'completed',
     ),
+    earnedEnding: state.worldMemory.earnedEnding ?? null,
   };
 }
 

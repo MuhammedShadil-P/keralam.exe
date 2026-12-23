@@ -7,7 +7,38 @@ import { isEventActive } from '../../systems/eventManager';
 import { LIVE_NPC_POSITIONS } from '../../systems/npcPositions';
 import { LIVE_PLAYER_POS } from '../../systems/playerPosition';
 import { getGroundHeight } from '../../systems/terrain';
-import type { NpcDefinition } from '../../types/game';
+import type { EarnedEndingId, NpcDefinition } from '../../types/game';
+
+const ENDING_GATHERING_SPOTS: Readonly<
+  Record<EarnedEndingId, Readonly<Record<string, readonly [number, number]>>>
+> = {
+  village_legend: {
+    kunjuettan: [8.4, -6.2],
+    npc_chandran: [10.6, -6.2],
+    npc_shibu: [6.4, -5.8],
+    npc_roshith: [14.8, -32.0],
+    npc_rasiya: [-12.6, -28.0],
+    npc_saraswathi: [16.5, -33.5],
+    npc_panchayat_member: [19.5, -33.5],
+    npc_appu: [18.0, -34.8],
+  },
+  truth: {
+    kunjuettan: [8.2, -6.2],
+    npc_chandran: [11.2, -6.2],
+    npc_rasiya: [-12.8, -28.0],
+    npc_unniyettan: [-14.8, -28.4],
+    npc_saraswathi: [13.5, 6.2],
+    npc_panchayat_member: [26.2, -9.5],
+  },
+  homecoming: {
+    kunjuettan: [7.6, -6.5],
+    npc_chandran: [11.0, -6.0],
+    npc_shibu: [6.3, -5.6],
+    npc_roshith: [9.4, -5.2],
+    npc_saraswathi: [13.2, 4.8],
+  },
+  forgotten: {},
+};
 
 const FLASHLIGHT_NPC_IDS = new Set([
   'kunjuettan',
@@ -79,18 +110,29 @@ function NpcAgent({ npc }: { readonly npc: NpcDefinition }) {
       const isFootballMatch =
         current.questStates.parambu_messi_final?.status === 'active' ||
         (current.timeOfDay === 'evening' && current.footballGoalsScored > 0);
+      const earnedEnding = current.worldMemory.earnedEnding;
+      const endingSpot =
+        earnedEnding && earnedEnding !== 'forgotten'
+          ? ENDING_GATHERING_SPOTS[earnedEnding]?.[npc.id]
+          : undefined;
       const footballSpot = isFootballMatch ? FOOTBALL_SPECTATOR_SPOTS[npc.id] : undefined;
       const rainShelterSpot =
         current.weather === 'heavy_rain' ? RAIN_SHELTER_SPOTS[npc.id] : undefined;
       const eveningTeaSpot =
         current.timeOfDay === 'evening' ? EVENING_TEA_SPOTS[npc.id] : undefined;
 
-      if (footballSpot) {
-        targetX = footballSpot[0];
-        targetZ = footballSpot[1];
-      } else if (rainShelterSpot) {
+      if (rainShelterSpot) {
         targetX = rainShelterSpot[0];
         targetZ = rainShelterSpot[1];
+      } else if (earnedEnding === 'forgotten') {
+        targetX = npc.nightSpot[0];
+        targetZ = npc.nightSpot[2];
+      } else if (endingSpot) {
+        targetX = endingSpot[0];
+        targetZ = endingSpot[1];
+      } else if (footballSpot) {
+        targetX = footballSpot[0];
+        targetZ = footballSpot[1];
       } else if (eveningTeaSpot) {
         targetX = eveningTeaSpot[0];
         targetZ = eveningTeaSpot[1];

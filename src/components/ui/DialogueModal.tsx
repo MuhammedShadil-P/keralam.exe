@@ -28,6 +28,7 @@ export function DialogueModal() {
         completedQuests: Object.keys(state.questStates).filter(
           (qid) => state.questStates[qid]?.status === 'completed',
         ),
+        earnedEnding: state.worldMemory.earnedEnding ?? null,
       })
     : [];
 
