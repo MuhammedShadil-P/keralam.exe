@@ -16,13 +16,16 @@ export function CinematicOverlay() {
   useEffect(() => {
     if (!seq || !currentSlide) {
       LIVE_CINEMATIC_CAMERA.active = false;
+      LIVE_CINEMATIC_CAMERA.drift = [0, 0, 0];
       return;
     }
     LIVE_CINEMATIC_CAMERA.active = true;
     LIVE_CINEMATIC_CAMERA.pos = currentSlide.cameraPos;
     LIVE_CINEMATIC_CAMERA.lookAt = currentSlide.cameraLookAt;
+    LIVE_CINEMATIC_CAMERA.drift = currentSlide.cameraDrift ?? [0, 0, 0];
     return () => {
       LIVE_CINEMATIC_CAMERA.active = false;
+      LIVE_CINEMATIC_CAMERA.drift = [0, 0, 0];
     };
   }, [seq, currentSlide]);
 
@@ -128,14 +131,34 @@ export function CinematicOverlay() {
           gap: 10,
         }}
       >
-        <div style={{ maxWidth: 760, width: '100%', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div
+          key={`${seq.id}_${slideIdx}`}
+          className="cinema-slide-in"
+          style={{ maxWidth: 760, width: '100%', display: 'flex', flexDirection: 'column', gap: 6 }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: '#86efac' }}>
               {currentSlide.speakerLabel ?? 'Vellimala'} • {currentSlide.title}
             </span>
-            <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              {slideIdx + 1} / {seq.slides.length}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 4 }}>
+                {seq.slides.map((s, idx) => (
+                  <span
+                    key={s.id}
+                    style={{
+                      width: idx === slideIdx ? 16 : 6,
+                      height: 6,
+                      borderRadius: 99,
+                      background: idx === slideIdx ? '#f5b942' : 'rgba(255,255,255,0.28)',
+                      transition: 'width 200ms ease, background 200ms ease',
+                    }}
+                  />
+                ))}
+              </div>
+              <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                {slideIdx + 1} / {seq.slides.length}
+              </span>
+            </div>
           </div>
           <div style={{ fontSize: 16, fontWeight: 700, color: '#ffd56b', lineHeight: 1.45 }}>
             {currentSlide.malayalamLine}

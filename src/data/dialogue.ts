@@ -810,6 +810,8 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     id: 'story_ch1_wrap_1',
     speaker: 'Kunjuettan',
     speakerRole: 'Your Uncle & Chronicler • Vellimala',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'CHAPTER 1 • HOMECOMING & FIRST CLUE',
     malayalamText:
       'നീ നഗരത്തിൽ പോയി തിരിച്ചു വന്നപ്പോൾ ഞാൻ ഒരു കാര്യം ഒളിപ്പിച്ചു വെച്ചിരുന്നു—എന്റെ പഴയ അറ്റ്ലസ് സൈക്കിൾ!',
     englishSubtitle:
@@ -855,6 +857,8 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     id: 'story_ch2_photo_1',
     speaker: 'Kunjuettan',
     speakerRole: 'Your Uncle & Chronicler • Vellimala',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'KEY DISCOVERY • 1988 PORTRAIT',
     malayalamText:
       'അയ്യോ! 1988-ലെ ഓണക്കാലത്ത് നിന്റെ അച്ഛൻ മാധവനും ഞാനും ചന്ദ്രനും ഉണ്ണിയും കൂടി എടുത്ത ഫോട്ടോ കിട്ടിയോ?! കണ്ണ് നിറഞ്ഞു പോയി മോനേ.',
     englishSubtitle:
@@ -883,6 +887,8 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     id: 'story_ch3_unni_1',
     speaker: 'Unniyettan',
     speakerRole: 'Vayanashala Carrom Champion',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'CHAPTER 3 • 1998 ARCHIVE FALLOUT',
     malayalamText:
       'നീ ആ പഴയ കത്തും കണക്ക് പുസ്തകവും കണ്ടോ?! നിന്റെ അച്ഛൻ മാധവന്റെയും ചന്ദ്രന്റെയും ഒപ്പുകൾ കണ്ടപ്പോൾ ഞാൻ കരുതിയത് അവർ എന്നെ ചതിച്ചുവെന്നാണ്.',
     englishSubtitle:
@@ -991,6 +997,8 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     id: 'story_ch5_truth_1',
     speaker: 'Chandrettan & Kunjuettan',
     speakerRole: "Vellimala's Secret-Keepers • Chaya Kada",
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'CLIMAX SCENE • THE 1998 TRUTH',
     malayalamText:
       'നിന്റെ അച്ഛൻ മാധവനും ഞങ്ങളും ചേർന്നാണ് ആ ₹4,200 എടുത്തത്—സരസ്വതി ടീച്ചറുടെ ഇടിഞ്ഞ മേൽക്കൂരയും ആശുപത്രി ചെലവും ആരും അറിയാതെ രക്ഷിക്കാൻ!',
     englishSubtitle:
@@ -1034,6 +1042,8 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     id: 'unni_promise_confront_1',
     speaker: 'Unniyettan',
     speakerRole: 'Vayanashala Carrom Champion',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'MORAL CHOICE • CHANDRAN’S SECRET',
     malayalamText:
       'മോനേ, നീയും ചന്ദ്രനും കൂടി എന്തോ എന്നോട് മറച്ചുവെക്കുന്നുണ്ടല്ലോ? ആ 1998 കണക്ക് രസീതിനെക്കുറിച്ച് സത്യം പറ!',
     englishSubtitle:
@@ -1158,6 +1168,8 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     id: 'story_ch6_finale_1',
     speaker: 'Kunjuettan',
     speakerRole: 'Your Uncle & Chronicler • Vellimala',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'CHAPTER 6 • NAMMUDE NAADU FINALE',
     malayalamText:
       'ഉത്സവ വിളക്കുകൾ കത്തിത്തുടങ്ങി! നമ്മുടെ നാടിന് വേണ്ടി വായനശാലയോ ചായക്കടയോ ഏത് വഴിയാണ് തുറക്കേണ്ടതെന്ന് നീ പറയൂ!',
     englishSubtitle:
@@ -1358,6 +1370,8 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     id: 'librarian_secret_reveal_1',
     speaker: 'Narayanan Nair (Old Librarian)',
     speakerRole: 'Old Librarian • Vayanashala',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'SECRET REVELATION • VAYANASHALA KEY #2',
     malayalamText:
       'നിന്റെ കൈയിൽ ചന്ദ്രന്റെ ആ കത്തുണ്ടല്ലേ... അന്ന് രാത്രി രാഘവന്റെ ഭയം കണ്ടിട്ടാണ് ഞാൻ മാധവന് രണ്ടാമത്തെ താക്കോൽ നൽകിയത്.',
     englishSubtitle:
@@ -1396,6 +1410,8 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     id: 'panchayat_shibu_broken_1',
     speaker: 'Raghavan (Panchayat Member)',
     speakerRole: 'Influential Panchayat Member • Kavala',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'CONSEQUENCE • BROKEN TRUST AT KAVALA',
     malayalamText:
       'ഹഹ, ഷിബു എന്റെ കരാർ കീറിക്കളഞ്ഞത് നീ പറഞ്ഞു തന്നത് നന്നായി! അവന്റെ വാശി കണ്ടോ?',
     englishSubtitle:
@@ -1539,6 +1555,8 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     id: 'shibu_koottukaran_1',
     speaker: 'Shibu',
     speakerRole: 'Stubborn Childhood Friend • Kavala',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'HEART-TO-HEART • ORU PAZHAYA KOOTTUKARAN',
     malayalamText:
       'വാക്ക് പാലിച്ചത് കണ്ടു... പക്ഷെ നാലു വർഷം മുന്നേ ഒരൊറ്റ വാക്കു പറയാതെ നീ ബസ് കയറി പോയത് ഇന്നും നെഞ്ചിൽ കിടക്കുന്നുണ്ട്.',
     englishSubtitle:
@@ -1598,6 +1616,8 @@ export const DIALOGUE_NODES: Readonly<Record<string, DialogueNode>> = {
     id: 'powercut_rescue_librarian_1',
     speaker: 'Narayanan Nair (Old Librarian)',
     speakerRole: 'Old Librarian • Blackout Rescue',
+    cameraFraming: 'dramatic_closeup',
+    sceneMood: 'BLACKOUT RESCUE • NIGHT OF THE POWER CUT',
     malayalamText:
       'മഴയും ഇരുട്ടും കാരണം പടികൾ കണ്ടില്ല മോനേ! അയ്യോ—ഈ തകർന്ന ഫ്യൂസ് പെട്ടിക്കകത്ത് 1998-ലെ ഒരു പഴയ ലോക്ക്ബോക്സ് താക്കോലുമുണ്ട്!',
     englishSubtitle:

@@ -197,6 +197,7 @@ export interface CinematicSlide {
   readonly speakerLabel?: string;
   readonly cameraPos: Vec3Tuple;
   readonly cameraLookAt: Vec3Tuple;
+  readonly cameraDrift?: Vec3Tuple;
   readonly choices?: readonly FlashbackChoice[];
 }
 
@@ -481,12 +482,16 @@ export interface DialogueChoice {
   readonly condition?: DialogueCondition;
 }
 
+export type DialogueCameraFraming = 'over_shoulder' | 'dramatic_closeup' | 'two_shot';
+
 export interface DialogueNode {
   readonly id: string;
   readonly speaker: string;
   readonly speakerRole: string;
   readonly malayalamText: string;
   readonly englishSubtitle: string;
+  readonly cameraFraming?: DialogueCameraFraming;
+  readonly sceneMood?: string;
   readonly choices: readonly DialogueChoice[];
 }
 

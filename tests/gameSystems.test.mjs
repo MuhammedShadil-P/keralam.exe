@@ -19,6 +19,7 @@ try {
   const storyMod = await vite.ssrLoadModule('/src/data/story.ts');
   const missionsMod = await vite.ssrLoadModule('/src/data/missions.ts');
   const dialogueMod = await vite.ssrLoadModule('/src/systems/dialogueEngine.ts');
+  const dialogueDataMod = await vite.ssrLoadModule('/src/data/dialogue.ts');
 
   test('Reputation bounds clamp strictly to 0..100 and trigger valid events', () => {
     assert.equal(repMod.clampReputationStat(-50, 0, 100), 0);
@@ -399,6 +400,20 @@ try {
       'flashback_festival_complete',
       'flashback_rainy_complete',
     ]);
+
+    // Step 7: Cinematic presentation (Opening, 6 Chapter Intros, Dramatic Dialogue Framing, 3-Shot Endings)
+    assert.equal(storyMod.OPENING_CINEMATIC.slides.length, 3);
+    for (const slide of storyMod.OPENING_CINEMATIC.slides) {
+      assert.ok(Array.isArray(slide.cameraDrift) && slide.cameraDrift.length === 3);
+    }
+    for (const ch of [1, 2, 3, 4, 5, 6]) {
+      const chSeq = storyMod.buildChapterCinematic(ch);
+      assert.ok(chSeq.slides.length >= 2, `Chapter ${ch} cinematic should have at least 2 camera shots`);
+    }
+    assert.equal(coopEnd.slides.length, 3);
+    assert.equal(dialogueDataMod.DIALOGUE_NODES.story_ch5_truth_1.cameraFraming, 'dramatic_closeup');
+    assert.ok(dialogueDataMod.DIALOGUE_NODES.story_ch5_truth_1.sceneMood?.includes('1998 TRUTH'));
+    assert.equal(dialogueDataMod.DIALOGUE_NODES.shibu_koottukaran_1.cameraFraming, 'dramatic_closeup');
   });
 } finally {
   await vite.close();

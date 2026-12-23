@@ -5,6 +5,7 @@ import { NPCS } from '../../data/npcs';
 import { useGameStore } from '../../state/gameStore';
 import { isEventActive } from '../../systems/eventManager';
 import { LIVE_NPC_POSITIONS } from '../../systems/npcPositions';
+import { LIVE_PLAYER_POS } from '../../systems/playerPosition';
 import { getGroundHeight } from '../../systems/terrain';
 import type { NpcDefinition } from '../../types/game';
 
@@ -135,6 +136,17 @@ function NpcAgent({ npc }: { readonly npc: NpcDefinition }) {
       ) {
         waypointIdxRef.current = (waypointIdxRef.current + 1) % npc.dayRoute.length;
         waitTimerRef.current = 3.2;
+      }
+    } else if (isTalkingToMe) {
+      // Smoothly turn to face the player during character-focused dialogue framing
+      const dxP = LIVE_PLAYER_POS.x - posRef.current.x;
+      const dzP = LIVE_PLAYER_POS.z - posRef.current.z;
+      if (Math.hypot(dxP, dzP) > 0.1) {
+        yawRef.current = shortestAngleLerp(
+          yawRef.current,
+          Math.atan2(dxP, dzP),
+          Math.min(1, dt * 8),
+        );
       }
     }
 

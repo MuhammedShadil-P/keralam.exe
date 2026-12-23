@@ -107,6 +107,7 @@ export function PhoneModal() {
     setShowTitleAbovePlayer,
     openPhotoMode,
     deletePhoto,
+    replayChapterIntro,
     replayFlashback,
     solveEvidenceComparison,
   } = useGameStore();
@@ -1147,8 +1148,25 @@ export function PhoneModal() {
                                   fontSize: 10,
                                 }}
                               >
-                                <div style={{ fontWeight: 800 }}>
-                                  Ch {state.worldMemory.storyChapter}/6 • Festival Prep: {readiness}%
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                                  <span style={{ fontWeight: 800 }}>
+                                    Ch {state.worldMemory.storyChapter}/6 • Prep: {readiness}%
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => replayChapterIntro(state.worldMemory.storyChapter)}
+                                    style={{
+                                      background: lcdDark,
+                                      color: lcdBgLight,
+                                      border: 'none',
+                                      borderRadius: 3,
+                                      padding: '2px 5px',
+                                      fontSize: 8.8,
+                                      fontWeight: 800,
+                                    }}
+                                  >
+                                    🎬 Replay Intro
+                                  </button>
                                 </div>
                                 {VELLIMALA_STORY_CHAPTERS.filter(
                                   (c) => c.id === state.worldMemory.storyChapter,

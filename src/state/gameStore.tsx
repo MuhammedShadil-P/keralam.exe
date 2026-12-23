@@ -126,6 +126,7 @@ import type {
   SavedPhoto,
   SavePlayerTransform,
   ShopId,
+  StoryChapterNumber,
   StoryFlagId,
   StoryLoreId,
   TimeOfDay,
@@ -552,6 +553,7 @@ type GameAction =
   | { type: 'TOGGLE_BICYCLE' }
   | { type: 'DISMISS_CINEMATIC' }
   | { type: 'TRIGGER_OPENING_CINEMATIC' }
+  | { type: 'PLAY_CHAPTER_INTRO'; chapter: StoryChapterNumber }
   | { type: 'PLAY_FLASHBACK'; flashbackId: keyof typeof FLASHBACK_SEQUENCES }
   | { type: 'SOLVE_EVIDENCE_COMPARISON' }
   | { type: 'EXIT_ARCHIVE' }
@@ -3089,6 +3091,14 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
         isPaused: false,
       };
 
+    case 'PLAY_CHAPTER_INTRO':
+      return {
+        ...state,
+        activeCinematic: buildChapterCinematic(action.chapter),
+        isPhoneOpen: false,
+        isPaused: false,
+      };
+
     case 'PLAY_FLASHBACK':
       return {
         ...state,
@@ -4293,6 +4303,7 @@ export interface GameStoreContextValue {
   readonly toggleBicycle: () => void;
   readonly dismissCinematic: () => void;
   readonly triggerOpeningCinematic: () => void;
+  readonly replayChapterIntro: (chapter: StoryChapterNumber) => void;
   readonly replayFlashback: (flashbackId: keyof typeof FLASHBACK_SEQUENCES) => void;
   readonly solveEvidenceComparison: () => void;
   readonly applyDialogueAction: (action: DialogueAction) => void;
@@ -4985,6 +4996,11 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
     dispatch({ type: 'PLAY_FLASHBACK', flashbackId });
   }, []);
 
+  const replayChapterIntro = useCallback((chapter: StoryChapterNumber) => {
+    playPaChimeSound();
+    dispatch({ type: 'PLAY_CHAPTER_INTRO', chapter });
+  }, []);
+
   const solveEvidenceComparison = useCallback(() => {
     playPaChimeSound();
     dispatch({ type: 'SOLVE_EVIDENCE_COMPARISON' });
@@ -5078,6 +5094,7 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       updateSettings,
       grantServerReward,
       pushNotification,
+      replayChapterIntro,
       replayFlashback,
       solveEvidenceComparison,
       applyDialogueAction,
@@ -5164,6 +5181,7 @@ export function GameStoreProvider({ children }: { readonly children: ReactNode }
       updateSettings,
       grantServerReward,
       pushNotification,
+      replayChapterIntro,
       replayFlashback,
       solveEvidenceComparison,
       applyDialogueAction,

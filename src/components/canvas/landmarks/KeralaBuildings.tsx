@@ -180,6 +180,19 @@ export function ChandranTeaShop() {
         <boxGeometry args={[0.32, 0.22, 0.14]} />
         <meshStandardMaterial color="#f0c33a" roughness={0.5} />
       </mesh>
+      {/* Environmental Storytelling: Framed 1988 Studio Portrait displayed once recovered */}
+      {state.worldMemory.discoveredLoreIds.includes('lore_studio_photo_1988') && (
+        <group position={[0.52, 1.44, 2.5]} rotation={[0, -0.22, 0]}>
+          <mesh castShadow>
+            <boxGeometry args={[0.22, 0.28, 0.04]} />
+            <meshStandardMaterial color="#5e3a1e" roughness={0.75} />
+          </mesh>
+          <mesh position={[0, 0, 0.022]}>
+            <boxGeometry args={[0.16, 0.22, 0.01]} />
+            <meshStandardMaterial color="#e8dcc0" roughness={0.9} />
+          </mesh>
+        </group>
+      )}
 
       {/* Kerosene Hurricane Emergency Lamp (glows warmly during Evening Power-Cut!) */}
       <group position={[0.85, 1.44, 2.52]}>
@@ -344,6 +357,31 @@ export function VayanashalaBuilding() {
           <meshStandardMaterial color="#231c18" roughness={0.9} />
         </mesh>
       ))}
+      {/* Environmental Storytelling: 1998 Rusted Padlock & Sealed Notice pre-Chapter 3 vs Reopened Brass Nilavilakku */}
+      {!isArchiveUnlocked && (
+        <group position={[0.4, 1.38, 2.5]}>
+          <mesh castShadow>
+            <boxGeometry args={[0.18, 0.22, 0.08]} />
+            <meshStandardMaterial color="#6e3a28" metalness={0.5} roughness={0.75} />
+          </mesh>
+          <mesh position={[0, 0.38, 0]}>
+            <boxGeometry args={[0.46, 0.28, 0.03]} />
+            <meshStandardMaterial color="#d9cfba" roughness={0.95} />
+          </mesh>
+        </group>
+      )}
+      {isReadingRoomRestored && (
+        <group position={[-0.95, 0.42, 2.95]}>
+          <mesh position={[0, 0.28, 0]} castShadow>
+            <cylinderGeometry args={[0.04, 0.14, 0.56, 10]} />
+            <meshStandardMaterial color="#eab308" metalness={0.82} roughness={0.25} />
+          </mesh>
+          <mesh position={[0, 0.62, 0]}>
+            <sphereGeometry args={[0.06, 8, 8]} />
+            <meshStandardMaterial color="#fff3b0" emissive="#ff9f1c" emissiveIntensity={2.6} />
+          </mesh>
+        </group>
+      )}
 
       {/* Lower projecting Mangalore-tile veranda awning + sagging cream canvas shades */}
       <mesh position={[0, 3.1, 3.15]} rotation={[0.32, 0, 0]} castShadow receiveShadow>

@@ -24,6 +24,7 @@ import {
   WRONG_DELIVERY_HOUSES,
 } from '../../data/worldData';
 import { HOME_DECOR_PORCH_POS } from '../../data/homeDecor';
+import { DIALOGUE_NODES } from '../../data/dialogue';
 import { isShopOpenNow } from '../../data/items';
 import { NPCS } from '../../data/npcs';
 import { WORLD_COLLECTIBLES } from '../../data/rumors';
@@ -139,6 +140,8 @@ export function PlayerController() {
   const teaSipTimerRef = useRef(0);
   const wasSittingAtBenchRef = useRef(false);
   const camTargetVecRef = useRef(new THREE.Vector3());
+  const camLookTargetVecRef = useRef(new THREE.Vector3(0, 1.35, 10));
+  const camLookCurrentVecRef = useRef(new THREE.Vector3(0, 1.35, 10));
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -1428,36 +1431,66 @@ export function PlayerController() {
       rightArmRef.current.rotation.z += (targetRightZ - rightArmRef.current.rotation.z) * limbBlend;
     }
 
-    // Smooth camera framing: Story Cinematic -> Dialogue Two-Shot Framing -> Third-Person Orbit
+    // Smooth camera framing: Story Cinematic (with gentle dolly drift) -> Character-Focused Dialogue Framing -> Third-Person Orbit
+    const elapsedTime = clock.getElapsedTime();
     if (currentState.activeCinematic !== null && LIVE_CINEMATIC_CAMERA.active) {
+      const driftWeight = Math.sin(elapsedTime * 0.42) * 0.5 + 0.5;
       camTargetVecRef.current.set(
-        LIVE_CINEMATIC_CAMERA.pos[0],
-        LIVE_CINEMATIC_CAMERA.pos[1],
-        LIVE_CINEMATIC_CAMERA.pos[2],
+        LIVE_CINEMATIC_CAMERA.pos[0] + LIVE_CINEMATIC_CAMERA.drift[0] * driftWeight,
+        LIVE_CINEMATIC_CAMERA.pos[1] + LIVE_CINEMATIC_CAMERA.drift[1] * driftWeight,
+        LIVE_CINEMATIC_CAMERA.pos[2] + LIVE_CINEMATIC_CAMERA.drift[2] * driftWeight,
       );
-      camera.position.lerp(camTargetVecRef.current, Math.min(1, dt * 4.5));
-      camera.lookAt(
+      camLookTargetVecRef.current.set(
         LIVE_CINEMATIC_CAMERA.lookAt[0],
         LIVE_CINEMATIC_CAMERA.lookAt[1],
         LIVE_CINEMATIC_CAMERA.lookAt[2],
       );
+      camera.position.lerp(camTargetVecRef.current, Math.min(1, dt * 3.8));
+      camLookCurrentVecRef.current.lerp(camLookTargetVecRef.current, Math.min(1, dt * 4.5));
+      camera.lookAt(camLookCurrentVecRef.current);
     } else if (currentState.activeDialogueNodeId !== null && currentState.activeNpcId) {
       const npcPos = LIVE_NPC_POSITIONS.get(currentState.activeNpcId);
       if (npcPos) {
-        const midX = (posRef.current.x + npcPos.x) * 0.5;
-        const midZ = (posRef.current.z + npcPos.z) * 0.5;
+        const activeNode = DIALOGUE_NODES[currentState.activeDialogueNodeId];
+        const framing = activeNode?.cameraFraming ?? 'over_shoulder';
         const dx = npcPos.x - posRef.current.x;
         const dz = npcPos.z - posRef.current.z;
         const dist = Math.max(0.5, Math.hypot(dx, dz));
-        const perpX = -dz / dist;
-        const perpZ = dx / dist;
-        const camX = midX + perpX * 2.8 - (dx / dist) * 1.4;
-        const camY = posRef.current.y + 1.9;
-        const camZ = midZ + perpZ * 2.8 - (dz / dist) * 1.4;
+        const dirX = dx / dist;
+        const dirZ = dz / dist;
+        const perpX = -dirZ;
+        const perpZ = dirX;
 
-        camTargetVecRef.current.set(camX, camY, camZ);
-        camera.position.lerp(camTargetVecRef.current, Math.min(1, dt * 8));
-        camera.lookAt(midX, posRef.current.y + 1.38, midZ);
+        if (framing === 'dramatic_closeup') {
+          const focusX = posRef.current.x * 0.16 + npcPos.x * 0.84;
+          const focusZ = posRef.current.z * 0.16 + npcPos.z * 0.84;
+          const camX = posRef.current.x + perpX * 1.35 - dirX * 0.65;
+          const camY = npcPos.y + 1.62;
+          const camZ = posRef.current.z + perpZ * 1.35 - dirZ * 0.65;
+          camTargetVecRef.current.set(camX, camY, camZ);
+          camLookTargetVecRef.current.set(focusX, npcPos.y + 1.46, focusZ);
+        } else if (framing === 'two_shot') {
+          const midX = (posRef.current.x + npcPos.x) * 0.5;
+          const midZ = (posRef.current.z + npcPos.z) * 0.5;
+          const camX = midX + perpX * 2.8 - dirX * 1.4;
+          const camY = posRef.current.y + 1.9;
+          const camZ = midZ + perpZ * 2.8 - dirZ * 1.4;
+          camTargetVecRef.current.set(camX, camY, camZ);
+          camLookTargetVecRef.current.set(midX, posRef.current.y + 1.38, midZ);
+        } else {
+          // Default character-focused over-the-shoulder framing highlighting speaker
+          const focusX = posRef.current.x * 0.28 + npcPos.x * 0.72;
+          const focusZ = posRef.current.z * 0.28 + npcPos.z * 0.72;
+          const camX = posRef.current.x + perpX * 1.75 - dirX * 1.25;
+          const camY = posRef.current.y + 1.76;
+          const camZ = posRef.current.z + perpZ * 1.75 - dirZ * 1.25;
+          camTargetVecRef.current.set(camX, camY, camZ);
+          camLookTargetVecRef.current.set(focusX, npcPos.y + 1.42, focusZ);
+        }
+
+        camera.position.lerp(camTargetVecRef.current, Math.min(1, dt * 6.5));
+        camLookCurrentVecRef.current.lerp(camLookTargetVecRef.current, Math.min(1, dt * 8.0));
+        camera.lookAt(camLookCurrentVecRef.current);
         playerYawRef.current = shortestAngleLerp(
           playerYawRef.current,
           Math.atan2(dx, dz),
@@ -1495,8 +1528,10 @@ export function PlayerController() {
           );
 
       camTargetVecRef.current.set(safeCam.x, safeCam.y, safeCam.z);
+      camLookTargetVecRef.current.set(posRef.current.x, posRef.current.y + 1.35, posRef.current.z);
       camera.position.lerp(camTargetVecRef.current, Math.min(1, dt * 14));
-      camera.lookAt(posRef.current.x, posRef.current.y + 1.35, posRef.current.z);
+      camLookCurrentVecRef.current.lerp(camLookTargetVecRef.current, Math.min(1, dt * 14));
+      camera.lookAt(camLookCurrentVecRef.current);
     }
   });
 

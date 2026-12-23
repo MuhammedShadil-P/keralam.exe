@@ -475,7 +475,9 @@ export function FestivalGround() {
                 ? 'UTSAVA • KAVALA YOUTH CULTURAL HUB'
                 : ending === 'quiet_archive'
                   ? 'UTSAVA • KEEPER OF QUIET MONSOONS'
-                  : `UTSAVA FESTIVAL GROUND (${festivalReadiness}% READY)`
+                  : ending === 'village_tea_cooperative'
+                    ? 'UTSAVA • CHAYA CO-OP & PEOPLE’S HALL'
+                    : `UTSAVA FESTIVAL GROUND (${festivalReadiness}% READY)`
           }
           bgColor="#7d1f18"
           borderColor="#ffd24c"

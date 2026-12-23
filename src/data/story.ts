@@ -887,6 +887,7 @@ export const OPENING_CINEMATIC: CinematicSequence = {
         'You returned home to Vellimala expecting a peaceful few days—yet the village remembers everything, and nobody tells the same version of the truth.',
       cameraPos: [0, 8.5, 22],
       cameraLookAt: [0, 1.5, 0],
+      cameraDrift: [1.8, 0.25, -1.2],
     },
     {
       id: 'intro_2',
@@ -897,6 +898,7 @@ export const OPENING_CINEMATIC: CinematicSequence = {
         'Your childhood tea shop is fighting to survive since the highway bypass opened. Only Kunjuettan still waits on the bench—holding an old parcel and unspoken memories.',
       cameraPos: [14.5, 4.2, -0.5],
       cameraLookAt: [8.8, 1.5, -7.2],
+      cameraDrift: [-1.4, 0.18, 0.9],
     },
     {
       id: 'intro_3',
@@ -907,12 +909,16 @@ export const OPENING_CINEMATIC: CinematicSequence = {
         'Up the wooden steps, the Vayanashala Reading Room your late father Madhavan helped build has been shuttered since ’98. One faded photograph still binds your family to Kunjuettan and this town.',
       cameraPos: [-11.0, 5.8, -22.5],
       cameraLookAt: [-14.5, 3.2, -33.5],
+      cameraDrift: [1.5, 0.22, -0.8],
     },
   ],
 };
 
 export function buildChapterCinematic(chapter: StoryChapterNumber): CinematicSequence {
   const def = CHAPTER_MAP[chapter];
+  if (chapter === 1) {
+    return OPENING_CINEMATIC;
+  }
   if (chapter === 2) {
     return {
       id: 'chapter_2_beat',
@@ -929,6 +935,7 @@ export function buildChapterCinematic(chapter: StoryChapterNumber): CinematicSeq
             'As twilight falls on Kavala, two old men drop their voices beside the hurricane lamp: "Did Madhavan’s boy find the ’88 photograph yet?" "Hush—if Unni hears, ’98 will tear open all over again!"',
           cameraPos: [12.5, 3.6, -1.5],
           cameraLookAt: [9.0, 1.5, -7.0],
+          cameraDrift: [-1.1, 0.14, 0.7],
         },
         {
           id: 'ch2_slide',
@@ -938,6 +945,39 @@ export function buildChapterCinematic(chapter: StoryChapterNumber): CinematicSeq
           speakerLabel: def.keyLocation,
           cameraPos: [6.0, 5.2, 1.5],
           cameraLookAt: [8.0, 1.4, -6.5],
+          cameraDrift: [1.2, 0.18, -0.6],
+        },
+      ],
+    };
+  }
+
+  if (chapter === 3) {
+    return {
+      id: 'chapter_3_beat',
+      heading: def.title.toUpperCase(),
+      chapterTag: def.malayalamTitle,
+      slides: [
+        {
+          id: 'ch3_archive_unlock',
+          title: 'Twenty-Eight Monsoons Behind Dust & Timber',
+          speakerLabel: 'Vayanashala Upper Steps',
+          malayalamLine:
+            'വാതിലിന്റെ പഴയ ഇരുമ്പ് പൂട്ട് തുറക്കുമ്പോൾ 1998-ലെ മഴയുടെയും മഷിയുടെയും ഗന്ധം പുറത്തേക്ക് വന്നു...',
+          englishLine:
+            'As the rusted Vayanashala padlock snaps open, twenty-eight years of rain-stained paper, ink, and silenced laughter drift down the wooden staircase.',
+          cameraPos: [-10.5, 5.0, -23.2],
+          cameraLookAt: [-14.5, 3.4, -33.2],
+          cameraDrift: [1.4, 0.25, -0.9],
+        },
+        {
+          id: 'ch3_slide',
+          title: def.subtitle,
+          malayalamLine: def.malayalamTitle,
+          englishLine: def.objectiveSummary,
+          speakerLabel: def.keyLocation,
+          cameraPos: [-17.8, 4.4, -25.0],
+          cameraLookAt: [-14.5, 2.0, -32.8],
+          cameraDrift: [-1.0, 0.15, 0.5],
         },
       ],
     };
@@ -959,6 +999,7 @@ export function buildChapterCinematic(chapter: StoryChapterNumber): CinematicSeq
             'Sudden monsoon squalls snap the Utsava floodlight line and plunge Kavala into a blackout! Whether villagers step up fast now depends on how you treated them since coming home.',
           cameraPos: [21.5, 6.2, -29.0],
           cameraLookAt: [18.0, 1.8, -39.5],
+          cameraDrift: [-1.5, 0.22, -0.8],
         },
         {
           id: 'ch4_slide',
@@ -968,33 +1009,70 @@ export function buildChapterCinematic(chapter: StoryChapterNumber): CinematicSeq
           speakerLabel: def.keyLocation,
           cameraPos: [14.0, 5.4, -22.0],
           cameraLookAt: [18.0, 1.6, -37.0],
+          cameraDrift: [1.3, 0.15, -0.6],
         },
       ],
     };
   }
 
-  const cameraMap: Readonly<Record<StoryChapterNumber, { pos: [number, number, number]; look: [number, number, number] }>> = {
-    1: { pos: [0, 7, 18], look: [0, 1.5, 0] },
-    2: { pos: [12.5, 3.6, -1.5], look: [9.0, 1.5, -7.0] },
-    3: { pos: [-11.5, 4.8, -24.0], look: [-14.5, 2.2, -33.0] },
-    4: { pos: [21.5, 6.2, -29.0], look: [18.0, 1.8, -39.5] },
-    5: { pos: [8.0, 4.0, -3.5], look: [9.5, 1.6, -9.0] },
-    6: { pos: [14.0, 5.6, -26.0], look: [18.0, 1.6, -39.5] },
-  };
-  const cam = cameraMap[chapter];
+  if (chapter === 5) {
+    return {
+      id: 'chapter_5_beat',
+      heading: def.title.toUpperCase(),
+      chapterTag: def.malayalamTitle,
+      slides: [
+        {
+          id: 'ch5_ledger_confrontation',
+          title: 'Ledger Page #47 at the Tea Bench',
+          speakerLabel: 'Chandrettan, Kunjuettan & Unniyettan',
+          malayalamLine:
+            'ചായക്കടയിലെ മങ്ങിയ റാന്തൽ വെളിച്ചത്തിൽ ഇരുപത്തിയെട്ട് കൊല്ലം ഒളിപ്പിച്ച ആ കീറിയ പേജ് പുറത്തുവരുന്നു.',
+          englishLine:
+            'Under the amber glow of Chandran’s counter lamp, the missing 1998 ledger proof rests between old friends—forcing every unspoken sacrifice into the open.',
+          cameraPos: [5.2, 3.3, -2.0],
+          cameraLookAt: [9.2, 1.5, -7.2],
+          cameraDrift: [1.1, 0.12, -0.5],
+        },
+        {
+          id: 'ch5_slide',
+          title: def.subtitle,
+          malayalamLine: def.malayalamTitle,
+          englishLine: def.objectiveSummary,
+          speakerLabel: def.keyLocation,
+          cameraPos: [12.0, 4.2, -2.8],
+          cameraLookAt: [8.8, 1.5, -7.4],
+          cameraDrift: [-0.9, 0.16, 0.4],
+        },
+      ],
+    };
+  }
+
   return {
-    id: `chapter_${chapter}_beat`,
+    id: 'chapter_6_beat',
     heading: def.title.toUpperCase(),
     chapterTag: def.malayalamTitle,
     slides: [
       {
-        id: `ch_${chapter}_slide`,
+        id: 'ch6_utsava_lanterns',
+        title: 'Vellimala’s Lanterns & The Last Local’s Choice',
+        speakerLabel: 'Utsava Pandal & Kavala Junction',
+        malayalamLine:
+          'ഉത്സവ തോരണങ്ങൾ തെളിഞ്ഞു... കവല മുഴുവൻ കാത്തിരിക്കുന്നത് വായനശാലയുടെയും നാടിന്റെയും പുതിയ പ്രഭാതത്തിനാണ്.',
+        englishLine:
+          'Festival bulbs flicker across every palm-lined lane. From Chandran’s samovar to Vayanashala’s upstairs steps, every villager watches how you close the chapter.',
+        cameraPos: [14.0, 5.6, -26.0],
+        cameraLookAt: [18.0, 1.6, -39.5],
+        cameraDrift: [1.6, 0.25, -0.9],
+      },
+      {
+        id: 'ch6_slide',
         title: def.subtitle,
         malayalamLine: def.malayalamTitle,
         englishLine: def.objectiveSummary,
         speakerLabel: def.keyLocation,
-        cameraPos: cam.pos,
-        cameraLookAt: cam.look,
+        cameraPos: [1.8, 4.8, 1.5],
+        cameraLookAt: [4.5, 1.6, -6.0],
+        cameraDrift: [-1.1, 0.2, 0.7],
       },
     ],
   };
@@ -1098,18 +1176,30 @@ export function buildEndingCinematic(
         title: `${earnedMeta.title} — ${chosen.h}`,
         malayalamLine: chosen.ml,
         englishLine: `${earnedMeta.narrativeSummary} ${chosen.body} ${reconciliationLine}`,
-        speakerLabel: 'Earned Finale • Vayanashala & Kavala',
+        speakerLabel: 'Earned Finale • Vayanashala Steps',
         cameraPos: [-10.0, 5.2, -23.0],
         cameraLookAt: [-14.5, 3.0, -34.0],
+        cameraDrift: [1.5, 0.25, -0.7],
       },
       {
         id: 'end_2',
+        title: 'Across Kavala Junction & Chaya Kada',
+        malayalamLine: 'ചായക്കടയിലെ ചൂടും വെള്ളിമലയുടെ പഴയ ബഞ്ചുകളും വീണ്ടും ജീവിതത്തിലേക്ക്.',
+        englishLine: `Steam rises over Chandran’s brass samovar once again as neighbours gather along the laterite junction. ${festivalNote}${memoryLine ? ` ${memoryLine}` : ''}`,
+        speakerLabel: 'Kavala Junction • Chaya Kada',
+        cameraPos: [4.2, 4.4, 2.2],
+        cameraLookAt: [8.6, 1.6, -7.0],
+        cameraDrift: [-1.4, 0.16, 0.8],
+      },
+      {
+        id: 'end_3',
         title: 'How Vellimala Remembers You',
-        malayalamLine: 'ചായക്കടയിലെ ചൂടും വെള്ളിമലയുടെ സ്നേഹവും എന്നും കൂടെയുണ്ടാകും.',
-        englishLine: `${festivalNote}${memoryLine ? ` ${memoryLine}` : ''} ${farewellQuote}`,
-        speakerLabel: 'Kavala & Utsava Ground',
-        cameraPos: [13.5, 6.0, -25.0],
-        cameraLookAt: [18.0, 1.8, -39.5],
+        malayalamLine: 'നമ്മുടെ നാട് — എന്നും മനസ്സിൽ സൂക്ഷിക്കുന്ന ഒരോർമ്മ.',
+        englishLine: farewellQuote,
+        speakerLabel: 'Utsava Pandal • Final Frame',
+        cameraPos: [13.5, 6.2, -24.5],
+        cameraLookAt: [18.0, 1.9, -39.5],
+        cameraDrift: [1.8, 0.35, -1.0],
       },
     ],
   };
