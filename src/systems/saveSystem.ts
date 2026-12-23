@@ -1,5 +1,6 @@
 import type {
   DamageControlStage,
+  EarnedEndingId,
   GameSettings,
   GraphicsQuality,
   HomeDecorId,
@@ -307,6 +308,8 @@ const VALID_STORY_FLAGS = new Set<string>([
   'koottukaran_defend_dream',
   'powercut_night_rescued',
   'vaayanashala_reborn_community',
+  'flashback_festival_complete',
+  'flashback_rainy_complete',
 ]);
 
 function sanitizeWorldMemory(raw: unknown): WorldMemoryState {
@@ -348,6 +351,14 @@ function sanitizeWorldMemory(raw: unknown): WorldMemoryState {
       ? raw.endingUnlocked
       : null;
 
+  const earnedEnding: EarnedEndingId | null =
+    raw.earnedEnding === 'homecoming' ||
+    raw.earnedEnding === 'truth' ||
+    raw.earnedEnding === 'forgotten' ||
+    raw.earnedEnding === 'village_legend'
+      ? raw.earnedEnding
+      : null;
+
   return {
     storyChapter,
     completedChapters,
@@ -358,6 +369,7 @@ function sanitizeWorldMemory(raw: unknown): WorldMemoryState {
     disputeResolution,
     vayanashalaPurpose,
     endingUnlocked,
+    earnedEnding,
     readingRoomUnlocked: Boolean(raw.readingRoomUnlocked),
     hasBicycle: Boolean(raw.hasBicycle),
   };

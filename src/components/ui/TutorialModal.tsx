@@ -1,5 +1,6 @@
 import { QUEST_CATALOG } from '../../data/missions';
 import { WORLD_COLLECTIBLES } from '../../data/rumors';
+import { EARNED_ENDINGS_META } from '../../data/story';
 import { KAVALA_TITLE_MAP } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
 
@@ -116,6 +117,9 @@ export function CompletionModal() {
   const activeTitle = state.activeTitleId
     ? (KAVALA_TITLE_MAP[state.activeTitleId]?.label ?? state.activeTitleId)
     : 'Legend of Kavala';
+  const endingMeta = state.worldMemory.earnedEnding
+    ? EARNED_ENDINGS_META[state.worldMemory.earnedEnding]
+    : null;
 
   return (
     <div
@@ -155,6 +159,23 @@ export function CompletionModal() {
           You completed all <strong>{QUEST_CATALOG.length} Kavala Town Missions</strong> and earned the town&apos;s
           lasting respect as <strong>{activeTitle}</strong>!
         </div>
+        {endingMeta && (
+          <div
+            style={{
+              background: 'rgba(245, 185, 66, 0.12)',
+              border: '1px solid rgba(245, 185, 66, 0.45)',
+              borderRadius: 10,
+              padding: '8px 12px',
+              fontSize: 12,
+              color: '#fff7e6',
+            }}
+          >
+            <strong>
+              {endingMeta.title} ({endingMeta.malayalamTitle})
+            </strong>
+            <div style={{ fontSize: 11.5, color: '#cfe7d6', marginTop: 2 }}>{endingMeta.tagline}</div>
+          </div>
+        )}
 
         <div
           style={{

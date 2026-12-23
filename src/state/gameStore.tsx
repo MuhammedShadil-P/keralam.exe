@@ -18,6 +18,7 @@ import {
   computeFestivalReadiness,
   createInitialNpcTrustMap,
   createInitialWorldMemory,
+  evaluateEarnedEnding,
   FLASHBACK_SEQUENCES,
   OPENING_CINEMATIC,
   STORY_LORE_MAP,
@@ -272,6 +273,7 @@ function computeHeadlinesForState(state: {
     storyChapter: state.worldMemory?.storyChapter,
     disputeResolution: state.worldMemory?.disputeResolution,
     vayanashalaPurpose: state.worldMemory?.vayanashalaPurpose,
+    earnedEnding: state.worldMemory?.earnedEnding ?? null,
     witnessCount: state.worldMemory?.witnessIdsRecorded.length ?? 0,
     storyFlags: state.worldMemory?.storyFlags ?? [],
     completedQuestsCount,
@@ -1319,11 +1321,24 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
           carromWins: state.carromWins,
           footballGoalsScored: state.footballGoalsScored,
         });
-        const mem = `Dedicated Vayanashala Reading Room (${purpose.replace('_', ' ')}) at Nammude Naadu Finale!`;
+        const completedQuestsCount = Object.values(state.questStates).filter(
+          (q) => q.status === 'completed',
+        ).length;
+        const earnedEnding = evaluateEarnedEnding({
+          reputation: clampReputationStat(state.reputation + 15, 0, 100),
+          readiness,
+          discoveredLoreCount: state.worldMemory.discoveredLoreIds.length,
+          storyFlags: state.worldMemory.storyFlags,
+          disputeResolution: state.worldMemory.disputeResolution,
+          npcTrust: state.npcTrust,
+          completedQuestsCount,
+        });
+        const mem = `Dedicated Vayanashala Reading Room (${purpose.replace('_', ' ')}) at Nammude Naadu Finale — Ending: ${earnedEnding}!`;
         const nextWorldMemory: WorldMemoryState = {
           ...state.worldMemory,
           vayanashalaPurpose: purpose,
           endingUnlocked: purpose,
+          earnedEnding,
           completedChapters: state.worldMemory.completedChapters.includes(6)
             ? state.worldMemory.completedChapters
             : [...state.worldMemory.completedChapters, 6],
@@ -1341,6 +1356,7 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
             teaRevived: state.teaPurchasedCount >= 3,
             roshithReconnected,
             storyFlags: state.worldMemory.storyFlags,
+            earnedEnding,
           },
         );
         return syncUnlockedTitles({
@@ -1556,6 +1572,63 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
             },
           },
           '📼 Monsoon Chaya Kada Flashback complete! (+Trust & +5 Respect)',
+          'success',
+        );
+      }
+
+      if (
+        action.action === 'flashback_festival_drum' ||
+        action.action === 'flashback_festival_singer'
+      ) {
+        const isDrum = action.action === 'flashback_festival_drum';
+        const mem = isDrum
+          ? 'Flashback Memory: Carried brass festival lamps to the ’94 Utsava chenda stage with Appu.'
+          : 'Flashback Memory: Caught Appan humming old festival verses behind the tea stall marquee.';
+        return withNotification(
+          {
+            ...state,
+            reputation: clampReputationStat(state.reputation + 5, 0, 100),
+            fame: clampReputationStat(state.fame + 6, 0, 100),
+            worldMemory: {
+              ...state.worldMemory,
+              storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'flashback_festival_complete'),
+              memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+            },
+            npcTrust: {
+              ...state.npcTrust,
+              npc_appu: Math.min(100, (state.npcTrust.npc_appu ?? 24) + (isDrum ? 10 : 5)),
+              kunjuettan: Math.min(100, (state.npcTrust.kunjuettan ?? 45) + (isDrum ? 4 : 9)),
+            },
+          },
+          '📼 1994 Utsava Festival Night Flashback complete! (+Trust, +5 Respect & +6 Fame)',
+          'success',
+        );
+      }
+
+      if (
+        action.action === 'flashback_rainy_notebook' ||
+        action.action === 'flashback_rainy_boats'
+      ) {
+        const isNotebook = action.action === 'flashback_rainy_notebook';
+        const mem = isNotebook
+          ? 'Flashback Memory: Remembered Rasiya catching wet library notebook pages at the ’08 canal culvert.'
+          : 'Flashback Memory: Remembered racing folded paper boats with Shibu down the flooded culvert.';
+        return withNotification(
+          {
+            ...state,
+            reputation: clampReputationStat(state.reputation + 5, 0, 100),
+            worldMemory: {
+              ...state.worldMemory,
+              storyFlags: addStoryFlag(state.worldMemory.storyFlags, 'flashback_rainy_complete'),
+              memoriesRecorded: [mem, ...state.worldMemory.memoriesRecorded].slice(0, 24),
+            },
+            npcTrust: {
+              ...state.npcTrust,
+              npc_rasiya: Math.min(100, (state.npcTrust.npc_rasiya ?? 26) + (isNotebook ? 10 : 4)),
+              npc_shibu: Math.min(100, (state.npcTrust.npc_shibu ?? 25) + (isNotebook ? 3 : 10)),
+            },
+          },
+          '📼 2008 Rainy Canal Memories Flashback complete! (+Trust & +5 Respect)',
           'success',
         );
       }
@@ -2437,6 +2510,19 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
       const triggersFootballFlashback =
         def.id === 'collectible_football_card' &&
         !state.worldMemory.storyFlags.includes('flashback_football_complete');
+      const triggersFestivalFlashback =
+        def.id === 'festival_brass_badge' &&
+        !state.worldMemory.storyFlags.includes('flashback_festival_complete');
+      const triggersRainyFlashback =
+        def.id === 'collectible_vintage_coin' &&
+        !state.worldMemory.storyFlags.includes('flashback_rainy_complete');
+      const triggeredCollectibleFlashback = triggersFootballFlashback
+        ? FLASHBACK_SEQUENCES.flashback_football_turf
+        : triggersFestivalFlashback
+          ? FLASHBACK_SEQUENCES.flashback_festival_lights
+          : triggersRainyFlashback
+            ? FLASHBACK_SEQUENCES.flashback_rainy_canal
+            : null;
 
       const collected = withNotification(
         withWallet(
@@ -2444,13 +2530,11 @@ function reduceGameAction(state: CentralGameState, action: GameAction): CentralG
             ...state,
             collectedItemIds: [...state.collectedItemIds, def.id],
             inventory: nextInventory,
-            activeCinematic: triggersFootballFlashback
-              ? FLASHBACK_SEQUENCES.flashback_football_turf
-              : state.activeCinematic,
+            activeCinematic: triggeredCollectibleFlashback ?? state.activeCinematic,
           },
           nextWallet,
         ),
-        triggersFootballFlashback
+        triggeredCollectibleFlashback
           ? `Found ${def.name}! Childhood flashback triggered...`
           : `Found ${def.name}! +₹${def.rewardMoney} reward!`,
         'success',

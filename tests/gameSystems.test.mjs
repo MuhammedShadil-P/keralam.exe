@@ -299,6 +299,106 @@ try {
     const feastFollowup = missionsMod.QUEST_MAP.biriyani_feast_followup;
     assert.ok(feastFollowup.lockedIfFlags.includes('biriyani_exposed_publicly'));
     assert.ok(feastFollowup.unlockedByFlags.includes('biriyani_covered_quietly'));
+
+    // Stage 6: All 5 playable childhood flashbacks + 4 earned endings + save persistence
+    assert.equal(Object.keys(storyMod.FLASHBACK_SEQUENCES).length, 5);
+    for (const seqKey of [
+      'flashback_appan_photo',
+      'flashback_football_turf',
+      'flashback_chaya_rain',
+      'flashback_festival_lights',
+      'flashback_rainy_canal',
+    ]) {
+      const fb = storyMod.FLASHBACK_SEQUENCES[seqKey];
+      assert.equal(fb.isFlashback, true);
+      assert.equal(fb.slides.length, 2);
+      assert.ok((fb.slides[1].choices?.length ?? 0) >= 2);
+    }
+
+    assert.equal(
+      storyMod.evaluateEarnedEnding({
+        reputation: 68,
+        readiness: 82,
+        discoveredLoreCount: 4,
+        storyFlags: ['vaayanashala_reborn_community', 'tea_shop_revived', 'panchayat_conflict_resolved'],
+        disputeResolution: 'mediate_peace',
+        npcTrust: { kunjuettan: 80, npc_roshith: 42, npc_shibu: 45 },
+        completedQuestsCount: 6,
+      }),
+      'village_legend',
+    );
+    assert.equal(
+      storyMod.evaluateEarnedEnding({
+        reputation: 34,
+        readiness: 55,
+        discoveredLoreCount: 3,
+        storyFlags: ['newspaper_1998_veto_found', 'deduced_evidence_comparison'],
+        disputeResolution: 'expose_publicly',
+        npcTrust: { kunjuettan: 45, npc_saraswathi: 30, npc_panchayat_member: 14 },
+        completedQuestsCount: 4,
+      }),
+      'truth',
+    );
+    assert.equal(
+      storyMod.evaluateEarnedEnding({
+        reputation: 35,
+        readiness: 48,
+        discoveredLoreCount: 1,
+        storyFlags: ['koottukaran_confess_fear', 'shibu_promise_kept', 'tea_shop_revived'],
+        disputeResolution: 'mediate_peace',
+        npcTrust: { kunjuettan: 52, npc_shibu: 40, npc_roshith: 30 },
+        completedQuestsCount: 3,
+      }),
+      'homecoming',
+    );
+    assert.equal(
+      storyMod.evaluateEarnedEnding({
+        reputation: 14,
+        readiness: 30,
+        discoveredLoreCount: 0,
+        storyFlags: ['abandoned_an_errand'],
+        disputeResolution: null,
+        npcTrust: { kunjuettan: 24, npc_shibu: 18 },
+        completedQuestsCount: 1,
+      }),
+      'forgotten',
+    );
+
+    const legendPaper = rumorMod.generateVillageNewspaper({
+      dayNumber: 3,
+      missionStage: 'completed',
+      hasDroppedParcelInRain: false,
+      unpaidTeaCount: 0,
+      teaPurchasedCount: 3,
+      damageControlStage: 'inactive',
+      discoveredClueIds: [],
+      collectedItemIds: [],
+      storyChapter: 6,
+      vayanashalaPurpose: 'heritage_library',
+      earnedEnding: 'village_legend',
+      storyFlags: ['vaayanashala_reborn_community'],
+      completedQuestsCount: 5,
+    });
+    assert.ok(legendPaper.leadHeadlineEn.includes('VILLAGE LEGEND'));
+
+    const savedEnding = saveMod.parseAndMigrateSave(
+      JSON.stringify({
+        version: 2,
+        wallet: { currentMoney: 150 },
+        reputation: 45,
+        worldMemory: {
+          storyChapter: 6,
+          earnedEnding: 'truth',
+          storyFlags: ['flashback_festival_complete', 'flashback_rainy_complete', 'bogus_flag'],
+        },
+      }),
+    );
+    assert.equal(savedEnding.status, 'ok');
+    assert.equal(savedEnding.data.worldMemory.earnedEnding, 'truth');
+    assert.deepEqual(savedEnding.data.worldMemory.storyFlags, [
+      'flashback_festival_complete',
+      'flashback_rainy_complete',
+    ]);
   });
 } finally {
   await vite.close();

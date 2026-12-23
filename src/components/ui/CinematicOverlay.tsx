@@ -66,20 +66,27 @@ export function CinematicOverlay() {
         flexDirection: 'column',
         justifyContent: 'space-between',
         background: isFlashback
-          ? 'radial-gradient(circle at center, rgba(120, 76, 26, 0.16) 40%, rgba(28, 16, 4, 0.62) 100%)'
+          ? 'radial-gradient(circle at center, rgba(138, 88, 28, 0.14) 36%, rgba(24, 13, 4, 0.72) 100%)'
           : 'transparent',
-        backdropFilter: isFlashback ? 'sepia(0.58) contrast(1.06)' : 'none',
+        backdropFilter: isFlashback ? 'sepia(0.68) contrast(1.08) saturate(0.84)' : 'none',
+        borderLeft: isFlashback ? '12px dashed rgba(245, 185, 66, 0.28)' : 'none',
+        borderRight: isFlashback ? '12px dashed rgba(245, 185, 66, 0.28)' : 'none',
+        boxShadow: isFlashback ? 'inset 0 0 90px rgba(32, 16, 4, 0.85)' : 'none',
       }}
     >
       {/* Top Cinema Letterbox Bar */}
       <div
         style={{
-          background: 'linear-gradient(180deg, rgba(4, 8, 6, 0.94) 0%, rgba(4, 8, 6, 0.65) 100%)',
+          background: isFlashback
+            ? 'linear-gradient(180deg, rgba(24, 14, 5, 0.96) 0%, rgba(24, 14, 5, 0.74) 100%)'
+            : 'linear-gradient(180deg, rgba(4, 8, 6, 0.94) 0%, rgba(4, 8, 6, 0.65) 100%)',
           padding: '16px 28px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          borderBottom: '1px solid rgba(245, 185, 66, 0.3)',
+          borderBottom: isFlashback
+            ? '1.5px dashed rgba(245, 185, 66, 0.55)'
+            : '1px solid rgba(245, 185, 66, 0.3)',
         }}
       >
         <div>
@@ -138,6 +145,14 @@ export function CinematicOverlay() {
           </div>
           {currentSlide.choices && currentSlide.choices.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+              {isFlashback && (
+                <div
+                  className="mono"
+                  style={{ fontSize: 10.5, fontWeight: 800, color: '#f5b942', letterSpacing: '0.08em' }}
+                >
+                  PLAYABLE MEMORY CHOICE — RECALL WHAT HAPPENED:
+                </div>
+              )}
               {currentSlide.choices.map((c, idx) => (
                 <button
                   key={c.action}

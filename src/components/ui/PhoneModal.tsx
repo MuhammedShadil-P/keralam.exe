@@ -5,6 +5,8 @@ import { NPCS } from '../../data/npcs';
 import { EAVESDROP_CONVERSATIONS, WORLD_COLLECTIBLES } from '../../data/rumors';
 import {
   computeFestivalReadiness,
+  EARNED_ENDINGS_META,
+  evaluateEarnedEnding,
   getNpcFriendshipTier,
   NPC_PROFILE_MAP,
   STORY_LORE_ITEMS,
@@ -1070,6 +1072,7 @@ export function PhoneModal() {
                             storyChapter: state.worldMemory.storyChapter,
                             disputeResolution: state.worldMemory.disputeResolution,
                             vayanashalaPurpose: state.worldMemory.vayanashalaPurpose,
+                            earnedEnding: state.worldMemory.earnedEnding,
                             witnessCount: state.worldMemory.witnessIdsRecorded.length,
                             storyFlags: state.worldMemory.storyFlags,
                             completedQuestsCount,
@@ -1119,6 +1122,21 @@ export function PhoneModal() {
                               carromWins: state.carromWins,
                               footballGoalsScored: state.footballGoalsScored,
                             });
+                            const completedQuestsCount = Object.values(state.questStates).filter(
+                              (q) => q.status === 'completed',
+                            ).length;
+                            const activeEnding =
+                              state.worldMemory.earnedEnding ??
+                              evaluateEarnedEnding({
+                                reputation: state.reputation,
+                                readiness,
+                                discoveredLoreCount: state.worldMemory.discoveredLoreIds.length,
+                                storyFlags: state.worldMemory.storyFlags,
+                                disputeResolution: state.worldMemory.disputeResolution,
+                                npcTrust: state.npcTrust,
+                                completedQuestsCount,
+                              });
+                            const endingMeta = EARNED_ENDINGS_META[activeEnding];
                             return (
                               <div
                                 style={{
@@ -1139,6 +1157,20 @@ export function PhoneModal() {
                                     <strong>{c.title}:</strong> {c.objectiveSummary}
                                   </div>
                                 ))}
+                                <div
+                                  style={{
+                                    marginTop: 4,
+                                    paddingTop: 3,
+                                    borderTop: `1px dashed ${lcdDark}`,
+                                    fontSize: 9.4,
+                                  }}
+                                >
+                                  <strong>
+                                    {state.worldMemory.earnedEnding ? 'Unlocked Ending:' : 'Projected Ending Path:'}
+                                  </strong>{' '}
+                                  {endingMeta.title} ({endingMeta.malayalamTitle})
+                                  <div style={{ opacity: 0.9 }}>{endingMeta.tagline}</div>
+                                </div>
                               </div>
                             );
                           })()}
@@ -1290,65 +1322,83 @@ export function PhoneModal() {
                             )}
                           </div>
 
-                          <div style={{ fontSize: 10.5, fontWeight: 800 }}>
-                            📼 Childhood Flashbacks:
-                          </div>
-                          {(
-                            [
+                          {(() => {
+                            const flashbackCatalog = [
                               {
                                 id: 'flashback_appan_photo' as const,
                                 flag: 'flashback_appan_complete' as const,
-                                label: '1998 Appan at Vayanashala',
+                                label: '1998 Appan at Vayanashala (Childhood Friendship)',
                               },
                               {
                                 id: 'flashback_football_turf' as const,
                                 flag: 'flashback_football_complete' as const,
-                                label: '2016 Parambu Turf With Roshith',
+                                label: '2016 Parambu Turf With Roshith (Football Match)',
                               },
                               {
                                 id: 'flashback_chaya_rain' as const,
                                 flag: 'flashback_chaya_rain_complete' as const,
-                                label: '1998 Monsoon Tea Shop Eaves',
+                                label: '1998 Monsoon Tea Shop Eaves (Old Tea-Shop Memory)',
                               },
-                            ] as const
-                          ).map((fb) => {
-                            const unlocked = state.worldMemory.storyFlags.includes(fb.flag);
+                              {
+                                id: 'flashback_festival_lights' as const,
+                                flag: 'flashback_festival_complete' as const,
+                                label: '1994 Utsava Festival Night (Village Festival)',
+                              },
+                              {
+                                id: 'flashback_rainy_canal' as const,
+                                flag: 'flashback_rainy_complete' as const,
+                                label: '2008 Monsoon Canal & Boats (Rainy-Day Memory)',
+                              },
+                            ] as const;
+                            const unlockedCount = flashbackCatalog.filter((fb) =>
+                              state.worldMemory.storyFlags.includes(fb.flag),
+                            ).length;
                             return (
-                              <div
-                                key={fb.id}
-                                style={{
-                                  background: lcdBgLight,
-                                  border: `1px solid ${lcdDark}`,
-                                  borderRadius: 4,
-                                  padding: '3px 6px',
-                                  fontSize: 9.5,
-                                  display: 'flex',
-                                  justifyContent: 'space-between',
-                                  alignItems: 'center',
-                                  gap: 6,
-                                }}
-                              >
-                                <span>{unlocked ? `📼 ${fb.label}` : `🔒 ${fb.label}`}</span>
-                                {unlocked && (
-                                  <button
-                                    type="button"
-                                    onClick={() => replayFlashback(fb.id)}
-                                    style={{
-                                      background: lcdDark,
-                                      color: lcdBgLight,
-                                      border: 'none',
-                                      borderRadius: 3,
-                                      padding: '2px 6px',
-                                      fontSize: 9,
-                                      fontWeight: 800,
-                                    }}
-                                  >
-                                    ▶ Replay
-                                  </button>
-                                )}
-                              </div>
+                              <>
+                                <div style={{ fontSize: 10.5, fontWeight: 800 }}>
+                                  📼 Childhood Flashbacks ({unlockedCount}/{flashbackCatalog.length}):
+                                </div>
+                                {flashbackCatalog.map((fb) => {
+                                  const unlocked = state.worldMemory.storyFlags.includes(fb.flag);
+                                  return (
+                                    <div
+                                      key={fb.id}
+                                      style={{
+                                        background: lcdBgLight,
+                                        border: `1px solid ${lcdDark}`,
+                                        borderRadius: 4,
+                                        padding: '3px 6px',
+                                        fontSize: 9.5,
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        gap: 6,
+                                      }}
+                                    >
+                                      <span>{unlocked ? `📼 ${fb.label}` : `🔒 ${fb.label}`}</span>
+                                      {unlocked && (
+                                        <button
+                                          type="button"
+                                          onClick={() => replayFlashback(fb.id)}
+                                          style={{
+                                            background: lcdDark,
+                                            color: lcdBgLight,
+                                            border: 'none',
+                                            borderRadius: 3,
+                                            padding: '2px 6px',
+                                            fontSize: 9,
+                                            fontWeight: 800,
+                                          }}
+                                        >
+                                          ▶ Replay
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </>
                             );
-                          })}
+                          })()}
 
                           <div style={{ fontSize: 10.5, fontWeight: 800 }}>
                             Town Memories ({state.worldMemory.memoriesRecorded.length}):

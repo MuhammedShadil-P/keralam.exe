@@ -39,6 +39,7 @@ export function BlackboardModal() {
     storyChapter: state.worldMemory.storyChapter,
     disputeResolution: state.worldMemory.disputeResolution,
     vayanashalaPurpose: state.worldMemory.vayanashalaPurpose,
+    earnedEnding: state.worldMemory.earnedEnding,
     witnessCount: state.worldMemory.witnessIdsRecorded.length,
     storyFlags: state.worldMemory.storyFlags,
     completedQuestsCount,

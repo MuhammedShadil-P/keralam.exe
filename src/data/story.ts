@@ -1,9 +1,12 @@
 import type {
   CinematicSequence,
+  DisputeResolutionChoice,
+  EarnedEndingId,
   NpcFriendshipTier,
   NpcRelationshipProfile,
   StoryChapterDef,
   StoryChapterNumber,
+  StoryFlagId,
   StoryLoreId,
   StoryLoreItem,
   VayanashalaPurposeChoice,
@@ -485,31 +488,171 @@ export function createInitialWorldMemory(): WorldMemoryState {
     disputeResolution: null,
     vayanashalaPurpose: null,
     endingUnlocked: null,
+    earnedEnding: null,
     readingRoomUnlocked: false,
     hasBicycle: false,
   };
+}
+
+export const EARNED_ENDINGS_META: Readonly<
+  Record<
+    EarnedEndingId,
+    {
+      readonly title: string;
+      readonly malayalamTitle: string;
+      readonly tagline: string;
+      readonly narrativeSummary: string;
+    }
+  >
+> = {
+  village_legend: {
+    title: 'The Village Legend Ending',
+    malayalamTitle: 'നാടിന്റെ ഐക്യനായകൻ — വില്ലേജ് ലെജൻഡ്',
+    tagline: 'Earned total community trust and united every faction of Vellimala.',
+    narrativeSummary:
+      'You revived Chaya Kada, rallied volunteers for Vayanashala, settled Panchayat tensions, and achieved soaring town respect—leaving Vellimala stronger and more united than it was in 1988.',
+  },
+  truth: {
+    title: 'The Truth Ending',
+    malayalamTitle: 'സത്യത്തിന്റെ പാത — ദ ട്രൂത്ത് എൻഡിംഗ്',
+    tagline: 'Uncovered every hidden file and revealed the 1998 truth unconditionally.',
+    narrativeSummary:
+      'You refused half-measures—cross-checking newspapers, archives, and hidden keys to place the unvarnished 1998 truth in daylight, even where blunt honesty complicated delicate feelings.',
+  },
+  homecoming: {
+    title: 'The Homecoming Ending',
+    malayalamTitle: 'തിരിച്ചുവരവിന്റെ സ്നേഹം — ഹോംകമിംഗ്',
+    tagline: 'Mended broken childhood friendships and became part of village life again.',
+    narrativeSummary:
+      'Through kept promises, quiet reconciliations with Shibu & Roshith, and faithful everyday kindness at Chaya Kada, you turned a short hometown visit into a lasting belonging.',
+  },
+  forgotten: {
+    title: 'The Forgotten Ending',
+    malayalamTitle: 'മറവിയിലെ നിഴലുകൾ — ഫോർഗോട്ടൻ',
+    tagline: 'Finished main duties while leaving deeper bonds and secrets unresolved.',
+    narrativeSummary:
+      'You reached Utsava night and closed the main chapter quickly—yet fractured promises, unvisited friends, and unopened archives left bittersweet silence lingering beneath the festival bulbs.',
+  },
+};
+
+/**
+ * Evaluates which narrative ending the player genuinely earned from their actions,
+ * completed missions, relationships, and choices—never from the last dialogue prompt alone.
+ */
+export function evaluateEarnedEnding(input: {
+  readonly reputation: number;
+  readonly readiness: number;
+  readonly discoveredLoreCount: number;
+  readonly storyFlags: readonly StoryFlagId[];
+  readonly disputeResolution: DisputeResolutionChoice | null;
+  readonly npcTrust: Readonly<Record<string, number>>;
+  readonly completedQuestsCount: number;
+}): EarnedEndingId {
+  const flags = input.storyFlags;
+  const trustValues = Object.values(input.npcTrust);
+  const avgTrust =
+    trustValues.length > 0 ? trustValues.reduce((a, b) => a + b, 0) / trustValues.length : 25;
+
+  const legendPillars = [
+    flags.includes('vaayanashala_reborn_community'),
+    flags.includes('tea_shop_revived'),
+    flags.includes('panchayat_conflict_resolved'),
+    (input.npcTrust.npc_roshith ?? 20) >= 35 || (input.npcTrust.npc_shibu ?? 20) >= 38,
+    flags.includes('helped_kunjuettan_parcel'),
+  ].filter(Boolean).length;
+
+  if (
+    input.reputation >= 50 &&
+    input.readiness >= 70 &&
+    avgTrust >= 32 &&
+    legendPillars >= 3 &&
+    !flags.includes('shibu_promise_broken')
+  ) {
+    return 'village_legend';
+  }
+
+  const truthPillars = [
+    input.disputeResolution === 'expose_publicly',
+    flags.includes('newspaper_1998_veto_found'),
+    flags.includes('deduced_evidence_comparison'),
+    flags.includes('librarian_memory_unlocked'),
+    input.discoveredLoreCount >= 3,
+  ].filter(Boolean).length;
+
+  const strainedRelationship =
+    input.disputeResolution === 'expose_publicly' ||
+    flags.includes('secret_truth_told') ||
+    flags.includes('shibu_promise_broken') ||
+    flags.includes('biriyani_exposed_publicly') ||
+    (input.npcTrust.npc_saraswathi ?? 40) < 36 ||
+    (input.npcTrust.npc_panchayat_member ?? 20) < 18;
+
+  if (truthPillars >= 2 && strainedRelationship) {
+    return 'truth';
+  }
+
+  const friendshipRestored =
+    flags.includes('koottukaran_confess_fear') ||
+    flags.includes('koottukaran_defend_dream') ||
+    flags.includes('shibu_promise_kept') ||
+    (input.npcTrust.npc_roshith ?? 22) >= 35 ||
+    flags.includes('tea_shop_revived') ||
+    input.disputeResolution === 'mediate_peace';
+
+  if (
+    input.reputation >= 22 &&
+    friendshipRestored &&
+    input.completedQuestsCount >= 2 &&
+    !flags.includes('abandoned_an_errand')
+  ) {
+    return 'homecoming';
+  }
+
+  if (
+    input.reputation < 22 ||
+    avgTrust < 29 ||
+    (!friendshipRestored && truthPillars < 2) ||
+    flags.includes('abandoned_an_errand')
+  ) {
+    return 'forgotten';
+  }
+
+  return truthPillars >= 3 ? 'truth' : 'homecoming';
 }
 
 export const FLASHBACK_SEQUENCES: Readonly<{
   readonly flashback_appan_photo: CinematicSequence;
   readonly flashback_football_turf: CinematicSequence;
   readonly flashback_chaya_rain: CinematicSequence;
+  readonly flashback_festival_lights: CinematicSequence;
+  readonly flashback_rainy_canal: CinematicSequence;
 }> = {
   flashback_appan_photo: {
     id: 'flashback_appan_photo',
-    heading: 'CHILDHOOD FLASHBACK · APPAN AT VAYANASHALA',
-    chapterTag: 'പഴയ ഓർമ്മ — അച്ഛനും വായനശാലയും (1998)',
+    heading: 'CHILDHOOD FLASHBACK · FRIENDSHIP & APPAN',
+    chapterTag: 'പഴയ ഓർമ്മ — അച്ഛനും കൂട്ടുകാരും (1998)',
     isFlashback: true,
-    memoryYear: 'MEMORY · MONSOON 1998',
+    memoryYear: 'MEMORY REEL 1 · FRIENDSHIP & APPAN (1998)',
     slides: [
       {
+        id: 'fb_appan_0',
+        title: 'Carved Initials Before the Storm',
+        speakerLabel: 'Memory: Young Shibu, Roshith & You',
+        malayalamLine:
+          '"എടാ നമ്മൾ മൂവരും എന്നും ഈ കവലയിൽ തന്നെ കാണണം കേട്ടോ!"',
+        englishLine:
+          'Dreamy amber dust swirls over Vayanashala steps. You remember young Roshith holding a football and Shibu carving your three initials into the rail—while your father Madhavan dried his pen nearby.',
+        cameraPos: [-11.8, 3.6, -21.0],
+        cameraLookAt: [-14.5, 1.5, -28.5],
+      },
+      {
         id: 'fb_appan_1',
-        title: 'Holding the Faded Photograph Brings Back Rain & Lamp Oil',
+        title: 'Holding the Faded Photograph Brings Back Lamp Oil',
         speakerLabel: 'Memory: Late Madhavan (Appan)',
         malayalamLine:
           '"മോനേ, നമ്മൾ കൊടുക്കുന്ന സഹായം കൈകൊണ്ട് അറിയരുത്—അതാണ് ഈ നാടിന്റെ അന്തസ്സ്."',
         englishLine:
-          'Suddenly the wind shifts to 1998. You see your father Madhavan drying his fountain pen on Vayanashala’s steps beside young Kunjuettan and Chandran: "Goodness should never embarrass the person receiving it, monu."',
+          'Madhavan turns to you beside young Kunjuettan and Chandran: "Goodness should never embarrass the person receiving it, monu. Promise me you’ll remember what binds Vellimala together."',
         cameraPos: [-11.5, 4.4, -22.5],
         cameraLookAt: [-14.5, 2.2, -33.0],
         choices: [
@@ -527,11 +670,22 @@ export const FLASHBACK_SEQUENCES: Readonly<{
   },
   flashback_football_turf: {
     id: 'flashback_football_turf',
-    heading: 'CHILDHOOD FLASHBACK · PARAMBU SEVENS',
+    heading: 'CHILDHOOD FLASHBACK · PARAMBU FOOTBALL',
     chapterTag: 'പഴയ ഓർമ്മ — പറമ്പിലെ മഴക്കളി (2016)',
     isFlashback: true,
-    memoryYear: 'MEMORY · SEVENS CUP 2016',
+    memoryYear: 'MEMORY REEL 2 · MONSOON SEVENS (2016)',
     slides: [
+      {
+        id: 'fb_foot_0',
+        title: 'Final Minute Against Market Club',
+        speakerLabel: 'Memory: Muddy Parambu Turf',
+        malayalamLine:
+          '"ചെളിയിലായാലും സാരമില്ല, ഇന്നത്തെ കപ്പ് വെള്ളിമലയ്ക്ക് തന്നെ!"',
+        englishLine:
+          'The old matchday card blurs into thunderous cheers and mud splashes! Keeper slips near the bamboo goalpost with 10 seconds left on Kunjuettan’s stopwatch.',
+        cameraPos: [38.0, 4.6, 20.5],
+        cameraLookAt: [36.5, 1.0, 14.5],
+      },
       {
         id: 'fb_foot_1',
         title: 'Barefoot Through Puddles With Young Roshith',
@@ -539,7 +693,7 @@ export const FLASHBACK_SEQUENCES: Readonly<{
         malayalamLine:
           '"എടാ പാസ് താടാ! നമ്മൾ രണ്ടുപേരും കൂടി വെള്ളിമല കപ്പ് എടുക്കും!"',
         englishLine:
-          'The old football card dissolves into ankle-deep mud and whistling crowds! Young Roshith waves frantically on the right wing, begging for one clean through-ball.',
+          'Young Roshith sprints unmarked down the right wing, begging for the through-ball while your left boot lines up a clean shot!',
         cameraPos: [31.5, 4.0, 22.0],
         cameraLookAt: [36.5, 1.2, 14.5],
         choices: [
@@ -557,11 +711,22 @@ export const FLASHBACK_SEQUENCES: Readonly<{
   },
   flashback_chaya_rain: {
     id: 'flashback_chaya_rain',
-    heading: 'CHILDHOOD FLASHBACK · CHAYA KADA UNDER RAIN',
-    chapterTag: 'പഴയ ഓർമ്മ — മഴയും ചൂട് പഴംപൊരിയും (1998)',
+    heading: 'CHILDHOOD FLASHBACK · OLD TEA-SHOP MEMORIES',
+    chapterTag: 'പഴയ ഓർമ്മ — ചായക്കടയും മഴയും (1998)',
     isFlashback: true,
-    memoryYear: 'MEMORY · JULY STORM 1998',
+    memoryYear: 'MEMORY REEL 3 · OLD CHAYA KADA (1998)',
     slides: [
+      {
+        id: 'fb_chaya_0',
+        title: 'Steel Samovar & Brass Bell',
+        speakerLabel: 'Memory: Chandran’s Busy Bench',
+        malayalamLine:
+          '"പത്ത് പൈസ കുറവുണ്ടെങ്കിലും പഴംപൊരി തിന്നിട്ട് പൊക്കോടാ മോനേ!"',
+        englishLine:
+          'Golden sepia steam rises around Chaya Kada’s packed veranda! Years before the highway bypass, half the town squeezed onto two wooden benches arguing cricket and poems.',
+        cameraPos: [12.5, 3.2, -1.8],
+        cameraLookAt: [9.0, 1.4, -7.0],
+      },
       {
         id: 'fb_chaya_1',
         title: 'Two-Rupee Pazhampori & Rain on Tin Roofs',
@@ -569,7 +734,7 @@ export const FLASHBACK_SEQUENCES: Readonly<{
         malayalamLine:
           '"ചന്ദ്രാ, ഈ മഴ തോരാൻ പോകുന്നില്ല—കുട്ടികൾക്ക് ചൂട് കട്ടൻ കൊടുക്ക്!"',
         englishLine:
-          'Soaked to your collar under Chandran’s thatched eaves, you watch Appan and Chandran split hot banana fritters while Unniyettan chalks carrom rules beside a whistling kettle.',
+          'Soaked to your collar under Chandran’s thatched eaves, you watch Appan and Chandran whisper over a folded envelope while Unniyettan chalks carrom rules nearby.',
         cameraPos: [14.0, 3.5, -1.0],
         cameraLookAt: [8.8, 1.5, -7.2],
         choices: [
@@ -580,6 +745,88 @@ export const FLASHBACK_SEQUENCES: Readonly<{
           {
             label: 'Dash out beside Appan with an umbrella toward Menon Lane.',
             action: 'flashback_chaya_run',
+          },
+        ],
+      },
+    ],
+  },
+  flashback_festival_lights: {
+    id: 'flashback_festival_lights',
+    heading: 'CHILDHOOD FLASHBACK · VILLAGE FESTIVAL',
+    chapterTag: 'പഴയ ഓർമ്മ — ഉത്സവ പറമ്പിലെ രാത്രി (1994)',
+    isFlashback: true,
+    memoryYear: 'MEMORY REEL 4 · UTSAVA NIGHT (1994)',
+    slides: [
+      {
+        id: 'fb_fest_0',
+        title: 'Chenda Drums Under Oil-Torch Glow',
+        speakerLabel: 'Memory: Utsava Festival Ground',
+        malayalamLine:
+          '"വിളക്ക് കെടാതെ നോക്കണേ കുട്ടികളേ—ഉത്സവ മേളം തുടങ്ങാറായി!"',
+        englishLine:
+          'Touching the Navodaya Brass Badge carries you back to 1994 Utsava! Warm oil lamps sway above coconut fronds while young Appu struggles to hoist the club banner beside Kunjuettan.',
+        cameraPos: [13.0, 4.8, -31.5],
+        cameraLookAt: [18.0, 1.6, -40.0],
+      },
+      {
+        id: 'fb_fest_1',
+        title: 'A Stage Moment You Never Forgot',
+        speakerLabel: 'Memory: Young Appu & Festival Crowd',
+        malayalamLine:
+          '"ചേട്ടാ, സ്റ്റേജിലെ മൈക്ക് ശരിയാക്കാൻ ഒരു കൈ സഹായിക്കാമോ?"',
+        englishLine:
+          'Just before the opening prayer, young Appu drops a spare drumstick beside a trembling school choir kid—looking straight at you for help.',
+        cameraPos: [22.0, 3.8, -34.0],
+        cameraLookAt: [18.0, 1.5, -40.5],
+        choices: [
+          {
+            label: 'Tighten the stage drum & steady Appu’s festival banner!',
+            action: 'flashback_festival_drum',
+          },
+          {
+            label: 'Lend your lucky festival badge to calm the nervous choir singer.',
+            action: 'flashback_festival_singer',
+          },
+        ],
+      },
+    ],
+  },
+  flashback_rainy_canal: {
+    id: 'flashback_rainy_canal',
+    heading: 'CHILDHOOD FLASHBACK · RAINY-DAY MEMORIES',
+    chapterTag: 'പഴയ ഓർമ്മ — തോടും കടലാസ് തോണികളും (2008)',
+    isFlashback: true,
+    memoryYear: 'MEMORY REEL 5 · MONSOON CANAL (2008)',
+    slides: [
+      {
+        id: 'fb_rain_0',
+        title: 'Silver Rain Over the Laterite Canal Steps',
+        speakerLabel: 'Memory: South Canal Crossing',
+        malayalamLine:
+          '"മഴ തോരുന്നതിന് മുന്നേ കടലാസ് തോണി ഒഴുക്കാം!"',
+        englishLine:
+          'The 1968 square brass coin glints in sepia rain! You stand ankle-deep beside young Shibu and Rasiya as monsoon streams rush under the wooden footbridge.',
+        cameraPos: [-23.0, 3.6, 18.0],
+        cameraLookAt: [-28.8, 0.8, 21.8],
+      },
+      {
+        id: 'fb_rain_1',
+        title: 'A Soaked Notebook & Paper Boats',
+        speakerLabel: 'Memory: Young Shibu & Rasiya',
+        malayalamLine:
+          '"അയ്യോ! എന്റെ പുസ്തകം നനയുന്നു—ആരെങ്കിലും കുട പിടിക്കൂ!"',
+        englishLine:
+          'A sudden gust knocks Rasiya’s handwritten library-timeline notebook toward the canal puddle just as Shibu launches your rival paper boat!',
+        cameraPos: [-25.0, 3.2, 23.0],
+        cameraLookAt: [-28.8, 1.0, 21.8],
+        choices: [
+          {
+            label: 'Dive to shelter Rasiya’s soaked archival notebook first!',
+            action: 'flashback_rainy_notebook',
+          },
+          {
+            label: 'Cheer beside Shibu as both paper boats race under the bridge!',
+            action: 'flashback_rainy_boats',
           },
         ],
       },
@@ -762,35 +1009,38 @@ export function buildEndingCinematic(
     readonly teaRevived?: boolean;
     readonly roshithReconnected?: boolean;
     readonly storyFlags?: readonly string[];
+    readonly earnedEnding?: EarnedEndingId | null;
   },
 ): CinematicSequence {
   const endingTitles: Readonly<Record<VayanashalaPurposeChoice, { h: string; ml: string; body: string }>> = {
     heritage_library: {
-      h: 'ENDING 1: THE VELLIMALA HERITAGE ARCHIVE',
+      h: 'VAYANASHALA: THE HERITAGE ARCHIVE',
       ml: 'പഴയ കത്തുകളും പുസ്തകങ്ങളും വീണ്ടും വെളിച്ചം കണ്ടു.',
       body:
         'Under warm brass Nilavilakku lamps, Saraswathi Teacher and Meera reopened Vayanashala’s upstairs shelves as a living Vellimala archive—honoring Madhavan’s committee and every letter.',
     },
     youth_cultural_hub: {
-      h: 'ENDING 2: KAVALA CULTURAL & CARROM CLUB',
+      h: 'VAYANASHALA: CULTURAL & CARROM CLUB',
       ml: 'വായനശാല ഇനി നാടിന്റെ ചിരിയും പാട്ടും നിറഞ്ഞ കേന്ദ്രം!',
       body:
         'Unniyettan dusted off the tournament carrom board while Appu and Roshith hung stage banners above the wooden steps. Vellimala’s youth finally had a vibrant heart of their own.',
     },
     quiet_archive: {
-      h: 'ENDING 3: KEEPER OF QUIET MONSOONS',
+      h: 'VAYANASHALA: MONSOON READING SANCTUARY',
       ml: 'മഴയും ചായയും മാറാത്ത ഓർമ്മകളുമായി വെള്ളിമല.',
       body:
         'Some memories shine brightest without loudspeaker speeches. Chandrettan and Unniyettan shared one quiet glass of black tea on the porch as rain drummed softly on the clay tiles.',
     },
     village_tea_cooperative: {
-      h: 'ENDING 4: CHAYA KADA & PEOPLE’S CO-OP HALL',
+      h: 'VAYANASHALA: CHAYA CO-OP & PEOPLE’S HALL',
       ml: 'ചായക്കടയും വായനശാലയും ഒന്നിച്ച് നാടിന്റെ ജീവനാഡിയായി!',
       body:
         'Choosing Vellimala’s living livelihood alongside memory, you turned the Vayanashala porch into a People’s Chaya-Bazaar & Community Co-op—linking Babu’s spice stall, Chandran’s samovar, and evening book circles.',
     },
   };
   const chosen = endingTitles[purpose];
+  const earnedId: EarnedEndingId = extras?.earnedEnding ?? 'homecoming';
+  const earnedMeta = EARNED_ENDINGS_META[earnedId];
   const festivalNote =
     readiness >= 75
       ? `Vellimala’s Utsava festival roared with ${readiness}% community spirit because you stood up for nearly everyone in town!`
@@ -829,25 +1079,34 @@ export function buildEndingCinematic(
     .filter(Boolean)
     .join(' ');
 
+  const farewellQuote =
+    earnedId === 'forgotten'
+      ? 'Kunjuettan watches Utsava lights quietly from the porch: "The errands are done, monu—yet next monsoon, don’t walk past old friends and locked doors without lingering."'
+      : earnedId === 'village_legend'
+        ? 'The entire Kavala square chants your name beside the Nilavilakku—Kunjuettan beams: "Look around, Last Local. You didn’t just visit Vellimala; you brought its heart back."'
+        : earnedId === 'truth'
+          ? 'Rasiya closes her shorthand book with quiet awe: "Some corners still whisper, yet nobody in Vellimala will ever twist 1998 into a lie again."'
+          : 'Kunjuettan raises a steaming tumbler at Kavala: "Stay or go as life calls, monu—this village always keeps one bench warm for The Last Local."';
+
   return {
-    id: `ending_${purpose}`,
-    heading: 'CHAPTER 6 FINALE · NAMMUDE NAADU (OUR VILLAGE)',
-    chapterTag: 'നമ്മുടെ നാട് — വെള്ളിമല',
+    id: `ending_${earnedId}_${purpose}`,
+    heading: `${earnedMeta.title.toUpperCase()} · CHAPTER 6 FINALE`,
+    chapterTag: earnedMeta.malayalamTitle,
     slides: [
       {
         id: 'end_1',
-        title: chosen.h,
+        title: `${earnedMeta.title} — ${chosen.h}`,
         malayalamLine: chosen.ml,
-        englishLine: `${chosen.body} ${reconciliationLine}`,
-        speakerLabel: 'Vayanashala & Kavala',
+        englishLine: `${earnedMeta.narrativeSummary} ${chosen.body} ${reconciliationLine}`,
+        speakerLabel: 'Earned Finale • Vayanashala & Kavala',
         cameraPos: [-10.0, 5.2, -23.0],
         cameraLookAt: [-14.5, 3.0, -34.0],
       },
       {
         id: 'end_2',
-        title: 'Villagers Remember Everything You Did',
+        title: 'How Vellimala Remembers You',
         malayalamLine: 'ചായക്കടയിലെ ചൂടും വെള്ളിമലയുടെ സ്നേഹവും എന്നും കൂടെയുണ്ടാകും.',
-        englishLine: `${festivalNote}${memoryLine ? ` ${memoryLine}` : ''} Kunjuettan raises a steaming tumbler: "Leave anytime you must, monu—this village always keeps one bench warm for The Last Local."`,
+        englishLine: `${festivalNote}${memoryLine ? ` ${memoryLine}` : ''} ${farewellQuote}`,
         speakerLabel: 'Kavala & Utsava Ground',
         cameraPos: [13.5, 6.0, -25.0],
         cameraLookAt: [18.0, 1.8, -39.5],

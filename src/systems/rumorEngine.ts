@@ -1,6 +1,7 @@
 import type {
   DamageControlStage,
   DisputeResolutionChoice,
+  EarnedEndingId,
   MissionStage,
   RumorHeadline,
   StoryChapterNumber,
@@ -20,6 +21,7 @@ export interface RumorSnapshot {
   readonly storyChapter?: StoryChapterNumber;
   readonly disputeResolution?: DisputeResolutionChoice | null;
   readonly vayanashalaPurpose?: VayanashalaPurposeChoice | null;
+  readonly earnedEnding?: EarnedEndingId | null;
   readonly witnessCount?: number;
   readonly storyFlags?: readonly StoryFlagId[];
   readonly completedQuestsCount?: number;
@@ -355,9 +357,25 @@ export function generateVillageNewspaper(snapshot: RumorSnapshot): VillageNewspa
     'Vellimala wakes to steaming meter-chai and red laterite dust, with elders watching whether old Vayanashala memories will stir again.';
 
   if (snapshot.vayanashalaPurpose) {
-    leadHeadlineMl = 'നമ്മുടെ നാട്: ഉത്സവ വിളക്കുകൾക്ക് താഴെ വായനശാലയ്ക്ക് പുനർജന്മം!';
-    leadHeadlineEn = 'NAMMUDE NAADU: VAYANASHALA REOPENS UNDER UTSAVA FLOODLIGHTS!';
-    leadBody = `Following a community vote (${doneCount} town deeds recorded), Vellimala’s historic reading room stepped into its new era while neighbours remembered every promise kept along the way.`;
+    if (snapshot.earnedEnding === 'village_legend') {
+      leadHeadlineMl = 'നാടിന്റെ ഐക്യനായകൻ: വെള്ളിമല ഒന്നിച്ച് ഉത്സവവും വായനശാലയും ആഘോഷിക്കുന്നു!';
+      leadHeadlineEn = 'VILLAGE LEGEND ENDING: UNPRECEDENTED UNITY ACROSS VELLIMALA!';
+      leadBody = `Following ${doneCount} completed village deeds and widespread community trust, Vayanashala opened under jubilant lanterns with Chandran, Shibu, Rasiya, and Raghavan united.`;
+    } else if (snapshot.earnedEnding === 'truth') {
+      leadHeadlineMl = 'സത്യത്തിന്റെ വെളിച്ചം: 1998-ലെ രേഖകൾ മുഴുവൻ ചരിത്രവും തെളിയിച്ചു!';
+      leadHeadlineEn = 'THE TRUTH ENDING: EVERY 1998 SECRET LAID BARE IN DAYLIGHT!';
+      leadBody =
+        'Although raw honesty stirred tender feelings in the bazaar and at Menon House, your relentless investigation ensured Vellimala never forgets what really happened in 1998.';
+    } else if (snapshot.earnedEnding === 'forgotten') {
+      leadHeadlineMl = 'ഉത്സവം കഴിഞ്ഞു: പക്ഷെ പഴയ പല ചോദ്യങ്ങളും മറവിയിൽ ബാക്കിയായി...';
+      leadHeadlineEn = 'THE FORGOTTEN ENDING: QUIET LIGHTS OVER UNFINISHED CONVERSATIONS';
+      leadBody =
+        'Main deliveries wrapped before Utsava night, yet estranged friends and unanswered ’98 riddles left an unmistakable hush across Vayanashala’s steps.';
+    } else {
+      leadHeadlineMl = 'തിരിച്ചുവരവിന്റെ സ്നേഹം: നമ്മുടെ നാട്ടുകാരൻ വീണ്ടും വെള്ളിമലയുടെ ഭാഗമായി!';
+      leadHeadlineEn = 'THE HOMECOMING ENDING: OLD FRIENDSHIPS MENDED ACROSS KAVALA!';
+      leadBody = `With kept promises, ${doneCount} completed town deeds, and bustling tea benches, you transformed a quiet return visit into a lasting bond with Vellimala.`;
+    }
   } else if (snapshot.disputeResolution === 'expose_publicly') {
     leadHeadlineMl = '1998 പ്രളയ ഫണ്ട് സത്യം പുറത്ത്: ചന്ദ്രേട്ടനും മാധവനും നാടിന്റെ ആദരം!';
     leadHeadlineEn = '1998 FLOOD TRUTH REVEALED: CHANDRAN & MADHAVAN CLEARED OF RUMOURS!';

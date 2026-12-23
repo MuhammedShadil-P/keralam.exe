@@ -129,6 +129,7 @@ export type VayanashalaPurposeChoice =
   | 'youth_cultural_hub'
   | 'quiet_archive'
   | 'village_tea_cooperative';
+export type EarnedEndingId = 'homecoming' | 'truth' | 'forgotten' | 'village_legend';
 
 export type WitnessAccountId =
   | 'witness_unni'
@@ -164,7 +165,9 @@ export type StoryFlagId =
   | 'koottukaran_confess_fear'
   | 'koottukaran_defend_dream'
   | 'powercut_night_rescued'
-  | 'vaayanashala_reborn_community';
+  | 'vaayanashala_reborn_community'
+  | 'flashback_festival_complete'
+  | 'flashback_rainy_complete';
 
 export interface WorldMemoryState {
   readonly storyChapter: StoryChapterNumber;
@@ -176,6 +179,7 @@ export interface WorldMemoryState {
   readonly disputeResolution: DisputeResolutionChoice | null;
   readonly vayanashalaPurpose: VayanashalaPurposeChoice | null;
   readonly endingUnlocked: VayanashalaPurposeChoice | null;
+  readonly earnedEnding?: EarnedEndingId | null;
   readonly readingRoomUnlocked: boolean;
   readonly hasBicycle: boolean;
 }
@@ -443,7 +447,11 @@ export type DialogueAction =
   | 'koottukaran_choose_confess'
   | 'koottukaran_choose_defend'
   | 'complete_powercut_rescue_mission'
-  | 'complete_vaayanashala_community_mission';
+  | 'complete_vaayanashala_community_mission'
+  | 'flashback_festival_drum'
+  | 'flashback_festival_singer'
+  | 'flashback_rainy_notebook'
+  | 'flashback_rainy_boats';
 
 export interface DialogueCondition {
   readonly missionStages?: readonly MissionStage[];
