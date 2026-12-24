@@ -446,6 +446,49 @@ try {
       'shibu_end_forgotten_1',
     );
   });
+
+  test('Stage 7 Full Narrative Graph Integrity: NPCs, Dialogue Links, Quests, Flashbacks & Evidence', () => {
+    const npcIds = new Set(npcsMod.NPCS.map((n) => n.id));
+    assert.equal(npcsMod.NPCS.length, 15);
+    assert.equal(storyMod.NPC_PROFILES.length, 15);
+    for (const profile of storyMod.NPC_PROFILES) {
+      assert.ok(npcIds.has(profile.npcId), `Profile ${profile.npcId} missing from NPCS`);
+    }
+
+    // Verify zero dangling dialogue node references across all NPCs and choices
+    for (const npc of npcsMod.NPCS) {
+      for (const rule of npc.conversations) {
+        assert.ok(
+          dialogueDataMod.DIALOGUE_NODES[rule.entryNodeId],
+          `Dangling entryNodeId ${rule.entryNodeId} on ${npc.id}`,
+        );
+      }
+    }
+    for (const [nodeId, node] of Object.entries(dialogueDataMod.DIALOGUE_NODES)) {
+      for (const choice of node.choices) {
+        if (choice.nextNodeId !== null) {
+          assert.ok(
+            dialogueDataMod.DIALOGUE_NODES[choice.nextNodeId],
+            `Dangling nextNodeId ${choice.nextNodeId} in ${nodeId}`,
+          );
+        }
+      }
+    }
+
+    // Verify every quest has complete metadata and valid starting NPC
+    assert.ok(missionsMod.QUEST_CATALOG.length >= 20);
+    for (const q of missionsMod.QUEST_CATALOG) {
+      assert.ok(q.title.length > 0 && q.description.length > 0 && q.objective.length > 0);
+      assert.ok(npcIds.has(q.startingNpcId), `Quest ${q.id} references unknown startingNpcId ${q.startingNpcId}`);
+    }
+
+    // Verify Flashback Catalog & Evidence Cross-Check narrative data integrity
+    assert.equal(storyMod.FLASHBACK_CATALOG.length, 5);
+    for (const entry of storyMod.FLASHBACK_CATALOG) {
+      assert.ok(storyMod.FLASHBACK_SEQUENCES[entry.id], `Missing FLASHBACK_SEQUENCES entry for ${entry.id}`);
+    }
+    assert.equal(storyMod.EVIDENCE_CROSS_CHECK_OPTIONS.filter((o) => o.isCorrect).length, 1);
+  });
 } finally {
   await vite.close();
 }
