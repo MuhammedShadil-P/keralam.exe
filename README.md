@@ -9,17 +9,17 @@ An original 3D Kerala village slice-of-life adventure set in **Vellimala** (cent
 ## Features
 
 - **3D Vellimala & Kavala Town World**: Chandran's Chaya Kada (tea shop), KSRTC bus stop, Vayanashala reading room & locked upper archive, Chanthapadi Market, Panchayat football ground, canal bridges, residential streets, and Utsava festival ground.
-- **Six-Chapter Main Storyline & Multiple Endings**: Follow the homecoming mystery (*The Return* → *The Gossip Network* → *The Forgotten Story* → *The Village in Chaos* → *The Truth* → *The Last Local*) with skippable cinematic scenes, dialogue camera framing, world memory, and 3 dedicated endings based on your choices.
-- **10 Original NPCs, Character Profiles & Relationships**: Daily schedules, bilingual dialogues, per-NPC Trust/Friendship tiers (*Stranger* → *Acquaintance* → *Friend* → *Confidant*), shared memories, and story roles—highlighted by Uncle Kunjuettan.
-- **Historical Archive & Eavesdropping Engine**: Recover 4 hidden lore artifacts (1988 photo, ’98 monsoon letter, newspaper clipping, archive ledger), read Chandran's world-memory blackboard, eavesdrop on benches (`[H]`), and clear false rumors.
+- **Six-Chapter Main Storyline, 5 Childhood Flashbacks & 4 Earned Endings**: Follow *The Last Local* (*Thirichuvaravu* → *Naattile Varthakal* → *Marannupoya Ormakal* → *Oru Naadu, Oru Prashnam* → *Sathyam* → *Nammude Naadu*) with skippable 2-shot chapter intros, 3-shot opening & ending cinematics, character-focused camera framing, 5 playable sepia childhood flashbacks, and 4 gameplay-earned endings (*The Village Legend*, *The Truth*, *The Homecoming*, *The Forgotten*) with distinct post-ending village states and NPC epilogues.
+- **15 Original NPCs, Character Profiles & Relationships**: Daily schedules, Malayalam/English dialogue, per-NPC Trust/Friendship tiers (*Stranger* → *Acquaintance* → *Friend* → *Confidant*), shared memories, kept/broken promise reactions, and personal errands—highlighted by Uncle Kunjuettan, Shibu, Rasiya, Velayudhan, Narayanan Nair, and Raghavan.
+- **Historical Archive, Rashomon Witnesses & Living Newspaper**: Recover 4 earned lore artifacts (1988 photo, ’98 monsoon letter, newspaper clipping, archive ledger), compare 6 conflicting 1998 villager accounts in the Story Journal Evidence Cross-Check, read Chandran's blackboard & *Vellimala Express* newspaper, eavesdrop on benches (`[H]`), and clear false rumors.
 - **Unified Social Reputation & Kavala Titles**: Tracks `Respect`, `Fame`, and `Gossip` (`0–100`), unlocking wearable overhead titles (*Parcel King*, *Chaya Champion*, *Kavala Detective*, *Parambu Messi*, *Current Kambi*, *Panchayat Problem Solver*).
 - **Dynamic Kerala Events & Weather**: Clear, Light Rain, and Monsoon modes with wet road puddle reflections, slippery *madakki-kuthal* laterite moss zones, scheduled/debug KSRTC bus splash events, and evening power-cut outages (NPC phone flashlights & tea-shop emergency lamp).
-- **10-Quest Framework & Economy (`Pattupetti` & `Kadam`)**: Main story, daily errands, gossip investigation, festival tasks, and hidden collectibles, plus shops (`chaya_kada`, `market_stall`), `Kadam` tea credit & repayment, and wearable cosmetics.
+- **22-Quest Branching Framework & Economy (`Pattupetti` & `Kadam`)**: Main story, daily errands, gossip investigation, festival tasks, and choice-gated follow-up missions, plus shops (`chaya_kada`, `market_stall`), `Kadam` tea credit & repayment, and wearable cosmetics.
 - **Retro Kavala 3310 Keypad Phone (`[P]`)**: Working Map, Messages, Contacts, Gossip updates, Wallet & Kadam credit, Reputation & Titles, Events monitor, Bag/Inventory, and live Camera Photo Album (`[9]`).
 - **Playable Mini-Games & Town Travel**: Vayanashala Carrom (solo AI + multiplayer 2-seat server sync), Kavala Eleven 5-Kick Penalty Shootout, Festival Mic Check, Crow & Snack Defense, and ₹10 KSRTC Multi-Stop Town Shuttle.
 - **Photo Mode (`[K]`) & Tharavadu Porch Decor**: Snap live WebGL postcards with retro filters into the 3310 Album, and decorate your 3D Kuttan Tharavadu veranda with brass Nilavilakku, Pookkalam rug, Mango-Leaf Toranam, Mural art, and Teak Swing.
 - **Procedural Audio & Ambience**: Web Audio API footsteps, rain bed, monsoon thunder, tea-shop kettle & glass clinks, KSRTC twin-tone bus horn, carrom clacks, and UI feedback.
-- **Local Save, JSON Backup & Settings**: Safe checkpoints, manual save, Export/Import `.json` save backup, Continue, New Game confirmation, Guide & Completion celebration modals, plus Graphics, Audio, Camera, Rain, and Control settings.
+- **Local Save, JSON Backup, Cloud Save Sync & Settings**: Safe checkpoints, manual save, Export/Import `.json` save backup (with automatic v1/pre-Stage 5 migration), optional Node server Cloud Save (`☁ Save to Server` / `☁ Load from Server` via `/api/cloud-save` when `npm run server` is running), Continue, New Game confirmation, Guide & Completion celebration modals, plus Graphics, Audio, Camera, Rain, and Control settings.
 - **Optional 2–4 Player Multiplayer**: Authoritative WebSocket server with 5-character room codes, synced movement/animations/cosmetics, emotes (`[1–4]`), Cooperative Large Wedding Crate delivery (shared carrying, velocity-based tilt, drop/recovery, anti-duplicate server rewards), and Shared Vayanashala Carrom.
 
 ---
@@ -49,9 +49,9 @@ npm run dev
 
 Open **http://localhost:5173/** in a desktop browser.
 
-### Run With 2–4 Player Multiplayer
+### Run With 2–4 Player Multiplayer & Cloud Save Server
 
-Start the authoritative WebSocket server (default port `8787`) in one terminal:
+Start the authoritative WebSocket & Cloud Save HTTP server (default port `8787`) in one terminal:
 
 ```bash
 npm run server
@@ -115,7 +115,7 @@ npm run preview
 
 ## Known Limitations
 
-- **Browser Local Storage + JSON Backup**: Game progress persists automatically in browser `localStorage` (`keralam_exe_save`, `keralam_exe_settings`) with manual **Export/Import `.json` Backup** in the Pause Menu; no remote cloud backend is implemented.
+- **Self-Hosted Cloud Save vs Static Hosting**: Game progress always saves locally in browser `localStorage` (`keralam_exe_save`, `keralam_exe_settings`) plus **Export/Import `.json` Backup**; `☁ Save/Load Server` (`/api/cloud-save`) persists saves on the game's optional Node server (`npm run server`, stored in `server/.cloud_saves.json`) and falls back gracefully when only static client files are running.
 - **No Proximity Voice Chat**: Multiplayer includes synced movement, animations, cosmetics, emotes (`1–4`), Co-op Crate delivery, and Shared Carrom, without voice chat.
 - **Multiplayer Client Persistence**: Coop Crate and Shared Carrom room state live in server memory while players are connected and reset when all players leave the room; player wallets/reputation earned via validated server rewards persist locally per client.
 - **Touch Controls Support**: Desktop keyboard + mouse controls remain primary, with automatic / toggleable **Virtual Joystick, Camera Swipe & Action Touch Buttons** (`Settings → Touch UI`) for smaller or touchscreens.
