@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server as HttpServer } from 'node:http';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
@@ -311,23 +313,113 @@ export function startMultiplayerServer(
     broadcastRoom(room);
   };
 
+  const cloudSavePath = join(dirname(fileURLToPath(import.meta.url)), '.cloud_saves.json');
+  const cloudSaves = new Map<string, string>();
+  try {
+    if (existsSync(cloudSavePath)) {
+      const parsed = JSON.parse(readFileSync(cloudSavePath, 'utf8')) as Record<string, unknown>;
+      for (const [k, v] of Object.entries(parsed)) {
+        if (typeof v === 'string') cloudSaves.set(k, v);
+      }
+    }
+  } catch {
+    // Start with empty cloud store if unreadable
+  }
+
+  const persistCloudSaves = () => {
+    try {
+      const obj: Record<string, string> = {};
+      for (const [k, v] of cloudSaves.entries()) obj[k] = v;
+      writeFileSync(cloudSavePath, JSON.stringify(obj), 'utf8');
+    } catch {
+      // Ignore write failures gracefully
+    }
+  };
+
   const httpServer = createServer((req, res) => {
+    const corsHeaders = {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+    };
+
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, corsHeaders);
+      res.end();
+      return;
+    }
+
     if (req.url === '/health') {
-      res.writeHead(200, {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*',
-      });
+      res.writeHead(200, corsHeaders);
       res.end(
         JSON.stringify({
           ok: true,
           rooms: rooms.size,
           players: clients.size,
+          cloudSlots: cloudSaves.size,
         }),
       );
       return;
     }
+
+    if (req.url?.startsWith('/api/cloud-save')) {
+      const urlObj = new URL(req.url, 'http://localhost');
+      const slotRaw = urlObj.searchParams.get('slot') ?? 'default';
+      const slotId = slotRaw.replace(/[^\w-]/g, '').slice(0, 32) || 'default';
+
+      if (req.method === 'GET') {
+        const stored = cloudSaves.get(slotId);
+        if (!stored) {
+          res.writeHead(404, corsHeaders);
+          res.end(JSON.stringify({ ok: false, error: 'No cloud save stored for this slot.' }));
+          return;
+        }
+        res.writeHead(200, corsHeaders);
+        res.end(JSON.stringify({ ok: true, slotId, payload: JSON.parse(stored) }));
+        return;
+      }
+
+      if (req.method === 'PUT') {
+        const chunks: Buffer[] = [];
+        let totalBytes = 0;
+        let aborted = false;
+        req.on('data', (chunk: Buffer) => {
+          totalBytes += chunk.length;
+          if (totalBytes > 1_048_576) {
+            aborted = true;
+            res.writeHead(413, corsHeaders);
+            res.end(JSON.stringify({ ok: false, error: 'Save payload too large.' }));
+            req.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
+        req.on('end', () => {
+          if (aborted) return;
+          try {
+            const rawBody = Buffer.concat(chunks).toString('utf8');
+            const parsed = JSON.parse(rawBody) as { version?: unknown };
+            if (typeof parsed !== 'object' || parsed === null || (parsed.version !== 1 && parsed.version !== 2)) {
+              res.writeHead(400, corsHeaders);
+              res.end(JSON.stringify({ ok: false, error: 'Invalid save payload.' }));
+              return;
+            }
+            cloudSaves.set(slotId, JSON.stringify(parsed));
+            persistCloudSaves();
+            res.writeHead(200, corsHeaders);
+            res.end(JSON.stringify({ ok: true, slotId, savedAt: new Date().toISOString() }));
+          } catch {
+            res.writeHead(400, corsHeaders);
+            res.end(JSON.stringify({ ok: false, error: 'Malformed JSON body.' }));
+          }
+        });
+        return;
+      }
+    }
+
     res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('KERALAM.EXE Multiplayer WebSocket Server Running');
+    res.end('KERALAM.EXE Multiplayer & Cloud Save Server Running');
   });
 
   const wss = new WebSocketServer({ server: httpServer });

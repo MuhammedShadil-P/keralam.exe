@@ -3,6 +3,7 @@ import { KAVALA_TITLES } from '../../data/titles';
 import { useGameStore } from '../../state/gameStore';
 import { useMultiplayer } from '../../state/multiplayerStore';
 import { playUiSound } from '../../systems/audio';
+import { downloadCloudSave, uploadCloudSave } from '../../systems/cloudSave';
 import { isEventActive } from '../../systems/eventManager';
 import { readSaveFromStorage } from '../../systems/saveSystem';
 import type { WeatherMode } from '../../types/game';
@@ -38,9 +39,11 @@ export function PauseMenu() {
     openBusTravel,
     importSaveJson,
     triggerOpeningCinematic,
+    pushNotification,
   } = useGameStore();
-  const { room, openMultiplayerModal } = useMultiplayer();
+  const { room, serverUrl, openMultiplayerModal } = useMultiplayer();
   const [confirmingNewGame, setConfirmingNewGame] = useState(false);
+  const [cloudBusy, setCloudBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!state.isPaused || state.isMainMenuOpen) return null;
@@ -69,6 +72,35 @@ export function PauseMenu() {
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const handleCloudSave = async () => {
+    setCloudBusy(true);
+    saveGameNow();
+    const latest = readSaveFromStorage();
+    if (latest.status !== 'ok') {
+      setCloudBusy(false);
+      return;
+    }
+    const res = await uploadCloudSave(serverUrl, latest.data);
+    setCloudBusy(false);
+    if (res.ok) {
+      playUiSound('confirm');
+      pushNotification('☁ Synced save backup to KERALAM.EXE server!', 'success');
+    } else {
+      pushNotification(`☁ ${res.error}`, 'info');
+    }
+  };
+
+  const handleCloudLoad = async () => {
+    setCloudBusy(true);
+    const res = await downloadCloudSave(serverUrl);
+    setCloudBusy(false);
+    if (res.ok) {
+      importSaveJson(res.rawJson);
+    } else {
+      pushNotification(`☁ ${res.error}`, 'info');
+    }
   };
 
   const isPowerCutActive = isEventActive(state.eventManager, 'power_cut');
@@ -582,6 +614,42 @@ export function PauseMenu() {
               onChange={handleImportFile}
               style={{ display: 'none' }}
             />
+          </div>
+
+          {/* Optional Server Cloud Save Sync (when npm run server is running) */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
+            <button
+              type="button"
+              disabled={cloudBusy}
+              onClick={handleCloudSave}
+              style={{
+                background: 'rgba(16, 185, 129, 0.14)',
+                border: '1px solid rgba(52, 211, 153, 0.35)',
+                color: '#a7f3d0',
+                borderRadius: 8,
+                padding: '6px 8px',
+                fontSize: 11,
+                fontWeight: 600,
+              }}
+            >
+              {cloudBusy ? 'Syncing...' : '☁ Save to Server'}
+            </button>
+            <button
+              type="button"
+              disabled={cloudBusy}
+              onClick={handleCloudLoad}
+              style={{
+                background: 'rgba(59, 130, 246, 0.14)',
+                border: '1px solid rgba(96, 165, 250, 0.35)',
+                color: '#bfdbfe',
+                borderRadius: 8,
+                padding: '6px 8px',
+                fontSize: 11,
+                fontWeight: 600,
+              }}
+            >
+              {cloudBusy ? 'Loading...' : '☁ Load from Server'}
+            </button>
           </div>
         </div>
 

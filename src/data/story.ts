@@ -891,6 +891,7 @@ export function computeFestivalReadiness(input: {
     'current_poyee_kavala',
     'panchayat_loudspeaker_mystery',
     'parambu_messi_final',
+    'festival_mic_disaster',
     'great_pazhampori_delivery',
     'last_bus_home',
     'tea_shop_kadam_crisis',

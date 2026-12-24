@@ -24,7 +24,12 @@ import type {
   WitnessAccountId,
   WorldMemoryState,
 } from '../types/game';
-import { createInitialNpcTrustMap, createInitialWorldMemory } from '../data/story';
+import {
+  computeFestivalReadiness,
+  createInitialNpcTrustMap,
+  createInitialWorldMemory,
+  evaluateEarnedEnding,
+} from '../data/story';
 
 export const SAVE_STORAGE_KEY = 'keralam_exe_save';
 export const SETTINGS_STORAGE_KEY = 'keralam_exe_settings';
@@ -122,16 +127,29 @@ export function sanitizeSettings(raw: unknown): GameSettings {
   };
 }
 
-function sanitizeTransform(raw: unknown): SavePlayerTransform {
-  if (!isRecord(raw)) {
-    return { x: 0, y: 0, z: 12, yaw: Math.PI };
+function sanitizeTransform(
+  rawTransform: unknown,
+  rawPositionTuple?: unknown,
+  rawYaw?: unknown,
+): SavePlayerTransform {
+  if (isRecord(rawTransform)) {
+    return {
+      x: clamp(finiteNum(rawTransform.x, 0), -52, 52),
+      y: clamp(finiteNum(rawTransform.y, 0), -2, 12),
+      z: clamp(finiteNum(rawTransform.z, 12), -52, 52),
+      yaw: finiteNum(rawTransform.yaw, Math.PI),
+    };
   }
-  return {
-    x: clamp(finiteNum(raw.x, 0), -52, 52),
-    y: clamp(finiteNum(raw.y, 0), -2, 12),
-    z: clamp(finiteNum(raw.z, 12), -52, 52),
-    yaw: finiteNum(raw.yaw, Math.PI),
-  };
+  const tuple = sanitizeVec3Tuple(rawPositionTuple);
+  if (tuple) {
+    return {
+      x: tuple[0],
+      y: tuple[1],
+      z: tuple[2],
+      yaw: finiteNum(rawYaw, Math.PI),
+    };
+  }
+  return { x: 0, y: 0, z: 12, yaw: Math.PI };
 }
 
 function sanitizeVec3Tuple(raw: unknown): Vec3Tuple | null {
@@ -446,7 +464,11 @@ export function parseAndMigrateSave(rawJson: string | null): ParseSaveResult {
       version: 2,
       savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : new Date().toISOString(),
       reason: 'checkpoint',
-      playerTransform: sanitizeTransform(parsed.playerTransform),
+      playerTransform: sanitizeTransform(
+        parsed.playerTransform,
+        parsed.playerPosition,
+        parsed.playerYaw,
+      ),
       wallet: sanitizeWallet(parsed.wallet, legacyMoney),
       inventory: sanitizeInventory(parsed.inventory),
       ownedCosmeticIds: asStringArray(parsed.ownedCosmeticIds) as InventoryItemId[],
@@ -490,11 +512,17 @@ export function parseAndMigrateSave(rawJson: string | null): ParseSaveResult {
     return { status: 'ok', data: migrated, migratedFromV1: true };
   }
 
+  const sanitizedWorldMemory = sanitizeWorldMemory(parsed.worldMemory);
+  const sanitizedNpcTrust = sanitizeNpcTrust(parsed.npcTrust);
   const v2Data: SavedGameDataV2 = {
     version: 2,
     savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : new Date().toISOString(),
     reason: parsed.reason === 'manual' ? 'manual' : 'checkpoint',
-    playerTransform: sanitizeTransform(parsed.playerTransform),
+    playerTransform: sanitizeTransform(
+      parsed.playerTransform,
+      parsed.playerPosition,
+      parsed.playerYaw,
+    ),
     wallet: sanitizeWallet(parsed.wallet, 40),
     inventory: sanitizeInventory(parsed.inventory),
     ownedCosmeticIds: asStringArray(parsed.ownedCosmeticIds) as InventoryItemId[],
@@ -532,9 +560,44 @@ export function parseAndMigrateSave(rawJson: string | null): ParseSaveResult {
     photos: sanitizePhotos(parsed.photos),
     tutorialSeen: typeof parsed.tutorialSeen === 'boolean' ? parsed.tutorialSeen : false,
     completionSeen: typeof parsed.completionSeen === 'boolean' ? parsed.completionSeen : false,
-    worldMemory: sanitizeWorldMemory(parsed.worldMemory),
-    npcTrust: sanitizeNpcTrust(parsed.npcTrust),
+    worldMemory: sanitizedWorldMemory,
+    npcTrust: sanitizedNpcTrust,
   };
+
+  // Backwards-compatibility migration: pre-Stage 5 completed saves without earnedEnding
+  // evaluate their earned ending from persisted reputation, quests, lore & trust.
+  if (sanitizedWorldMemory.endingUnlocked !== null && !sanitizedWorldMemory.earnedEnding) {
+    const readiness = computeFestivalReadiness({
+      questStates: v2Data.questStates,
+      discoveredLoreCount: sanitizedWorldMemory.discoveredLoreIds.length,
+      festivalTasksCompleted: v2Data.festivalTasksCompleted,
+      carromWins: v2Data.carromWins,
+      footballGoalsScored: v2Data.footballGoalsScored,
+    });
+    const completedQuestsCount = Object.values(v2Data.questStates).filter(
+      (q) => q.status === 'completed',
+    ).length;
+    const migratedEnding = evaluateEarnedEnding({
+      reputation: v2Data.reputation,
+      readiness,
+      discoveredLoreCount: sanitizedWorldMemory.discoveredLoreIds.length,
+      storyFlags: sanitizedWorldMemory.storyFlags,
+      disputeResolution: sanitizedWorldMemory.disputeResolution,
+      npcTrust: sanitizedNpcTrust,
+      completedQuestsCount,
+    });
+    return {
+      status: 'ok',
+      data: {
+        ...v2Data,
+        worldMemory: {
+          ...sanitizedWorldMemory,
+          earnedEnding: migratedEnding,
+        },
+      },
+      migratedFromV1: false,
+    };
+  }
 
   return { status: 'ok', data: v2Data, migratedFromV1: false };
 }

@@ -21,6 +21,7 @@ try {
   const dialogueMod = await vite.ssrLoadModule('/src/systems/dialogueEngine.ts');
   const dialogueDataMod = await vite.ssrLoadModule('/src/data/dialogue.ts');
   const npcsMod = await vite.ssrLoadModule('/src/data/npcs.ts');
+  const serverMod = await vite.ssrLoadModule('/server/multiplayerServer.ts');
 
   test('Reputation bounds clamp strictly to 0..100 and trigger valid events', () => {
     assert.equal(repMod.clampReputationStat(-50, 0, 100), 0);
@@ -488,6 +489,74 @@ try {
       assert.ok(storyMod.FLASHBACK_SEQUENCES[entry.id], `Missing FLASHBACK_SEQUENCES entry for ${entry.id}`);
     }
     assert.equal(storyMod.EVIDENCE_CROSS_CHECK_OPTIONS.filter((o) => o.isCorrect).length, 1);
+
+    // Save fixes: playerPosition tuple import & Pre-Stage 5 earnedEnding auto-migration
+    const tupleSave = saveMod.parseAndMigrateSave(
+      JSON.stringify({
+        version: 2,
+        wallet: { currentMoney: 260 },
+        reputation: 58,
+        playerPosition: [9.0, 0, -4.4],
+        playerYaw: 2.5,
+        questStates: {
+          tea_shop_parcel: { status: 'completed' },
+          parambu_messi_final: { status: 'completed' },
+          festival_mic_disaster: { status: 'completed' },
+          thirichu_varunna_vaayanashala: { status: 'completed' },
+        },
+        worldMemory: {
+          storyChapter: 6,
+          vayanashalaPurpose: 'heritage_library',
+          endingUnlocked: 'heritage_library',
+          discoveredLoreIds: [
+            'lore_studio_photo_1988',
+            'lore_vayanashala_letter',
+            'lore_newspaper_1998',
+            'lore_archive_ledger',
+          ],
+          storyFlags: ['vaayanashala_reborn_community', 'tea_shop_revived', 'panchayat_conflict_resolved'],
+        },
+        npcTrust: {
+          kunjuettan: 85,
+          npc_chandran: 72,
+          npc_rasiya: 68,
+          npc_saraswathi: 65,
+          npc_roshith: 52,
+          npc_shibu: 58,
+          npc_unniyettan: 50,
+          npc_appu: 50,
+        },
+      }),
+    );
+    assert.equal(tupleSave.status, 'ok');
+    assert.deepEqual(tupleSave.data.playerTransform, { x: 9.0, y: 0, z: -4.4, yaw: 2.5 });
+    assert.equal(tupleSave.data.worldMemory.earnedEnding, 'village_legend');
+  });
+
+  test('Cloud Save HTTP API persists & restores v2 saves cleanly on Node server', async () => {
+    const srv = await serverMod.startMultiplayerServer(0);
+    try {
+      const baseUrl = `http://127.0.0.1:${srv.port}`;
+      const putRes = await fetch(`${baseUrl}/api/cloud-save?slot=test_unit`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          version: 2,
+          wallet: { currentMoney: 333 },
+          reputation: 64,
+          worldMemory: { storyChapter: 6, earnedEnding: 'homecoming' },
+        }),
+      });
+      assert.equal(putRes.status, 200);
+      const getRes = await fetch(`${baseUrl}/api/cloud-save?slot=test_unit`);
+      assert.equal(getRes.status, 200);
+      const body = await getRes.json();
+      assert.equal(body.ok, true);
+      assert.equal(body.payload.wallet.currentMoney, 333);
+      assert.equal(body.payload.worldMemory.earnedEnding, 'homecoming');
+    } finally {
+      await srv.close();
+    }
   });
 } finally {
   await vite.close();
